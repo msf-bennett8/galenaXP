@@ -1,0 +1,381 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Tenant {
+  id        String   @id @default(uuid())
+  slug      String   @unique
+  name      String
+  plan      String   @default("pilot")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  players        Player[]
+  stations       Station[]
+  sessions       Session[]
+  bookings       Booking[]
+  payments       Payment[]
+  shiftReports   ShiftReport[]
+  checklists     Checklist[]
+  equipment      Equipment[]
+  issues         Issue[]
+  matches        Match[]
+  tournaments    Tournament[]
+  notes          Note[]
+  threads        Thread[]
+  messages       Message[]
+  handoffNotes   HandoffNote[]
+  pricingPresets PricingPreset[]
+
+  @@map("tenants")
+}
+
+model Player {
+  id              String   @id @default(uuid())
+  tenantId        String   @default("galena-xp-pilot")
+  clerkUserId     String?  @unique
+  email           String
+  username        String
+  instagramHandle String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  deletedAt       DateTime?
+
+  tenant             Tenant              @relation(fields: [tenantId], references: [id])
+  bookings           Booking[]
+  sessions           Session[]
+  matchesAsP1        Match[]             @relation("Player1")
+  matchesAsP2        Match[]             @relation("Player2")
+  tournamentEntries  TournamentEntry[]
+  messagesSent       Message[]
+  threadParticipants ThreadParticipant[]
+
+  @@unique([tenantId, username])
+  @@index([tenantId, email])
+  @@index([tenantId, createdAt])
+  @@map("players")
+}
+
+model Station {
+  id          String   @id @default(uuid())
+  tenantId    String   @default("galena-xp-pilot")
+  name        String
+  consoleType String   @default("PS5")
+  status      String   @default("available")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  sessions Session[]
+  bookings Booking[]
+  matches  Match[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, status])
+  @@map("stations")
+}
+
+model Equipment {
+  id              String    @id @default(uuid())
+  tenantId        String    @default("galena-xp-pilot")
+  name            String
+  type            String
+  condition       String    @default("good")
+  hoursPlayed     Int       @default(0)
+  lastMaintenance DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id])
+  issues Issue[]
+
+  @@index([tenantId, type])
+  @@index([tenantId, hoursPlayed])
+  @@map("equipment")
+}
+
+model Booking {
+  id             String    @id @default(uuid())
+  tenantId       String    @default("galena-xp-pilot")
+  playerId       String
+  stationId      String
+  scheduledStart DateTime
+  scheduledEnd   DateTime
+  status         String    @default("confirmed")
+  uuidV7         String    @unique
+  hmacSignature  String
+  checkedInAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  player  Player  @relation(fields: [playerId], references: [id])
+  station Station @relation(fields: [stationId], references: [id])
+  session Session?
+
+  @@index([tenantId, scheduledStart])
+  @@index([tenantId, status])
+  @@index([tenantId, playerId])
+  @@map("bookings")
+}
+
+model Session {
+  id            String    @id @default(uuid())
+  tenantId      String    @default("galena-xp-pilot")
+  stationId     String
+  playerId      String?
+  bookingId     String?   @unique
+  startTime     DateTime?
+  endTime       DateTime?
+  paymentMethod String
+  amountMpesa   Int       @default(0)
+  amountCash    Int       @default(0)
+  status        String    @default("booked")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  station  Station  @relation(fields: [stationId], references: [id])
+  player   Player?  @relation(fields: [playerId], references: [id])
+  booking  Booking? @relation(fields: [bookingId], references: [id])
+  payments Payment[]
+
+  @@index([tenantId, startTime])
+  @@index([tenantId, status])
+  @@index([tenantId, stationId])
+  @@map("sessions")
+}
+
+model Payment {
+  id             String   @id @default(uuid())
+  tenantId       String   @default("galena-xp-pilot")
+  sessionId      String
+  method         String
+  amount         Int
+  mpesaReceipt   String?
+  idempotencyKey String   @unique
+  status         String   @default("pending")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  session Session @relation(fields: [sessionId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, mpesaReceipt])
+  @@map("payments")
+}
+
+model ShiftReport {
+  id            String    @id @default(uuid())
+  tenantId      String    @default("galena-xp-pilot")
+  attendantId   String
+  openingFloat  Int
+  mpesaTotal    Int
+  cashTotal     Int
+  expenses      Int
+  expectedTotal Int
+  actualTotal   Int
+  variance      Int
+  status        String    @default("open")
+  closedAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, status])
+  @@map("shift_reports")
+}
+
+model Checklist {
+  id          String   @id @default(uuid())
+  tenantId    String   @default("galena-xp-pilot")
+  type        String
+  attendantId String
+  itemsJson   Json
+  completedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, type, completedAt])
+  @@map("checklists")
+}
+
+model Issue {
+  id          String    @id @default(uuid())
+  tenantId    String    @default("galena-xp-pilot")
+  equipmentId String?
+  reportedBy  String
+  description String
+  photoUrl    String?
+  status      String    @default("reported")
+  resolvedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  equipment Equipment? @relation(fields: [equipmentId], references: [id])
+
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+  @@map("issues")
+}
+
+model Match {
+  id        String   @id @default(uuid())
+  tenantId  String   @default("galena-xp-pilot")
+  player1Id String
+  player2Id String
+  stationId String
+  result    String
+  playedAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  player1 Player  @relation("Player1", fields: [player1Id], references: [id])
+  player2 Player  @relation("Player2", fields: [player2Id], references: [id])
+  station Station @relation(fields: [stationId], references: [id])
+
+  @@index([tenantId, playedAt])
+  @@index([tenantId, player1Id])
+  @@index([tenantId, player2Id])
+  @@map("matches")
+}
+
+model Tournament {
+  id          String   @id @default(uuid())
+  tenantId    String   @default("galena-xp-pilot")
+  name        String
+  date        DateTime
+  bracketJson Json
+  entryFee    Int      @default(0)
+  status      String   @default("upcoming")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant  Tenant            @relation(fields: [tenantId], references: [id])
+  entries TournamentEntry[]
+
+  @@index([tenantId, date])
+  @@index([tenantId, status])
+  @@map("tournaments")
+}
+
+model TournamentEntry {
+  id           String   @id @default(uuid())
+  tenantId     String   @default("galena-xp-pilot")
+  tournamentId String
+  playerId     String
+  paidEntryFee Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id])
+  player     Player     @relation(fields: [playerId], references: [id])
+
+  @@unique([tournamentId, playerId])
+  @@index([tenantId, tournamentId])
+  @@map("tournament_entries")
+}
+
+model Note {
+  id        String   @id @default(uuid())
+  tenantId  String   @default("galena-xp-pilot")
+  authorId  String
+  roleScope String
+  content   String
+  tags      String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, roleScope])
+  @@index([tenantId, authorId])
+  @@map("notes")
+}
+
+model Thread {
+  id            String    @id @default(uuid())
+  tenantId      String    @default("galena-xp-pilot")
+  type          String
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id])
+  participants ThreadParticipant[]
+  messages     Message[]
+
+  @@index([tenantId, lastMessageAt])
+  @@map("threads")
+}
+
+model ThreadParticipant {
+  id        String   @id @default(uuid())
+  tenantId  String   @default("galena-xp-pilot")
+  threadId  String
+  playerId  String
+  createdAt DateTime @default(now())
+
+  thread Thread @relation(fields: [threadId], references: [id])
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@unique([threadId, playerId])
+  @@map("thread_participants")
+}
+
+model Message {
+  id               String   @id @default(uuid())
+  tenantId         String   @default("galena-xp-pilot")
+  threadId         String
+  senderId         String
+  encryptedContent String
+  createdAt        DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  thread Thread @relation(fields: [threadId], references: [id])
+  sender Player @relation(fields: [senderId], references: [id])
+
+  @@index([tenantId, threadId, createdAt])
+  @@map("messages")
+}
+
+model HandoffNote {
+  id          String   @id @default(uuid())
+  tenantId    String   @default("galena-xp-pilot")
+  attendantId String
+  content     String
+  shiftDate   DateTime
+  createdAt   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, shiftDate])
+  @@map("handoff_notes")
+}
+
+model PricingPreset {
+  id              String   @id @default(uuid())
+  tenantId        String   @default("galena-xp-pilot")
+  name            String
+  durationMinutes Int
+  price           Int
+  description     String?
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, name])
+  @@map("pricing_presets")
+}

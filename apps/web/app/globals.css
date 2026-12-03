@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --root-font-size: 16px;
+  --bgPrimary: #000000;
+  --bgSecondary: #0a0a0a;
+  --bgTertiary: #141414;
+  --accentPrimary: #00ff88;
+  --textPrimary: #00ff88;
+  --textSecondary: #00cc6a;
+  --textMuted: #007744;
+  --border: rgba(0,255,136,0.15);
+  --background: 0 0% 0%;
+  --foreground: 150 100% 50%;
+  --primary: 150 100% 50%;
+  --primary-foreground: 0 0% 0%;
+  --secondary: 150 100% 5%;
+  --muted: 150 50% 10%;
+  --muted-foreground: 150 50% 40%;
+  --accent: 150 100% 50%;
+  --destructive: 345 100% 60%;
+  --input: 150 100% 10%;
+  --ring: 150 100% 50%;
+  --radius: 0rem;
+}
+
+html {
+  font-size: var(--root-font-size);
+  color-scheme: light dark;
+}
+
+body {
+  background-color: var(--bgPrimary);
+  color: var(--textPrimary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  min-height: 100dvh;
+}
+
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+.high-contrast * {
+  border-width: 1px !important;
+  outline-width: 2px !important;
+}
+
+*:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}

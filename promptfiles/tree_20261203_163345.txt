@@ -1,0 +1,288 @@
+﻿C:\Users\ROY\msf_bennett\studio.dev\galenaXP
+├── .github
+│   └── workflows
+│       ├── ci.yml
+│       ├── deploy-api.yml
+│       └── deploy-web.yml
+├── apps
+│   ├── api
+│   │   ├── src
+│   │   │   ├── config
+│   │   │   │   ├── app.config.js
+│   │   │   │   ├── app.config.ts
+│   │   │   │   ├── clerk.config.js
+│   │   │   │   ├── clerk.config.ts
+│   │   │   │   ├── database.config.js
+│   │   │   │   ├── database.config.ts
+│   │   │   │   ├── env.schema.js
+│   │   │   │   ├── env.schema.ts
+│   │   │   │   ├── mpesa.config.js
+│   │   │   │   ├── mpesa.config.ts
+│   │   │   │   ├── redis.config.js
+│   │   │   │   └── redis.config.ts
+│   │   │   ├── database
+│   │   │   ├── modules
+│   │   │   │   ├── bookings
+│   │   │   │   │   ├── bookings.controller.ts
+│   │   │   │   │   ├── bookings.module.js
+│   │   │   │   │   ├── bookings.module.ts
+│   │   │   │   │   └── bookings.service.ts
+│   │   │   │   ├── equipment
+│   │   │   │   │   ├── equipment.module.js
+│   │   │   │   │   └── equipment.module.ts
+│   │   │   │   ├── handoff
+│   │   │   │   │   ├── handoff.controller.ts
+│   │   │   │   │   ├── handoff.module.ts
+│   │   │   │   │   └── handoff.service.ts
+│   │   │   │   ├── health
+│   │   │   │   │   ├── health.controller.js
+│   │   │   │   │   ├── health.controller.ts
+│   │   │   │   │   ├── health.module.js
+│   │   │   │   │   └── health.module.ts
+│   │   │   │   ├── iam
+│   │   │   │   │   ├── admin-jwt.guard.ts
+│   │   │   │   │   ├── current-user.decorator.ts
+│   │   │   │   │   ├── iam.controller.ts
+│   │   │   │   │   ├── iam.module.js
+│   │   │   │   │   ├── iam.module.ts
+│   │   │   │   │   ├── iam.service.ts
+│   │   │   │   │   ├── roles.guard.ts
+│   │   │   │   │   └── roles.ts
+│   │   │   │   ├── messaging
+│   │   │   │   │   ├── messaging.controller.ts
+│   │   │   │   │   ├── messaging.module.js
+│   │   │   │   │   ├── messaging.module.ts
+│   │   │   │   │   └── messaging.service.ts
+│   │   │   │   ├── notes
+│   │   │   │   │   ├── notes.controller.ts
+│   │   │   │   │   ├── notes.module.js
+│   │   │   │   │   ├── notes.module.ts
+│   │   │   │   │   └── notes.service.ts
+│   │   │   │   ├── notifications
+│   │   │   │   │   ├── notifications.module.js
+│   │   │   │   │   └── notifications.module.ts
+│   │   │   │   ├── payments
+│   │   │   │   │   ├── payments.controller.ts
+│   │   │   │   │   ├── payments.module.js
+│   │   │   │   │   ├── payments.module.ts
+│   │   │   │   │   └── payments.service.ts
+│   │   │   │   ├── players
+│   │   │   │   │   ├── players.controller.ts
+│   │   │   │   │   ├── players.module.js
+│   │   │   │   │   ├── players.module.ts
+│   │   │   │   │   └── players.service.ts
+│   │   │   │   ├── reconciliation
+│   │   │   │   │   ├── reconciliation.controller.ts
+│   │   │   │   │   ├── reconciliation.module.js
+│   │   │   │   │   ├── reconciliation.module.ts
+│   │   │   │   │   └── reconciliation.service.ts
+│   │   │   │   ├── sessions
+│   │   │   │   │   ├── sessions.controller.ts
+│   │   │   │   │   ├── sessions.module.js
+│   │   │   │   │   ├── sessions.module.ts
+│   │   │   │   │   └── sessions.service.ts
+│   │   │   │   └── tournaments
+│   │   │   │       ├── tournaments.controller.ts
+│   │   │   │       ├── tournaments.module.js
+│   │   │   │       ├── tournaments.module.ts
+│   │   │   │       └── tournaments.service.ts
+│   │   │   ├── shared
+│   │   │   │   ├── adapters
+│   │   │   │   │   ├── mpesa.adapter.js
+│   │   │   │   │   ├── mpesa.adapter.ts
+│   │   │   │   │   ├── resend.adapter.js
+│   │   │   │   │   ├── resend.adapter.ts
+│   │   │   │   │   ├── s3.adapter.js
+│   │   │   │   │   └── s3.adapter.ts
+│   │   │   │   ├── crypto
+│   │   │   │   │   └── message-crypto.ts
+│   │   │   │   ├── decorators
+│   │   │   │   ├── events
+│   │   │   │   │   ├── event-bus.js
+│   │   │   │   │   ├── event-bus.ts
+│   │   │   │   │   └── events.module.ts
+│   │   │   │   ├── filters
+│   │   │   │   │   ├── http-exception.filter.js
+│   │   │   │   │   └── http-exception.filter.ts
+│   │   │   │   ├── guards
+│   │   │   │   ├── interceptors
+│   │   │   │   │   ├── pii-redaction.interceptor.js
+│   │   │   │   │   └── pii-redaction.interceptor.ts
+│   │   │   │   └── ports
+│   │   │   │       ├── email-sender.port.js
+│   │   │   │       ├── email-sender.port.ts
+│   │   │   │       ├── event-bus.port.js
+│   │   │   │       ├── event-bus.port.ts
+│   │   │   │       ├── payment.port.js
+│   │   │   │       ├── payment.port.ts
+│   │   │   │       ├── storage.port.js
+│   │   │   │       └── storage.port.ts
+│   │   │   ├── app.module.js
+│   │   │   ├── app.module.ts
+│   │   │   ├── main.js
+│   │   │   └── main.ts
+│   │   ├── test
+│   │   │   └── mpesa-callback.spec.ts
+│   │   ├── .env
+│   │   ├── .env.example
+│   │   ├── jest.config.js
+│   │   ├── nest-cli.json
+│   │   ├── package.json
+│   │   ├── README.md
+│   │   ├── tsconfig.build.json
+│   │   └── tsconfig.json
+│   └── web
+│       ├── app
+│       │   ├── (auth)
+│       │   ├── (dashboard)
+│       │   ├── (player)
+│       │   ├── (pos)
+│       │   ├── api
+│       │   ├── error.tsx
+│       │   ├── globals.css
+│       │   ├── layout.tsx
+│       │   ├── loading.tsx
+│       │   ├── manifest.ts
+│       │   ├── not-found.tsx
+│       │   ├── page.tsx
+│       │   └── providers.tsx
+│       ├── components
+│       │   ├── ui
+│       │   ├── layout.tsx
+│       │   └── navbar.tsx
+│       ├── hooks
+│       ├── lib
+│       │   ├── api.ts
+│       │   ├── tenant.config.ts
+│       │   ├── theme.ts
+│       │   └── utils.ts
+│       ├── service-worker
+│       │   └── index.ts
+│       ├── stores
+│       │   └── preferencesStore.ts
+│       ├── styles
+│       ├── types
+│       │   └── index.ts
+│       ├── .env.example
+│       ├── next.config.mjs
+│       ├── next-env.d.ts
+│       ├── package.json
+│       ├── postcss.config.mjs
+│       ├── README.md
+│       ├── tailwind.config.ts
+│       └── tsconfig.json
+├── docs
+│   ├── architecture
+│   │   ├── data-model.md
+│   │   ├── offline-first.md
+│   │   ├── overview.md
+│   │   ├── ports-adapters.md
+│   │   └── security.md
+│   ├── deployment
+│   │   ├── environment.md
+│   │   ├── neon.md
+│   │   ├── render.md
+│   │   ├── runbook.md
+│   │   └── vercel.md
+│   ├── legal
+│   │   ├── privacy-policy.md
+│   │   ├── refund-policy.md
+│   │   └── terms-of-service.md
+│   └── runbooks
+│       ├── backup-restore.md
+│       ├── incident-response.md
+│       └── mpesa-reconciliation.md
+├── github
+│   └── workflows
+├── infra
+│   ├── docker
+│   │   ├── docker-compose.local.yml
+│   │   └── Dockerfile.api
+│   ├── k8s
+│   │   └── README.md
+│   └── terraform
+│       └── README.md
+├── packages
+│   ├── config
+│   │   ├── eslint
+│   │   │   └── index.js
+│   │   ├── tailwind
+│   │   │   └── index.js
+│   │   ├── typescript
+│   │   │   ├── base.json
+│   │   │   ├── nestjs.json
+│   │   │   └── nextjs.json
+│   │   └── package.json
+│   ├── database
+│   │   ├── prisma
+│   │   │   ├── schema.prisma
+│   │   │   └── seed.ts
+│   │   ├── src
+│   │   │   ├── client.ts
+│   │   │   ├── index.ts
+│   │   │   └── tenant.ts
+│   │   ├── .env
+│   │   ├── .env.example
+│   │   ├── package.json
+│   │   ├── README.md
+│   │   └── tsconfig.json
+│   ├── shared
+│   │   ├── src
+│   │   │   ├── constants.ts
+│   │   │   ├── index.ts
+│   │   │   ├── pricing.ts
+│   │   │   ├── schemas.ts
+│   │   │   ├── types.ts
+│   │   │   └── uuid.ts
+│   │   ├── package.json
+│   │   └── tsconfig.json
+│   └── ui
+│       ├── src
+│       │   ├── layouts
+│       │   │   ├── index.ts
+│       │   │   ├── TenantLayout.tsx
+│       │   │   └── TenantNavbar.tsx
+│       │   ├── stores
+│       │   │   └── preferencesStore.ts
+│       │   ├── theme
+│       │   │   ├── index.ts
+│       │   │   ├── themes.ts
+│       │   │   └── useTheme.ts
+│       │   ├── badge.tsx
+│       │   ├── button.tsx
+│       │   ├── card.tsx
+│       │   ├── index.ts
+│       │   └── input.tsx
+│       ├── package.json
+│       └── tsconfig.json
+├── scripts
+│   ├── db
+│   │   ├── migrate.ps1
+│   │   └── seed.ps1
+│   └── deploy
+│       ├── render.ps1
+│       └── vercel.ps1
+├── tests
+│   ├── e2e
+│   │   └── booking.spec.ts
+│   ├── integration
+│   │   └── reconciliation.spec.ts
+│   └── unit
+│       └── pricing.spec.ts
+├── .env.example
+├── .eslintrc.js
+├── .gitignore
+├── .npmrc
+├── .nvmrc
+├── .prettierignore
+├── .prettierrc
+├── CHANGELOG.md
+├── CODE_OF_CONDUCT.md
+├── CONTRIBUTING.md
+├── LICENSE
+├── package.json
+├── pnpm-lock.yaml
+├── pnpm-workspace.yaml
+├── README.md
+├── SECURITY.md
+└── turbo.json
