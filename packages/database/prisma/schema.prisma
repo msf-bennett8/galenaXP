@@ -138,6 +138,7 @@ model Session {
   amountMpesa   Int       @default(0)
   amountCash    Int       @default(0)
   status        String    @default("booked")
+  idempotencyKey String?  @unique
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -185,6 +186,7 @@ model ShiftReport {
   actualTotal   Int
   variance      Int
   status        String    @default("open")
+  idempotencyKey String?  @unique
   closedAt      DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt

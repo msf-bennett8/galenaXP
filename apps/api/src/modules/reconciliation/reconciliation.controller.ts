@@ -12,6 +12,7 @@ const closeSchema = z.object({
   cashTotal: z.number().int().nonnegative(),
   expenses: z.number().int().nonnegative(),
   actualTotal: z.number().int().nonnegative(),
+  idempotencyKey: z.string().uuid().optional(),
 });
 
 @Controller('reconciliation')

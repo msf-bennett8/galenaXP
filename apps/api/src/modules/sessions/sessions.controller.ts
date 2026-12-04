@@ -6,8 +6,16 @@ import { CurrentUser } from '../iam/current-user.decorator';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
 import type { AuthUser } from '../iam/roles';
 
-const startSchema = z.object({ bookingId: z.string().uuid() });
-const endSchema = z.object({ sessionId: z.string().uuid() });
+const startSchema = z.object({
+  bookingId: z.string().uuid(),
+  idempotencyKey: z.string().uuid().optional(),
+});
+
+const endSchema = z.object({
+  sessionId: z.string().uuid(),
+  idempotencyKey: z.string().uuid().optional(),
+});
+
 const tagSchema = z.object({ sessionId: z.string().uuid(), method: z.enum(['mpesa', 'cash', 'split']) });
 
 @Controller('sessions')

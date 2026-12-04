@@ -18,7 +18,9 @@ import { TournamentsModule } from './modules/tournaments/tournaments.module';
 import { MessagingModule } from './modules/messaging/messaging.module';
 import { NotesModule } from './modules/notes/notes.module';
 import { HandoffModule } from './modules/handoff/handoff.module';
+import { OffersModule } from './modules/offers/offers.module';
 import { EventsModule } from './shared/events/events.module';
+import { SearchModule } from './shared/search/search.module';
 import { GlobalHttpExceptionFilter } from './shared/filters/http-exception.filter';
 import { PiiRedactionInterceptor } from './shared/interceptors/pii-redaction.interceptor';
 
@@ -32,6 +34,7 @@ import { PiiRedactionInterceptor } from './shared/interceptors/pii-redaction.int
       cache: true,
     }),
     EventsModule,
+    SearchModule,
     HealthModule,
     IamModule,
     PlayersModule,
@@ -43,6 +46,7 @@ import { PiiRedactionInterceptor } from './shared/interceptors/pii-redaction.int
     MessagingModule,
     NotesModule,
     HandoffModule,
+    OffersModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalHttpExceptionFilter },

@@ -13,7 +13,13 @@ export class ReconciliationService {
     cashTotal: number;
     expenses: number;
     actualTotal: number;
+    idempotencyKey?: string;
   }) {
+    if (input.idempotencyKey) {
+      const existing = await prisma.shiftReport.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+      if (existing) return existing;
+    }
+
     const expected = computeExpectedTotal(input.openingFloat, input.mpesaTotal, input.cashTotal, input.expenses);
     const variance = computeVariance(expected, input.actualTotal);
     const status = variance === 0 ? 'closed' : 'flagged';
@@ -30,13 +36,13 @@ export class ReconciliationService {
         actualTotal: input.actualTotal,
         variance,
         status,
+        idempotencyKey: input.idempotencyKey ?? null,
         closedAt: new Date(),
       },
     });
   }
 
   async detectGhostSessions() {
-    // Sessions marked completed but with no payment row, within the last 24h
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const sessions = await prisma.session.findMany({
       where: { tenantId: PILOT_TENANT_ID, status: 'completed', endTime: { gte: since } },

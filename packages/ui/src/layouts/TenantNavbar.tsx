@@ -4,6 +4,15 @@ import { useTheme } from '../theme/useTheme';
 import { usePreferencesStore, type FontScale, type Language } from '../stores/preferencesStore';
 import { THEMES, type ThemeName } from '../theme/themes';
 
+
+const NAV_LINKS = [
+  { href: '/ledger', label: 'Ledger' },
+  { href: '/bookings', label: 'Bookings' },
+  { href: '/sessions', label: 'Sessions' },
+  { href: '/reconcile', label: 'Reconcile' },
+  { href: '/offers', label: 'Offers' },
+  { href: '/operator', label: 'Operator' },
+];
 const THEME_NAMES = Object.keys(THEMES) as ThemeName[];
 const FONT_SCALES: FontScale[] = ['sm', 'base', 'lg', 'xl', '2xl'];
 const LANGUAGES: Language[] = ['en', 'sw', 'ar', 'fr', 'kk'];
@@ -26,7 +35,7 @@ export function TenantNavbar() {
           </span>
         </div>
 
-        <nav className="flex items-center gap-2 flex-wrap" aria-label="Preferences">
+        <nav className="hidden md:flex items-center gap-3 mr-4" aria-label="Main">{NAV_LINKS.map((l) => (<a key={l.href} href={l.href} className="text-fluid-sm text-[var(--textSecondary)] hover:text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)] rounded px-2 py-1">{l.label}</a>))}</nav><nav className="flex items-center gap-2 flex-wrap" aria-label="Preferences">
           <label className="sr-only" htmlFor="theme-select">Theme</label>
           <select
             id="theme-select"

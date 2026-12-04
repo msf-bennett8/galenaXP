@@ -1,7 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Inject } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
 import { EventBusPort } from '../../shared/ports/event-bus.port';
-import { Inject } from '@nestjs/common';
 
 const PILOT_TENANT_ID = 'galena-xp-pilot';
 
@@ -9,16 +8,22 @@ const PILOT_TENANT_ID = 'galena-xp-pilot';
 export class SessionsService {
   constructor(@Inject('EventBusPort') private readonly bus: EventBusPort) {}
 
-  async start(input: { bookingId: string; attendantId: string }) {
+  async start(input: { bookingId: string; attendantId: string; idempotencyKey?: string }) {
+    // Idempotency check: if this key already produced a session, return it
+    if (input.idempotencyKey) {
+      const existing = await prisma.session.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+      if (existing) return existing;
+    }
+
     const booking = await prisma.booking.findFirst({
       where: { tenantId: PILOT_TENANT_ID, id: input.bookingId, status: 'confirmed' },
     });
     if (!booking) throw new NotFoundException('Booking not found or not confirmed');
 
-    const existing = await prisma.session.findFirst({
+    const existingForBooking = await prisma.session.findFirst({
       where: { tenantId: PILOT_TENANT_ID, bookingId: input.bookingId },
     });
-    if (existing) throw new ConflictException('Session already exists for this booking');
+    if (existingForBooking) throw new ConflictException('Session already exists for this booking');
 
     const session = await prisma.session.create({
       data: {
@@ -29,6 +34,7 @@ export class SessionsService {
         startTime: new Date(),
         paymentMethod: 'cash',
         status: 'active',
+        idempotencyKey: input.idempotencyKey ?? null,
       },
     });
 
@@ -44,15 +50,25 @@ export class SessionsService {
     return session;
   }
 
-  async end(input: { sessionId: string; attendantId: string }) {
+  async end(input: { sessionId: string; attendantId: string; idempotencyKey?: string }) {
+    if (input.idempotencyKey) {
+      const dup = await prisma.session.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+      if (dup && dup.endTime) return dup;
+    }
+
     const session = await prisma.session.findFirst({
       where: { tenantId: PILOT_TENANT_ID, id: input.sessionId, status: 'active' },
     });
-    if (!session) throw new NotFoundException('Active session not found');
+    if (!session) {
+      // If already ended, return as-is (idempotent for replay)
+      const ended = await prisma.session.findUnique({ where: { id: input.sessionId } });
+      if (ended) return ended;
+      throw new NotFoundException('Active session not found');
+    }
 
     const ended = await prisma.session.update({
       where: { id: session.id },
-      data: { endTime: new Date(), status: 'completed' },
+      data: { endTime: new Date(), status: 'completed', idempotencyKey: input.idempotencyKey ?? session.idempotencyKey },
     });
 
     await prisma.booking.updateMany({

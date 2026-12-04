@@ -1,4 +1,8 @@
 import 'reflect-metadata';
+import { initTelemetry } from './shared/telemetry/otel';
+import { initSentry } from './shared/telemetry/sentry';
+initTelemetry();
+initSentry();
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import helmet from '@fastify/helmet';
