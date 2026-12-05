@@ -60,11 +60,31 @@
       "post": {
         "operationId": "PlayersController_create",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlayerBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "players"
+        ]
       }
     },
     "/api/v1/players/search": {
@@ -73,7 +93,7 @@
         "parameters": [
           {
             "name": "q",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -82,9 +102,22 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlayerSearchResponse"
+                  }
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "players"
+        ]
       }
     },
     "/api/v1/players/leaderboard": {
@@ -93,9 +126,22 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaderboardEntryResponse"
+                  }
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "players"
+        ]
       }
     },
     "/api/v1/players/{id}/matches": {
@@ -115,29 +161,72 @@
           "200": {
             "description": ""
           }
-        }
+        },
+        "tags": [
+          "players"
+        ]
       }
     },
     "/api/v1/bookings": {
       "post": {
         "operationId": "BookingsController_create",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookingBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "bookings"
+        ]
       }
     },
     "/api/v1/bookings/verify": {
       "post": {
         "operationId": "BookingsController_verify",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyBookingBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifiedBookingResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "bookings"
+        ]
       }
     },
     "/api/v1/bookings/{id}/no-show": {
@@ -155,42 +244,127 @@
         ],
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "bookings"
+        ]
       }
     },
     "/api/v1/sessions/start": {
       "post": {
         "operationId": "SessionsController_start",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSessionBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "sessions"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/sessions/end": {
       "post": {
         "operationId": "SessionsController_end",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndSessionBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "sessions"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/sessions/tag-payment": {
       "post": {
         "operationId": "SessionsController_tag",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagPaymentBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "sessions"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/sessions/active/{stationId}": {
@@ -208,31 +382,96 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Active session or null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "sessions"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/payments/cash": {
       "post": {
         "operationId": "PaymentsController_cash",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCashBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "payments"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/payments/mpesa/initiate": {
       "post": {
         "operationId": "PaymentsController_initiate",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitiateMpesaBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "payments"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/payments/webhooks/mpesa/stk": {
@@ -241,20 +480,60 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MpesaCallbackResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "payments"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/reconciliation/close-shift": {
       "post": {
         "operationId": "ReconciliationController_close",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseShiftBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftReportResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "reconciliation"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/reconciliation/ghost-sessions": {
@@ -263,9 +542,27 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GhostSessionResponse"
+                  }
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "reconciliation"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/reconciliation/recent": {
@@ -274,9 +571,27 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShiftReportResponse"
+                  }
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "reconciliation"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/tournaments": {
@@ -460,20 +775,63 @@
       "post": {
         "operationId": "NotesController_create",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNoteBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "notes"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       },
       "get": {
         "operationId": "NotesController_list",
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NoteResponse"
+                  }
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "notes"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/notes/{id}": {
@@ -489,11 +847,36 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNoteBody"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "notes"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       },
       "delete": {
         "operationId": "NotesController_delete",
@@ -509,20 +892,60 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "notes"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/handoff": {
       "post": {
         "operationId": "HandoffController_create",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHandoffBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "handoff"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/handoff/recent": {
@@ -531,9 +954,27 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HandoffResponse"
+                  }
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "handoff"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/offers/presets": {
@@ -542,18 +983,61 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PresetResponse"
+                  }
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "offers"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       },
       "post": {
         "operationId": "OffersController_create",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePresetBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "offers"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/offers/presets/{name}/deactivate": {
@@ -571,9 +1055,24 @@
         ],
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetResponse"
+                }
+              }
+            }
           }
-        }
+        },
+        "tags": [
+          "offers"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     }
   },
@@ -593,6 +1092,858 @@
         "type": "http"
       }
     },
-    "schemas": {}
+    "schemas": {
+      "CreatePlayerBody": {
+        "type": "object",
+        "properties": {
+          "clerkUserId": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "username": {
+            "type": "string",
+            "example": "player_one"
+          },
+          "instagramHandle": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "clerkUserId",
+          "email",
+          "username"
+        ]
+      },
+      "PlayerResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "clerkUserId": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "instagramHandle": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deletedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "clerkUserId",
+          "email",
+          "username",
+          "instagramHandle",
+          "createdAt",
+          "updatedAt",
+          "deletedAt"
+        ]
+      },
+      "PlayerSearchResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "instagramHandle": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "instagramHandle",
+          "createdAt"
+        ]
+      },
+      "LeaderboardEntryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "wins": {
+            "type": "number"
+          },
+          "losses": {
+            "type": "number"
+          },
+          "draws": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "wins",
+          "losses",
+          "draws",
+          "total"
+        ]
+      },
+      "CreateBookingBody": {
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduledStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scheduledEnd": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "playerId",
+          "stationId",
+          "scheduledStart",
+          "scheduledEnd"
+        ]
+      },
+      "BookingResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "playerId": {
+            "type": "string"
+          },
+          "stationId": {
+            "type": "string"
+          },
+          "scheduledStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scheduledEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "uuidV7": {
+            "type": "string"
+          },
+          "hmacSignature": {
+            "type": "string"
+          },
+          "checkedInAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "playerId",
+          "stationId",
+          "scheduledStart",
+          "scheduledEnd",
+          "status",
+          "uuidV7",
+          "hmacSignature",
+          "checkedInAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "VerifyBookingBody": {
+        "type": "object",
+        "properties": {
+          "uuidV7": {
+            "type": "string",
+            "example": "01a23bb7-cf4d-75e9-ad9b-880df965104f"
+          },
+          "hmacSignature": {
+            "type": "string",
+            "example": "1c77f0d7ca41bfecf01e71bb85a05266e6f03c1c946122e1a1929aa9bd5a047a"
+          }
+        },
+        "required": [
+          "uuidV7",
+          "hmacSignature"
+        ]
+      },
+      "VerifiedBookingResponse": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "playerId": {
+            "type": "string"
+          },
+          "stationId": {
+            "type": "string"
+          },
+          "scheduledStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "ticketIssuedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "bookingId",
+          "playerId",
+          "stationId",
+          "scheduledStart",
+          "status",
+          "ticketIssuedAt"
+        ]
+      },
+      "StartSessionBody": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "01186361-1997-4c83-9f50-dbf69a2595eb"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "bookingId"
+        ]
+      },
+      "SessionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "stationId": {
+            "type": "string"
+          },
+          "playerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "bookingId": {
+            "type": "string",
+            "nullable": true
+          },
+          "startTime": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "endTime": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "paymentMethod": {
+            "type": "string"
+          },
+          "amountMpesa": {
+            "type": "number"
+          },
+          "amountCash": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "stationId",
+          "playerId",
+          "bookingId",
+          "startTime",
+          "endTime",
+          "paymentMethod",
+          "amountMpesa",
+          "amountCash",
+          "status",
+          "idempotencyKey",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "EndSessionBody": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "sessionId"
+        ]
+      },
+      "TagPaymentBody": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "mpesa",
+              "cash",
+              "split"
+            ]
+          }
+        },
+        "required": [
+          "sessionId",
+          "method"
+        ]
+      },
+      "RecordCashBody": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountCents": {
+            "type": "number"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "sessionId",
+          "amountCents",
+          "idempotencyKey"
+        ]
+      },
+      "PaymentResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "mpesaReceipt": {
+            "type": "string",
+            "nullable": true
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "sessionId",
+          "method",
+          "amount",
+          "mpesaReceipt",
+          "idempotencyKey",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "InitiateMpesaBody": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountCents": {
+            "type": "number"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "example": "254708374149"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "sessionId",
+          "amountCents",
+          "phoneNumber",
+          "idempotencyKey"
+        ]
+      },
+      "MpesaCallbackResponse": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "boolean"
+          },
+          "unmatched": {
+            "type": "boolean"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "paymentId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "received"
+        ]
+      },
+      "CloseShiftBody": {
+        "type": "object",
+        "properties": {
+          "openingFloat": {
+            "type": "number"
+          },
+          "mpesaTotal": {
+            "type": "number"
+          },
+          "cashTotal": {
+            "type": "number"
+          },
+          "expenses": {
+            "type": "number"
+          },
+          "actualTotal": {
+            "type": "number"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "openingFloat",
+          "mpesaTotal",
+          "cashTotal",
+          "expenses",
+          "actualTotal"
+        ]
+      },
+      "ShiftReportResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "attendantId": {
+            "type": "string"
+          },
+          "openingFloat": {
+            "type": "number"
+          },
+          "mpesaTotal": {
+            "type": "number"
+          },
+          "cashTotal": {
+            "type": "number"
+          },
+          "expenses": {
+            "type": "number"
+          },
+          "expectedTotal": {
+            "type": "number"
+          },
+          "actualTotal": {
+            "type": "number"
+          },
+          "variance": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "closedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "attendantId",
+          "openingFloat",
+          "mpesaTotal",
+          "cashTotal",
+          "expenses",
+          "expectedTotal",
+          "actualTotal",
+          "variance",
+          "status",
+          "idempotencyKey",
+          "closedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "GhostSessionResponse": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "stationId": {
+            "type": "string"
+          },
+          "startTime": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "endTime": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "paymentMethod": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "stationId",
+          "startTime",
+          "endTime",
+          "paymentMethod"
+        ]
+      },
+      "CreateNoteBody": {
+        "type": "object",
+        "properties": {
+          "roleScope": {
+            "type": "string",
+            "enum": [
+              "superadmin-private",
+              "superadmin-public",
+              "admin-private",
+              "admin-public"
+            ]
+          },
+          "content": {
+            "type": "string"
+          },
+          "tags": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "roleScope",
+          "content",
+          "tags"
+        ]
+      },
+      "NoteResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "authorId": {
+            "type": "string"
+          },
+          "roleScope": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "authorId",
+          "roleScope",
+          "content",
+          "tags",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "UpdateNoteBody": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ]
+      },
+      "CreateHandoffBody": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "shiftDate": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "content",
+          "shiftDate"
+        ]
+      },
+      "HandoffResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "attendantId": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "shiftDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "attendantId",
+          "content",
+          "shiftDate",
+          "createdAt"
+        ]
+      },
+      "PresetResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "number"
+          },
+          "price": {
+            "type": "number"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "name",
+          "durationMinutes",
+          "price",
+          "description",
+          "active",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreatePresetBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "EA FC Match"
+          },
+          "durationMinutes": {
+            "type": "number",
+            "example": 12
+          },
+          "price": {
+            "type": "number",
+            "example": 4000
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "durationMinutes",
+          "price"
+        ]
+      }
+    }
   }
 }

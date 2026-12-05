@@ -24,6 +24,8 @@ const STATION_IDS: { id: string; name: string }[] = [
   { id: '0c277e80-0a47-4202-8fa9-ef9eb46c3818', name: 'Station 2' },
 ];
 
+const PILOT_PLAYER_ID = 'c3d8a95c-31a5-49a4-91cb-35e77c2b5331';
+
 export default function LedgerPage() {
   const [stations] = useState<Station[]>(STATION_IDS.map((s) => ({ ...s, status: 'available' })));
   const [activeSessions, setActiveSessions] = useState<Record<string, ActiveSession | null>>({});
@@ -33,7 +35,7 @@ export default function LedgerPage() {
     const client = createApiClient();
     const next: Record<string, ActiveSession | null> = {};
     for (const station of stations) {
-      const { data, error: err } = await client.GET('/sessions/active/{stationId}', {
+      const { data, error: err } = await client.GET('/api/v1/sessions/active/{stationId}', {
         params: { path: { stationId: station.id } },
       });
       if (err) {
@@ -57,37 +59,33 @@ export default function LedgerPage() {
     const client = createApiClient();
     const amountCents = action === 'match' ? 4000 : 20000;
 
-    // Pilot shortcut: create a walk-in booking, then start the session, then record cash payment.
-    // Full booking flow with player selection lives on /bookings.
-    const bookingRes = await client.POST('/bookings', {
+    const bookingRes = await client.POST('/api/v1/bookings', {
       body: {
-        playerId: 'c3d8a95c-31a5-49a4-91cb-35e77c2b5331',
+        playerId: PILOT_PLAYER_ID,
         stationId,
         scheduledStart: new Date().toISOString(),
         scheduledEnd: new Date(Date.now() + (action === 'match' ? 12 : 60) * 60000).toISOString(),
-      } as never,
+      },
     });
-    if (bookingRes.error) {
+    if (bookingRes.error || !bookingRes.data) {
       setError('Failed to create booking');
       return;
     }
 
-    const booking = bookingRes.data as { id: string };
-    const sessionRes = await client.POST('/sessions/start', {
-      body: { bookingId: booking.id },
+    const sessionRes = await client.POST('/api/v1/sessions/start', {
+      body: { bookingId: bookingRes.data.id },
     });
-    if (sessionRes.error) {
+    if (sessionRes.error || !sessionRes.data) {
       setError('Failed to start session');
       return;
     }
 
-    const session = sessionRes.data as { id: string };
-    await client.POST('/payments/cash', {
+    await client.POST('/api/v1/payments/cash', {
       body: {
-        sessionId: session.id,
+        sessionId: sessionRes.data.id,
         amountCents,
         idempotencyKey: crypto.randomUUID(),
-      } as never,
+      },
     });
 
     await refresh();
@@ -99,7 +97,7 @@ export default function LedgerPage() {
         <header className="space-y-1">
           <h1 className="text-fluid-3xl font-bold">Pilot Ledger</h1>
           <p className="text-fluid-sm text-[var(--textSecondary)]">
-            Live control room — Station 1 and Station 2
+            Live control room - Station 1 and Station 2
           </p>
         </header>
 

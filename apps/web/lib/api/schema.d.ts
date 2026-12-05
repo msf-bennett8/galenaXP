@@ -583,7 +583,265 @@ export interface paths {
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
+    schemas: {
+        CreatePlayerBody: {
+            clerkUserId: string;
+            /** Format: email */
+            email: string;
+            /** @example player_one */
+            username: string;
+            instagramHandle?: string;
+        };
+        PlayerResponse: {
+            id: string;
+            tenantId: string;
+            clerkUserId: string | null;
+            email: string;
+            username: string;
+            instagramHandle: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            deletedAt: string | null;
+        };
+        PlayerSearchResponse: {
+            id: string;
+            username: string;
+            instagramHandle: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        LeaderboardEntryResponse: {
+            id: string;
+            username: string;
+            wins: number;
+            losses: number;
+            draws: number;
+            total: number;
+        };
+        CreateBookingBody: {
+            /** Format: uuid */
+            playerId: string;
+            /** Format: uuid */
+            stationId: string;
+            /** Format: date-time */
+            scheduledStart: string;
+            /** Format: date-time */
+            scheduledEnd: string;
+        };
+        BookingResponse: {
+            id: string;
+            tenantId: string;
+            playerId: string;
+            stationId: string;
+            /** Format: date-time */
+            scheduledStart: string;
+            /** Format: date-time */
+            scheduledEnd: string;
+            status: string;
+            uuidV7: string;
+            hmacSignature: string;
+            /** Format: date-time */
+            checkedInAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        VerifyBookingBody: {
+            /** @example 01a23bb7-cf4d-75e9-ad9b-880df965104f */
+            uuidV7: string;
+            /** @example 1c77f0d7ca41bfecf01e71bb85a05266e6f03c1c946122e1a1929aa9bd5a047a */
+            hmacSignature: string;
+        };
+        VerifiedBookingResponse: {
+            bookingId: string;
+            playerId: string;
+            stationId: string;
+            /** Format: date-time */
+            scheduledStart: string;
+            status: string;
+            /** Format: date-time */
+            ticketIssuedAt: string;
+        };
+        StartSessionBody: {
+            /**
+             * Format: uuid
+             * @example 01186361-1997-4c83-9f50-dbf69a2595eb
+             */
+            bookingId: string;
+            /** Format: uuid */
+            idempotencyKey?: string;
+        };
+        SessionResponse: {
+            id: string;
+            tenantId: string;
+            stationId: string;
+            playerId: string | null;
+            bookingId: string | null;
+            /** Format: date-time */
+            startTime: string | null;
+            /** Format: date-time */
+            endTime: string | null;
+            paymentMethod: string;
+            amountMpesa: number;
+            amountCash: number;
+            status: string;
+            idempotencyKey: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        EndSessionBody: {
+            /** Format: uuid */
+            sessionId: string;
+            /** Format: uuid */
+            idempotencyKey?: string;
+        };
+        TagPaymentBody: {
+            /** Format: uuid */
+            sessionId: string;
+            /** @enum {string} */
+            method: "mpesa" | "cash" | "split";
+        };
+        RecordCashBody: {
+            /** Format: uuid */
+            sessionId: string;
+            amountCents: number;
+            /** Format: uuid */
+            idempotencyKey: string;
+        };
+        PaymentResponse: {
+            id: string;
+            tenantId: string;
+            sessionId: string;
+            method: string;
+            amount: number;
+            mpesaReceipt: string | null;
+            idempotencyKey: string;
+            status: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        InitiateMpesaBody: {
+            /** Format: uuid */
+            sessionId: string;
+            amountCents: number;
+            /** @example 254708374149 */
+            phoneNumber: string;
+            /** Format: uuid */
+            idempotencyKey: string;
+        };
+        MpesaCallbackResponse: {
+            received: boolean;
+            unmatched?: boolean;
+            duplicate?: boolean;
+            paymentId?: string;
+            status?: string;
+        };
+        CloseShiftBody: {
+            openingFloat: number;
+            mpesaTotal: number;
+            cashTotal: number;
+            expenses: number;
+            actualTotal: number;
+            /** Format: uuid */
+            idempotencyKey?: string;
+        };
+        ShiftReportResponse: {
+            id: string;
+            tenantId: string;
+            attendantId: string;
+            openingFloat: number;
+            mpesaTotal: number;
+            cashTotal: number;
+            expenses: number;
+            expectedTotal: number;
+            actualTotal: number;
+            variance: number;
+            status: string;
+            idempotencyKey: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        GhostSessionResponse: {
+            sessionId: string;
+            stationId: string;
+            /** Format: date-time */
+            startTime: string | null;
+            /** Format: date-time */
+            endTime: string | null;
+            paymentMethod: string;
+        };
+        CreateNoteBody: {
+            /** @enum {string} */
+            roleScope: "superadmin-private" | "superadmin-public" | "admin-private" | "admin-public";
+            content: string;
+            /** @default [] */
+            tags: string[];
+        };
+        NoteResponse: {
+            id: string;
+            tenantId: string;
+            authorId: string;
+            roleScope: string;
+            content: string;
+            tags: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        UpdateNoteBody: {
+            content: string;
+        };
+        CreateHandoffBody: {
+            content: string;
+            /** Format: date-time */
+            shiftDate: string;
+        };
+        HandoffResponse: {
+            id: string;
+            tenantId: string;
+            attendantId: string;
+            content: string;
+            /** Format: date-time */
+            shiftDate: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PresetResponse: {
+            id: string;
+            tenantId: string;
+            name: string;
+            durationMinutes: number;
+            price: number;
+            description: string | null;
+            active: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreatePresetBody: {
+            /** @example EA FC Match */
+            name: string;
+            /** @example 12 */
+            durationMinutes: number;
+            /** @example 4000 */
+            price: number;
+            description?: string;
+        };
+    };
     responses: never;
     parameters: never;
     requestBodies: never;
@@ -684,20 +942,26 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlayerBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PlayerResponse"];
+                };
             };
         };
     };
     PlayersController_search: {
         parameters: {
-            query: {
-                q: string;
+            query?: {
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -709,7 +973,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PlayerSearchResponse"][];
+                };
             };
         };
     };
@@ -726,7 +992,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["LeaderboardEntryResponse"][];
+                };
             };
         };
     };
@@ -756,13 +1024,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBookingBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
             };
         };
     };
@@ -773,13 +1047,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyBookingBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["VerifiedBookingResponse"];
+                };
             };
         };
     };
@@ -798,7 +1078,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
             };
         };
     };
@@ -809,13 +1091,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartSessionBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
             };
         };
     };
@@ -826,13 +1114,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndSessionBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
             };
         };
     };
@@ -843,13 +1137,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagPaymentBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
             };
         };
     };
@@ -864,11 +1164,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Active session or null */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
             };
         };
     };
@@ -879,13 +1182,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCashBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PaymentResponse"];
+                };
             };
         };
     };
@@ -896,13 +1205,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InitiateMpesaBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PaymentResponse"];
+                };
             };
         };
     };
@@ -919,7 +1234,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MpesaCallbackResponse"];
+                };
             };
         };
     };
@@ -930,13 +1247,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseShiftBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ShiftReportResponse"];
+                };
             };
         };
     };
@@ -953,7 +1276,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["GhostSessionResponse"][];
+                };
             };
         };
     };
@@ -970,7 +1295,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ShiftReportResponse"][];
+                };
             };
         };
     };
@@ -1173,7 +1500,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["NoteResponse"][];
+                };
             };
         };
     };
@@ -1184,13 +1513,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateNoteBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["NoteResponse"];
+                };
             };
         };
     };
@@ -1209,7 +1544,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["NoteResponse"];
+                };
             };
         };
     };
@@ -1222,13 +1559,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNoteBody"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["NoteResponse"];
+                };
             };
         };
     };
@@ -1239,13 +1582,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHandoffBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HandoffResponse"];
+                };
             };
         };
     };
@@ -1262,7 +1611,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HandoffResponse"][];
+                };
             };
         };
     };
@@ -1279,7 +1630,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PresetResponse"][];
+                };
             };
         };
     };
@@ -1290,13 +1643,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePresetBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PresetResponse"];
+                };
             };
         };
     };
@@ -1315,7 +1674,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PresetResponse"];
+                };
             };
         };
     };

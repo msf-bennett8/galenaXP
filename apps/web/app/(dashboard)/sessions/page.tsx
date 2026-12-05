@@ -17,7 +17,7 @@ const STATIONS = [
   { id: '0c277e80-0a47-4202-8fa9-ef9eb46c3818', name: 'Station 2' },
 ];
 
-const BUZZ_MS = 12 * 60 * 1000; // default 12-min match window
+const BUZZ_MS = 12 * 60 * 1000;
 
 export default function SessionsPage() {
   const [sessions, setSessions] = useState<Record<string, ActiveSession | null>>({});
@@ -28,7 +28,7 @@ export default function SessionsPage() {
     const client = createApiClient();
     const next: Record<string, ActiveSession | null> = {};
     for (const st of STATIONS) {
-      const { data, error: err } = await client.GET('/sessions/active/{stationId}', {
+      const { data, error: err } = await client.GET('/api/v1/sessions/active/{stationId}', {
         params: { path: { stationId: st.id } },
       });
       if (err) { setError('Failed to load'); return; }
@@ -44,7 +44,6 @@ export default function SessionsPage() {
     return () => clearInterval(t);
   }, [refresh]);
 
-  // Buzz check — runs every second
   useEffect(() => {
     const t = setInterval(() => {
       for (const st of STATIONS) {
@@ -79,7 +78,7 @@ export default function SessionsPage() {
     if (!s) return;
     setError(null);
     const client = createApiClient();
-    const { error: err } = await client.POST('/sessions/end', {
+    const { error: err } = await client.POST('/api/v1/sessions/end', {
       body: { sessionId: s.id },
     });
     if (err) { setError('Failed to end session'); return; }
@@ -116,9 +115,7 @@ export default function SessionsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="text-fluid-xs uppercase tracking-wider text-[var(--textMuted)]">{st.name}</div>
-                    <div className="text-fluid-xl font-bold">
-                      {s ? 'In session' : 'Idle'}
-                    </div>
+                    <div className="text-fluid-xl font-bold">{s ? 'In session' : 'Idle'}</div>
                   </div>
                 </div>
 
@@ -128,14 +125,9 @@ export default function SessionsPage() {
                       {String(m).padStart(2, '0')}:{String(sec).padStart(2, '0')}
                     </div>
                     <div className="h-2 rounded bg-[var(--bgTertiary)] overflow-hidden">
-                      <div
-                        className="h-full bg-[var(--accentPrimary)] transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
+                      <div className="h-full bg-[var(--accentPrimary)] transition-all" style={{ width: `${pct}%` }} />
                     </div>
-                    <div className="text-fluid-xs text-[var(--textMuted)]">
-                      Payment: {s.paymentMethod}
-                    </div>
+                    <div className="text-fluid-xs text-[var(--textMuted)]">Payment: {s.paymentMethod}</div>
                     <button
                       type="button"
                       onClick={() => endSession(st.id)}

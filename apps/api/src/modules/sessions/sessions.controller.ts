@@ -1,10 +1,12 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { SessionsService } from './sessions.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
 import { CurrentUser } from '../iam/current-user.decorator';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
 import type { AuthUser } from '../iam/roles';
+import { StartSessionBody, EndSessionBody, TagPaymentBody, SessionResponse } from './sessions.dto';
 
 const startSchema = z.object({
   bookingId: z.string().uuid(),
@@ -18,6 +20,8 @@ const endSchema = z.object({
 
 const tagSchema = z.object({ sessionId: z.string().uuid(), method: z.enum(['mpesa', 'cash', 'split']) });
 
+@ApiTags('sessions')
+@ApiBearerAuth()
 @Controller('sessions')
 @UseGuards(AdminJwtGuard, RolesGuard)
 export class SessionsController {
@@ -25,25 +29,32 @@ export class SessionsController {
 
   @Post('start')
   @RequireRoles('attendant', 'admin', 'superadmin')
-  start(@Body() body: unknown, @CurrentUser() user: AuthUser) {
-    return this.sessions.start({ ...startSchema.parse(body), attendantId: user.userId });
+  @ApiBody({ type: StartSessionBody })
+  @ApiResponse({ status: 201, type: SessionResponse })
+  start(@Body() body: unknown, @CurrentUser() user: AuthUser): Promise<SessionResponse> {
+    return this.sessions.start({ ...startSchema.parse(body), attendantId: user.userId }) as unknown as Promise<SessionResponse>;
   }
 
   @Post('end')
   @RequireRoles('attendant', 'admin', 'superadmin')
-  end(@Body() body: unknown, @CurrentUser() user: AuthUser) {
-    return this.sessions.end({ ...endSchema.parse(body), attendantId: user.userId });
+  @ApiBody({ type: EndSessionBody })
+  @ApiResponse({ status: 201, type: SessionResponse })
+  end(@Body() body: unknown, @CurrentUser() user: AuthUser): Promise<SessionResponse> {
+    return this.sessions.end({ ...endSchema.parse(body), attendantId: user.userId }) as unknown as Promise<SessionResponse>;
   }
 
   @Post('tag-payment')
   @RequireRoles('attendant', 'admin', 'superadmin')
-  tag(@Body() body: unknown) {
-    return this.sessions.tagPaymentMethod(tagSchema.parse(body));
+  @ApiBody({ type: TagPaymentBody })
+  @ApiResponse({ status: 201, type: SessionResponse })
+  tag(@Body() body: unknown): Promise<SessionResponse> {
+    return this.sessions.tagPaymentMethod(tagSchema.parse(body)) as unknown as Promise<SessionResponse>;
   }
 
   @Get('active/:stationId')
   @RequireRoles('attendant', 'admin', 'superadmin')
-  active(@Param('stationId') stationId: string) {
-    return this.sessions.activeForStation(stationId);
+  @ApiResponse({ status: 200, type: SessionResponse, isArray: false, description: 'Active session or null' })
+  active(@Param('stationId') stationId: string): Promise<SessionResponse | null> {
+    return this.sessions.activeForStation(stationId) as unknown as Promise<SessionResponse | null>;
   }
 }

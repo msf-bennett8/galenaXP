@@ -30,11 +30,11 @@ export default function OperatorPage() {
   async function load() {
     const client = createApiClient();
     const [n, h] = await Promise.all([
-      client.GET('/notes'),
-      client.GET('/handoff/recent'),
+      client.GET('/api/v1/notes'),
+      client.GET('/api/v1/handoff/recent'),
     ]);
-    if (n.data) setNotes((n.data as { value: Note[] }).value ?? []);
-    if (h.data) setHandoffs((h.data as { value: Handoff[] }).value ?? []);
+    if (n.data) setNotes(n.data as Note[]);
+    if (h.data) setHandoffs(h.data as Handoff[]);
   }
 
   useEffect(() => { void load(); }, []);
@@ -44,8 +44,8 @@ export default function OperatorPage() {
     setBusy(true);
     try {
       const client = createApiClient();
-      const { error: err } = await client.POST('/notes', {
-        body: { roleScope: 'superadmin-private', content: noteContent, tags: [] } as never,
+      const { error: err } = await client.POST('/api/v1/notes', {
+        body: { roleScope: 'superadmin-private', content: noteContent, tags: [] },
       });
       if (err) { setError('Failed to save note'); return; }
       setNoteContent('');
@@ -58,8 +58,8 @@ export default function OperatorPage() {
     setBusy(true);
     try {
       const client = createApiClient();
-      const { error: err } = await client.POST('/handoff', {
-        body: { content: handoffContent, shiftDate: new Date().toISOString() } as never,
+      const { error: err } = await client.POST('/api/v1/handoff', {
+        body: { content: handoffContent, shiftDate: new Date().toISOString() },
       });
       if (err) { setError('Failed to save handoff'); return; }
       setHandoffContent('');

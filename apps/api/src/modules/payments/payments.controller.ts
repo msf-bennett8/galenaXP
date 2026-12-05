@@ -1,8 +1,10 @@
 import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { PaymentsService } from './payments.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
+import { RecordCashBody, InitiateMpesaBody, PaymentResponse, MpesaCallbackResponse } from './payments.dto';
 
 const cashSchema = z.object({ sessionId: z.string().uuid(), amountCents: z.number().int().positive(), idempotencyKey: z.string().uuid() });
 const mpesaSchema = z.object({
@@ -12,6 +14,8 @@ const mpesaSchema = z.object({
   idempotencyKey: z.string().uuid(),
 });
 
+@ApiTags('payments')
+@ApiBearerAuth()
 @Controller('payments')
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
@@ -19,20 +23,24 @@ export class PaymentsController {
   @Post('cash')
   @UseGuards(AdminJwtGuard, RolesGuard)
   @RequireRoles('attendant', 'admin', 'superadmin')
-  cash(@Body() body: unknown) {
-    return this.payments.recordCash(cashSchema.parse(body));
+  @ApiBody({ type: RecordCashBody })
+  @ApiResponse({ status: 201, type: PaymentResponse })
+  cash(@Body() body: unknown): Promise<PaymentResponse> {
+    return this.payments.recordCash(cashSchema.parse(body)) as unknown as Promise<PaymentResponse>;
   }
 
   @Post('mpesa/initiate')
   @UseGuards(AdminJwtGuard, RolesGuard)
   @RequireRoles('attendant', 'admin', 'superadmin')
-  initiate(@Body() body: unknown) {
-    return this.payments.initiateMpesa(mpesaSchema.parse(body));
+  @ApiBody({ type: InitiateMpesaBody })
+  @ApiResponse({ status: 201, type: PaymentResponse })
+  initiate(@Body() body: unknown): Promise<PaymentResponse> {
+    return this.payments.initiateMpesa(mpesaSchema.parse(body)) as unknown as Promise<PaymentResponse>;
   }
 
   @Post('webhooks/mpesa/stk')
-  // No guard: Daraja calls this endpoint directly. Idempotency key binds the callback.
-  callback(@Body() body: unknown) {
-    return this.payments.handleMpesaCallback(body);
+  @ApiResponse({ status: 201, type: MpesaCallbackResponse })
+  callback(@Body() body: unknown): Promise<MpesaCallbackResponse> {
+    return this.payments.handleMpesaCallback(body) as unknown as Promise<MpesaCallbackResponse>;
   }
 }

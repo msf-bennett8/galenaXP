@@ -26,14 +26,14 @@ export default function BookingsPage() {
     setBusy(true);
     try {
       const client = createApiClient();
-      const { data, error: err } = await client.POST('/bookings/verify', {
-        body: { uuidV7, hmacSignature: signature } as never,
+      const { data, error: err } = await client.POST('/api/v1/bookings/verify', {
+        body: { uuidV7, hmacSignature: signature },
       });
-      if (err) {
+      if (err || !data) {
         setError('Invalid ticket');
         return;
       }
-      setVerified(data as VerifiedBooking);
+      setVerified(data);
     } finally {
       setBusy(false);
     }
@@ -45,7 +45,7 @@ export default function BookingsPage() {
     setError(null);
     try {
       const client = createApiClient();
-      const { error: err } = await client.POST('/sessions/start', {
+      const { error: err } = await client.POST('/api/v1/sessions/start', {
         body: { bookingId: verified.bookingId },
       });
       if (err) {

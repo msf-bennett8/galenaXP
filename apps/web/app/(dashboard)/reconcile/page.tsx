@@ -33,7 +33,7 @@ export default function ReconcilePage() {
     setQueued(false);
     setBusy(true);
     try {
-      const result = await mutate<ShiftReport>('/reconciliation/close-shift', 'POST', {
+      const result = await mutate<ShiftReport>('/api/v1/reconciliation/close-shift', 'POST', {
         openingFloat: toCents(state.openingFloat),
         mpesaTotal: toCents(state.mpesaTotal),
         cashTotal: toCents(state.cashTotal),
@@ -98,7 +98,7 @@ export default function ReconcilePage() {
         )}
         {queued && (
           <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-2 text-fluid-sm text-[var(--warning)]">
-            Offline — shift queued. It will sync automatically when the connection returns.
+            Offline - shift queued. It will sync automatically when the connection returns.
           </div>
         )}
 

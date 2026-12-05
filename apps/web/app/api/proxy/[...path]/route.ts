@@ -17,7 +17,7 @@ async function handler(
   const { path } = await params;
   const upstreamPath = path.join('/');
   const searchParams = request.nextUrl.searchParams.toString();
-  const url = `${API_BASE}/api/v1/${upstreamPath}${searchParams ? `?${searchParams}` : ''}`;
+  const url = `${API_BASE}/${upstreamPath}${searchParams ? `?${searchParams}` : ''}`;
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,

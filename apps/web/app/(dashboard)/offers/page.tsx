@@ -24,9 +24,9 @@ export default function OffersPage() {
 
   async function load() {
     const client = createApiClient();
-    const { data, error: err } = await client.GET('/offers/presets');
-    if (err) { setError('Failed to load offers'); return; }
-    setPresets((data as { value: Preset[] }).value ?? []);
+    const { data, error: err } = await client.GET('/api/v1/offers/presets');
+    if (err || !data) { setError('Failed to load offers'); return; }
+    setPresets(data as Preset[]);
   }
 
   useEffect(() => { void load(); }, []);
@@ -36,7 +36,7 @@ export default function OffersPage() {
     setBusy(true);
     try {
       const client = createApiClient();
-      const { error: err } = await client.POST('/offers/presets', {
+      const { error: err } = await client.POST('/api/v1/offers/presets', {
         body: {
           name,
           durationMinutes: Number(duration),
@@ -53,7 +53,7 @@ export default function OffersPage() {
   async function deactivate(n: string) {
     setError(null);
     const client = createApiClient();
-    await client.POST('/offers/presets/{name}/deactivate', {
+    await client.POST('/api/v1/offers/presets/{name}/deactivate', {
       params: { path: { name: n } },
     });
     await load();
