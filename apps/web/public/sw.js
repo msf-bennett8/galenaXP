@@ -4,11 +4,11 @@ importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox
 
 if (typeof workbox !== 'undefined') {
   const { registerRoute } = workbox.routing;
-  const { CacheFirst, NetworkFirst, StaleWhileRevalidate } = workbox.strategies;
+  const { CacheFirst, NetworkFirst } = workbox.strategies;
   const { ExpirationPlugin } = workbox.expiration;
   const { BackgroundSyncPlugin } = workbox.backgroundSync;
 
-  // Static Next.js chunks — immutable, cache forever
+  // Static Next.js chunks - immutable, cache forever
   registerRoute(
     ({ url }) => url.pathname.startsWith('/_next/static/'),
     new CacheFirst({
@@ -26,7 +26,7 @@ if (typeof workbox !== 'undefined') {
     }),
   );
 
-  // App shell navigations — NetworkFirst with offline fallback
+  // App shell navigations - NetworkFirst with offline fallback
   registerRoute(
     ({ request }) => request.mode === 'navigate',
     new NetworkFirst({
@@ -36,7 +36,7 @@ if (typeof workbox !== 'undefined') {
     }),
   );
 
-  // API GET through BFF proxy — NetworkFirst, cache on success
+  // API GET through BFF proxy - NetworkFirst, cache on success
   registerRoute(
     ({ url, request }) => url.pathname.startsWith('/api/proxy/') && request.method === 'GET',
     new NetworkFirst({
@@ -46,7 +46,7 @@ if (typeof workbox !== 'undefined') {
     }),
   );
 
-  // API writes — BackgroundSync queue
+  // API writes - BackgroundSync queue
   const bgSync = new BackgroundSyncPlugin('gxp-mutation-queue', {
     maxRetentionTime: 60 * 24 * 7, // 7 days
   });
@@ -73,7 +73,7 @@ if (typeof workbox !== 'undefined') {
   });
 }
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', (_event) => {
   self.skipWaiting();
 });
 

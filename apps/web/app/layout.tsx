@@ -5,7 +5,7 @@ import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 import { PostHogProvider } from '@/components/PostHogProvider';
 
 export const metadata: Metadata = {
-  title: 'Galena XP Ã¢â‚¬â€ Pilot Lounge',
+  title: 'Galena XP - Pilot Lounge',
   description: 'PlayStation gaming lounge management, a Galena Case Study #1',
   applicationName: 'Galena XP',
   manifest: '/manifest.webmanifest',
@@ -51,7 +51,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: NFOT_SCRIPT }} />
       </head>
-      <body><ServiceWorkerRegister /><PostHogProvider />{children}</body>
+      <body>
+        <ServiceWorkerRegister />
+        <PostHogProvider />
+        {children}
+      </body>
     </html>
   );
 }

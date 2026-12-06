@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react';
 import { pendingCount, drainQueue } from '@/lib/offline/mutate';
 
 export function OnlineIndicator() {
-  const [online, setOnline] = useState(true);
+  const [online, setOnline] = useState<boolean>(() => {
+    if (typeof navigator === 'undefined') return true;
+    return navigator.onLine;
+  });
   const [pending, setPending] = useState(0);
 
   useEffect(() => {
@@ -19,8 +22,7 @@ export function OnlineIndicator() {
     };
     const onOffline = () => setOnline(false);
 
-    setOnline(navigator.onLine);
-    void refresh();
+    queueMicrotask(() => void refresh());
 
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);

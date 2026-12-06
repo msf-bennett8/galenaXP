@@ -1,0 +1,65 @@
+feat(testing): complete Phase 9 - ESLint, unit tests, integration tests, CI
+
+Phase 8 close-out:
+- Add DTO classes with @ApiProperty to all 8 API controllers
+- Add @ApiBody and @ApiResponse decorators for OpenAPI generation
+- Regenerate OpenAPI spec and web types; remove all as-never and
+  as-unknown-as casts from the six dashboard pages
+- Restore layout.tsx with correct UTF-8 encoding, NFOT script,
+  ServiceWorkerRegister and PostHogProvider wiring
+- Delete orphaned providers.tsx (dangling Clerk import)
+- Fix React 19 lint rules in dashboard pages: replace sync setState in
+  useEffect with queueMicrotask, move Date.now() calls out of render,
+  declare service-worker globals for sw.js
+
+Phase 9 Block 1 - ESLint v10 flat config:
+- Remove dead .eslintrc.js (ESLint 10 dropped eslintrc support)
+- Add eslint.config.js with typescript-eslint, react, react-hooks,
+  next plugin; declare sw.js globals
+- Add lint scripts to apps/api, apps/web, packages/shared
+- pnpm lint passes with zero errors across all three packages
+
+Phase 9 Block 2 - packages/shared unit tests:
+- Add jest config with ts-jest absolute path (works around Windows
+  preset resolution bug) and 90% coverage threshold
+- Add pricing.spec.ts: computeMatchTotal (12 cases, incl. 5-for-1
+  M-Pesa promo edge cases), computeExpectedTotal (5), computeVariance (4)
+- Add uuid.spec.ts: UUID v7 generation/decoding, HMAC sign/verify
+  round-trip, constant-time verify length guard, default-secret branch
+- Exclude constants.ts and schemas.ts from coverage with documented
+  istanbul ignore headers (constants are pure, Zod schemas validated
+  end-to-end in API integration tests)
+- Result: 43 tests, 100% statements/branches/functions/lines
+
+Phase 9 Block 3 - Neon test branch and integration tests:
+- Create test-integration Neon branch (ep-weathered-hall-bgz0ezdp)
+  cloned from production; verify idempotency columns present
+- Add TEST_DATABASE_URL to apps/api/.env
+- Add shift-lifecycle.integration.spec.ts covering: booking creation
+  with UUID v7 + HMAC, ticket verification, session start with booking
+  checked-in, idempotent replay of sessions/start, cash payment with
+  idempotent replay, session end with booking completed, shift close
+  with zero variance, shift close with non-zero variance flagged,
+  ghost-session detection excludes paid sessions
+- Add separate jest.integration.config.js with setupFiles to load .env
+  before Prisma client initializes
+- Rewrite mpesa-callback.spec.ts to instantiate MpesaAdapter with a
+  stub ConfigService instead of @nestjs/testing, removing the pnpm
+  isolated-linker resolution blocker
+- Result: 5 unit tests + 9 integration tests passing
+
+Phase 9 Block 4 - CI:
+- Add .github/workflows/ci.yml with two jobs: fast-checks (install,
+  prisma generate, shared + api unit tests, api + web builds, lint)
+  on every push and PR; integration-tests (Neon create-branch-action,
+  integration tests against ephemeral branch, delete-branch-action
+  with if: always) on pull requests only
+
+Other:
+- pnpm-workspace.yaml: overrides for @fastify/helmet 10.1.1 and
+  @fastify/cors 9.0.1 to match Fastify 4 (NestJS 10 compatibility)
+- package.json: pin pnpm 9.15.0 via packageManager field
+- .vscode/settings.json: Jest extension scoped to packages/shared
+- neon.ts and .neon: Neon CLI project link
+- .gitignore: exclude .env.local pulled by Neon CLI
+- Add @neon/config and @neon/env as workspace dependencies

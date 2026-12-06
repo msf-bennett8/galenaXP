@@ -37,7 +37,9 @@ export default function OperatorPage() {
     if (h.data) setHandoffs(h.data as Handoff[]);
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    queueMicrotask(() => void load());
+  }, []);
 
   async function addNote() {
     setError(null);
@@ -102,7 +104,7 @@ export default function OperatorPage() {
             <ul className="space-y-2 max-h-64 overflow-y-auto">
               {notes.map((n) => (
                 <li key={n.id} className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-2 text-fluid-sm">
-                  <div className="text-fluid-xs text-[var(--textMuted)]">{n.roleScope} · {new Date(n.createdAt).toLocaleString()}</div>
+                  <div className="text-fluid-xs text-[var(--textMuted)]">{n.roleScope} - {new Date(n.createdAt).toLocaleString()}</div>
                   <div>{n.content}</div>
                 </li>
               ))}

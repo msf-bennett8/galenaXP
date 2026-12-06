@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface Station {
   id: string;
@@ -24,6 +24,12 @@ interface StationCardProps {
 
 export function StationCard({ station, activeSession, onAction }: StationCardProps) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   async function run(action: 'match' | 'hour') {
     setBusy(action);
@@ -36,7 +42,7 @@ export function StationCard({ station, activeSession, onAction }: StationCardPro
 
   const isActive = Boolean(activeSession);
   const startedAt = activeSession?.startTime ? new Date(activeSession.startTime) : null;
-  const elapsed = startedAt ? Math.floor((Date.now() - startedAt.getTime()) / 60000) : 0;
+  const elapsed = startedAt ? Math.floor((now - startedAt.getTime()) / 60000) : 0;
 
   return (
     <div className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] p-4 space-y-4">

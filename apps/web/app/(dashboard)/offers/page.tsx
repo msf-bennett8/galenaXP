@@ -29,7 +29,9 @@ export default function OffersPage() {
     setPresets(data as Preset[]);
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    queueMicrotask(() => void load());
+  }, []);
 
   async function create() {
     setError(null);
@@ -79,8 +81,8 @@ export default function OffersPage() {
                 <div>
                   <div className="text-fluid-sm font-semibold">{p.name}</div>
                   <div className="text-fluid-xs text-[var(--textMuted)]">
-                    {p.durationMinutes} min · KSh {(p.price / 100).toFixed(0)}
-                    {p.description ? ` · ${p.description}` : ''}
+                    {p.durationMinutes} min - KSh {(p.price / 100).toFixed(0)}
+                    {p.description ? ` - ${p.description}` : ''}
                   </div>
                 </div>
                 <button

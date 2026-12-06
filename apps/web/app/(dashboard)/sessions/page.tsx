@@ -22,6 +22,7 @@ const BUZZ_MS = 12 * 60 * 1000;
 export default function SessionsPage() {
   const [sessions, setSessions] = useState<Record<string, ActiveSession | null>>({});
   const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState<number>(() => Date.now());
   const buzzedRef = useRef<Record<string, boolean>>({});
 
   const refresh = useCallback(async () => {
@@ -39,39 +40,41 @@ export default function SessionsPage() {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    queueMicrotask(() => void refresh());
     const t = setInterval(() => void refresh(), 15000);
     return () => clearInterval(t);
   }, [refresh]);
 
   useEffect(() => {
-    const t = setInterval(() => {
-      for (const st of STATIONS) {
-        const s = sessions[st.id];
-        if (!s?.startTime) continue;
-        const elapsed = Date.now() - new Date(s.startTime).getTime();
-        if (elapsed >= BUZZ_MS && !buzzedRef.current[st.id]) {
-          buzzedRef.current[st.id] = true;
-          try {
-            const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'square';
-            osc.frequency.value = 880;
-            gain.gain.value = 0.1;
-            osc.connect(gain).connect(ctx.destination);
-            osc.start();
-            setTimeout(() => { osc.stop(); ctx.close(); }, 600);
-          } catch { /* audio blocked */ }
-          if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification(`${st.name} session time up`, { body: 'Time to extend or end the session.' });
-          }
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, []);
+
+  useEffect(() => {
+    for (const st of STATIONS) {
+      const s = sessions[st.id];
+      if (!s?.startTime) continue;
+      const elapsed = now - new Date(s.startTime).getTime();
+      if (elapsed >= BUZZ_MS && !buzzedRef.current[st.id]) {
+        buzzedRef.current[st.id] = true;
+        try {
+          const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.value = 880;
+          gain.gain.value = 0.1;
+          osc.connect(gain).connect(ctx.destination);
+          osc.start();
+          setTimeout(() => { osc.stop(); ctx.close(); }, 600);
+        } catch { /* audio blocked */ }
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification(`${st.name} session time up`, { body: 'Time to extend or end the session.' });
         }
-        if (elapsed < BUZZ_MS) buzzedRef.current[st.id] = false;
       }
-    }, 1000);
-    return () => clearInterval(t);
-  }, [sessions]);
+      if (elapsed < BUZZ_MS) buzzedRef.current[st.id] = false;
+    }
+  }, [now, sessions]);
 
   async function endSession(stationId: string) {
     const s = sessions[stationId];
@@ -105,7 +108,7 @@ export default function SessionsPage() {
           {STATIONS.map((st) => {
             const s = sessions[st.id];
             const started = s?.startTime ? new Date(s.startTime) : null;
-            const elapsedMs = started ? Date.now() - started.getTime() : 0;
+            const elapsedMs = started ? now - started.getTime() : 0;
             const remainingMs = Math.max(0, BUZZ_MS - elapsedMs);
             const pct = Math.min(100, (elapsedMs / BUZZ_MS) * 100);
             const m = Math.floor(remainingMs / 60000);

@@ -1,3 +1,4 @@
+/* istanbul ignore file -- Zod schemas validated end-to-end via API integration tests */
 import { z } from 'zod';
 
 export const tenantIdSchema = z.string().min(1).default('galena-xp-pilot');

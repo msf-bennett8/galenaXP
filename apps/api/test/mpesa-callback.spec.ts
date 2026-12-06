@@ -1,6 +1,22 @@
-import { Test } from '@nestjs/testing';
-import { ConfigModule } from '@nestjs/config';
 import { MpesaAdapter } from '../src/shared/adapters/mpesa.adapter';
+
+/**
+ * Stub ConfigService that satisfies the subset of the API MpesaAdapter uses.
+ * Avoids @nestjs/testing and @nestjs/config for a pure unit test.
+ */
+const stubConfig = {
+  get: <T = string>(key: string): T => {
+    const values: Record<string, string> = {
+      'mpesa.baseUrl': 'https://sandbox.safaricom.co.ke',
+      'mpesa.shortcode': '174379',
+      'mpesa.passkey': 'test',
+      'mpesa.consumerKey': 'test',
+      'mpesa.consumerSecret': 'test',
+      'mpesa.callbackUrl': 'https://example.com/callback',
+    };
+    return values[key] as unknown as T;
+  },
+};
 
 const successPayload = {
   Body: {
@@ -48,28 +64,8 @@ const malformedPayload = { foo: 'bar' };
 describe('MpesaAdapter.verifyCallback', () => {
   let adapter: MpesaAdapter;
 
-  beforeAll(async () => {
-    process.env.MPESA_CONSUMER_KEY = 'test';
-    process.env.MPESA_CONSUMER_SECRET = 'test';
-    process.env.MPESA_PASSKEY = 'test';
-    process.env.MPESA_SHORTCODE = '174379';
-    process.env.MPESA_ENVIRONMENT = 'sandbox';
-    process.env.MPESA_CALLBACK_URL = 'https://example.com/callback';
-
-    const moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule.forRoot({ isGlobal: true, load: [() => ({ mpesa: {
-        consumerKey: process.env.MPESA_CONSUMER_KEY,
-        consumerSecret: process.env.MPESA_CONSUMER_SECRET,
-        passkey: process.env.MPESA_PASSKEY,
-        shortcode: process.env.MPESA_SHORTCODE,
-        environment: process.env.MPESA_ENVIRONMENT,
-        callbackUrl: process.env.MPESA_CALLBACK_URL,
-        baseUrl: 'https://sandbox.safaricom.co.ke',
-      } })] })],
-      providers: [MpesaAdapter],
-    }).compile();
-
-    adapter = moduleRef.get(MpesaAdapter);
+  beforeAll(() => {
+    adapter = new MpesaAdapter(stubConfig as never);
   });
 
   it('parses a successful callback', async () => {

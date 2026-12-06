@@ -1,0 +1,5 @@
+{
+  "jest.jestCommandLine": "pnpm --filter @galena-xp/shared test",
+  "jest.rootPath": "packages/shared",
+  "jest.autoRun": "off"
+}

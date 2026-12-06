@@ -1,3 +1,4 @@
+/* istanbul ignore file -- pure constants, no logic to unit-test */
 export const PILOT_TENANT_ID = 'galena-xp-pilot';
 export const BOOKING_HMAC_HEADER = 'x-booking-signature';
 export const IDEMPOTENCY_HEADER = 'idempotency-key';

@@ -49,7 +49,7 @@ export default function LedgerPage() {
   }, [stations]);
 
   useEffect(() => {
-    void refresh();
+    queueMicrotask(() => void refresh());
     const interval = setInterval(() => void refresh(), 15000);
     return () => clearInterval(interval);
   }, [refresh]);
