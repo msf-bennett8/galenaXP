@@ -1,5 +1,8 @@
 'use client';
 
+// Clerk components require a live browser context — never prerender.
+export const dynamic = 'force-dynamic';
+
 import { SignUp } from '@clerk/nextjs';
 
 export default function PlayerRegisterPage() {
