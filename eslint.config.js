@@ -88,6 +88,7 @@ export default defineConfig(
       ...reactPlugin.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
       ...nextPlugin.configs.recommended.rules,
+      ...nextPlugin.configs.coreWebVitals.rules,
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
       'react-hooks/purity': 'error',
@@ -95,6 +96,9 @@ export default defineConfig(
     },
     settings: {
       react: { version: '19.0.0' },
+      next: {
+        rootDir: 'apps/web',
+      },
     },
   },
   {
