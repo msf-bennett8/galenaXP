@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: galena-xp-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: .
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @galena-xp/database db:generate && pnpm --filter api build
+    startCommand: node apps/api/dist/main.js
+    healthCheckPath: /health/live
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
