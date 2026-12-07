@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { join } from 'node:path';
 import { validateEnv } from './config/env.schema';
 import { appConfig } from './config/app.config';
@@ -23,6 +24,7 @@ import { EventsModule } from './shared/events/events.module';
 import { SearchModule } from './shared/search/search.module';
 import { GlobalHttpExceptionFilter } from './shared/filters/http-exception.filter';
 import { PiiRedactionInterceptor } from './shared/interceptors/pii-redaction.interceptor';
+import { LoginThrottleGuard } from './shared/guards/login-throttle.guard';
 
 @Module({
   imports: [
@@ -33,6 +35,7 @@ import { PiiRedactionInterceptor } from './shared/interceptors/pii-redaction.int
       load: [appConfig, databaseConfig, redisConfig, mpesaConfig],
       cache: true,
     }),
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 200 }]),
     EventsModule,
     SearchModule,
     HealthModule,
@@ -51,6 +54,7 @@ import { PiiRedactionInterceptor } from './shared/interceptors/pii-redaction.int
   providers: [
     { provide: APP_FILTER, useClass: GlobalHttpExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: PiiRedactionInterceptor },
+    { provide: APP_GUARD, useClass: LoginThrottleGuard },
   ],
 })
 export class AppModule {}

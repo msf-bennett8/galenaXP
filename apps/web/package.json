@@ -1,36 +1,36 @@
-﻿{
-    "name":  "web",
-    "version":  "0.1.0",
-    "private":  true,
-    "scripts":  {
-                    "dev":  "next dev --turbo -p 3000",
-                    "build":  "next build",
-                    "start":  "next start",
-                    "lint":  "eslint .",
-                    "typecheck":  "tsc --noEmit",
-                    "generate:api":  "openapi-typescript ../api/openapi.json -o lib/api/schema.d.ts"
-                },
-    "dependencies":  {
-                         "@galena-xp/database":  "workspace:*",
-                         "@galena-xp/shared":  "workspace:*",
-                         "@galena-xp/ui":  "workspace:*",
-                         "@sentry/nextjs":  "^11.23.0",
-                         "dexie":  "^4.4.7",
-                         "dexie-react-hooks":  "^4.4.0",
-                         "next":  "15.1.0",
-                         "openapi-fetch":  "^0.13.0",
-                         "posthog-js":  "^1.457.6",
-                         "react":  "19.0.0",
-                         "react-dom":  "19.0.0"
-                     },
-    "devDependencies":  {
-                            "@types/node":  "^22.10.0",
-                            "@types/react":  "^19.0.0",
-                            "@types/react-dom":  "^19.0.0",
-                            "autoprefixer":  "^10.4.20",
-                            "openapi-typescript":  "^7.13.0",
-                            "postcss":  "^8.4.49",
-                            "tailwindcss":  "^3.4.17",
-                            "typescript":  "^5.7.0"
-                        }
+{
+  "name": "web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbo -p 3000",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "generate:api": "openapi-typescript ../api/openapi.json -o lib/api/schema.d.ts"
+  },
+  "dependencies": {
+    "next": "15.1.0",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "@galena-xp/shared": "workspace:*",
+    "@galena-xp/ui": "workspace:*",
+    "@galena-xp/database": "workspace:*",
+    "openapi-fetch": "^0.13.0",
+    "dexie": "^4.0.10",
+    "dexie-react-hooks": "^1.1.7",
+    "posthog-js": "^1.199.0",
+    "@sentry/nextjs": "^8.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/node": "^22.10.0",
+    "tailwindcss": "^3.4.17",
+    "postcss": "^8.4.49",
+    "autoprefixer": "^10.4.20",
+    "openapi-typescript": "^7.13.0"
+  }
 }
