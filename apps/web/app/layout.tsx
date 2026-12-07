@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
+
+const clerkPublishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 import './globals.css';
 import { tenantConfig } from '@/lib/tenant.config';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
@@ -48,21 +50,8 @@ const NFOT_SCRIPT = `
 `;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <ClerkProvider
-      appearance={{
-        variables: {
-          colorPrimary: '#00ff88',
-          colorBackground: '#0a0a0a',
-          colorText: '#00ff88',
-          colorInputBackground: '#141414',
-          colorInputText: '#00ff88',
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-          borderRadius: '0',
-        },
-      }}
-    >
-      <html lang="en" suppressHydrationWarning>
+  const tree = (
+    <html lang="en" suppressHydrationWarning>
         <head>
           <script dangerouslySetInnerHTML={{ __html: NFOT_SCRIPT }} />
         </head>
@@ -73,6 +62,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
         </body>
       </html>
+  );
+
+  return clerkPublishableKey ? (
+    <ClerkProvider
+      publishableKey={clerkPublishableKey}
+      appearance={{
+        variables: {
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+        },
+      }}
+    >
+      {tree}
     </ClerkProvider>
+  ) : (
+    tree
   );
 }

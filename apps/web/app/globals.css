@@ -87,3 +87,94 @@ body {
 input, textarea, select {
   font-size: max(16px, 1rem);
 }
+
+/* ==========================================================
+   Clerk component overrides — applies Galena terminal palette
+   to Clerk's rendered components without depending on the
+   unstable appearance.variables TypeScript API.
+   Class names (.cl-*) are stable across Clerk v4/v5.
+   ========================================================== */
+.cl-rootBox,
+.cl-card {
+  background: var(--bgSecondary) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: none !important;
+}
+
+.cl-headerTitle,
+.cl-headerSubtitle,
+.cl-formFieldLabel,
+.cl-formFieldHintText,
+.cl-footerActionText,
+.cl-footerActionLink,
+.cl-identityPreviewText,
+.cl-userPreviewMainIdentifier {
+  color: var(--textPrimary) !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+}
+
+.cl-headerSubtitle,
+.cl-formFieldLabel,
+.cl-formFieldHintText,
+.cl-footerActionText,
+.cl-userPreviewSecondaryIdentifier {
+  color: var(--textSecondary) !important;
+}
+
+.cl-formButtonPrimary {
+  background: var(--accentPrimary) !important;
+  color: var(--bgPrimary) !important;
+  border-radius: var(--radius) !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  font-weight: 600 !important;
+}
+
+.cl-formButtonPrimary:hover {
+  opacity: 0.9 !important;
+}
+
+.cl-formFieldInput {
+  background: var(--bgTertiary) !important;
+  color: var(--textPrimary) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+}
+
+.cl-formFieldInput:focus {
+  outline: 2px solid var(--accentPrimary) !important;
+  outline-offset: 2px !important;
+}
+
+.cl-footer,
+.cl-footerPages,
+.cl-footerPageLink {
+  background: transparent !important;
+}
+
+.cl-footerActionLink,
+.cl-footerPageLink {
+  color: var(--accentPrimary) !important;
+}
+
+.cl-alert,
+.cl-alertText {
+  background: var(--bgTertiary) !important;
+  color: var(--danger) !important;
+  border: 1px solid var(--danger) !important;
+  border-radius: var(--radius) !important;
+}
+
+.cl-otpCodeFieldInput {
+  background: var(--bgTertiary) !important;
+  color: var(--textPrimary) !important;
+  border: 1px solid var(--border) !important;
+}
+
+.cl-socialButtonsBlockButton {
+  background: var(--bgTertiary) !important;
+  color: var(--textPrimary) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+}
