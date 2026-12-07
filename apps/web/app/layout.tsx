@@ -50,32 +50,35 @@ const NFOT_SCRIPT = `
 `;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const tree = (
+  return (
     <html lang="en" suppressHydrationWarning>
-        <head>
-          <script dangerouslySetInnerHTML={{ __html: NFOT_SCRIPT }} />
-        </head>
-        <body>
-          <OnlineIndicator />
-          <ServiceWorkerRegister />
-          <PostHogProvider />
-          {children}
-        </body>
-      </html>
-  );
-
-  return clerkPublishableKey ? (
-    <ClerkProvider
-      publishableKey={clerkPublishableKey}
-      appearance={{
-        variables: {
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-        },
-      }}
-    >
-      {tree}
-    </ClerkProvider>
-  ) : (
-    tree
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: NFOT_SCRIPT }} />
+      </head>
+      <body>
+        {clerkPublishableKey ? (
+          <ClerkProvider
+            publishableKey={clerkPublishableKey}
+            appearance={{
+              variables: {
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+              },
+            }}
+          >
+            <OnlineIndicator />
+            <ServiceWorkerRegister />
+            <PostHogProvider />
+            {children}
+          </ClerkProvider>
+        ) : (
+          <>
+            <OnlineIndicator />
+            <ServiceWorkerRegister />
+            <PostHogProvider />
+            {children}
+          </>
+        )}
+      </body>
+    </html>
   );
 }

@@ -13,14 +13,14 @@
     "test:cov": "jest --config jest.config.js --coverage"
   },
   "dependencies": {
-    "@clerk/nextjs": "^5",
+    "@clerk/nextjs": "^7.12.2",
     "@galena-xp/database": "workspace:*",
     "@galena-xp/shared": "workspace:*",
     "@galena-xp/ui": "workspace:*",
     "@sentry/nextjs": "^8.0.0",
     "dexie": "^4.0.10",
     "dexie-react-hooks": "^1.1.7",
-    "next": "15.5.29",
+    "next": "16.5.1",
     "openapi-fetch": "^0.13.0",
     "posthog-js": "^1.199.0",
     "react": "19.0.0",
