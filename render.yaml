@@ -9,6 +9,14 @@ services:
     buildCommand: pnpm install --frozen-lockfile && pnpm --filter @galena-xp/database db:generate && pnpm --filter api build
     startCommand: node apps/api/dist/main.js
     healthCheckPath: /health/live
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/database/**
+        - packages/shared/**
+        - pnpm-lock.yaml
+        - render.yaml
     envVars:
       - key: NODE_VERSION
         value: 20.18.0
