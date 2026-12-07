@@ -1,18 +1,17 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { ResolvedTheme } from '../theme/themes';
+import { DEFAULT_THEME, type ThemeName } from '../theme/themes';
 
 export type FontScale = 'sm' | 'base' | 'lg' | 'xl' | '2xl';
 export type Language = 'en' | 'sw' | 'ar' | 'fr' | 'kk';
 
 export interface PreferencesState {
-  theme: ResolvedTheme;
+  theme: ThemeName | 'system';
   fontScale: FontScale;
   language: Language;
   reduceMotion: boolean;
   highContrast: boolean;
-
-  setTheme: (theme: ResolvedTheme) => void;
+  setTheme: (theme: ThemeName | 'system') => void;
   setFontScale: (fontScale: FontScale) => void;
   setLanguage: (language: Language) => void;
   setReduceMotion: (reduceMotion: boolean) => void;
@@ -21,7 +20,7 @@ export interface PreferencesState {
 }
 
 const DEFAULTS = {
-  theme: 'galena-terminal' as ResolvedTheme,
+  theme: DEFAULT_THEME as ThemeName | 'system',
   fontScale: 'base' as FontScale,
   language: 'en' as Language,
   reduceMotion: false,

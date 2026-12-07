@@ -2,55 +2,387 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --root-font-size: 16px;
-  --bgPrimary: #000000;
-  --bgSecondary: #0a0a0a;
-  --bgTertiary: #141414;
-  --accentPrimary: #00ff88;
-  --textPrimary: #00ff88;
-  --textSecondary: #00cc6a;
-  --textMuted: #007744;
-  --border: rgba(0,255,136,0.15);
-  --background: 0 0% 0%;
-  --foreground: 150 100% 50%;
-  --primary: 150 100% 50%;
-  --primary-foreground: 0 0% 0%;
-  --secondary: 150 100% 5%;
-  --muted: 150 50% 10%;
-  --muted-foreground: 150 50% 40%;
-  --accent: 150 100% 50%;
-  --destructive: 345 100% 60%;
-  --input: 150 100% 10%;
-  --ring: 150 100% 50%;
-  --radius: 0rem;
+/* =============================================================================
+   Galena XP global stylesheet
+   -----------------------------------------------------------------------------
+   100% byte-for-byte Hub theme parity + XP operational tokens appended at end.
+   ============================================================================= */
 
-  /* POS semantic token fallbacks (galena-terminal defaults) */
-  --pos-station-active: 150 100% 50%;
-  --pos-station-idle: 150 100% 30%;
-  --pos-station-maintenance: 45 93% 47%;
-  --pos-payment-mpesa: 150 100% 50%;
-  --pos-payment-cash: 45 93% 47%;
-  --pos-payment-split: 200 100% 60%;
-  --pos-variance-negative: 345 100% 60%;
-  --pos-variance-positive: 150 100% 50%;
-}
+@layer base {
+  :root {
+    --background: 220 20% 6%;
+    --foreground: 0 0% 96%;
+    --card: 220 20% 9%;
+    --card-foreground: 0 0% 96%;
+    --popover: 220 20% 9%;
+    --popover-foreground: 0 0% 96%;
+    --primary: 190 90% 55%;
+    --primary-foreground: 220 20% 6%;
+    --secondary: 220 15% 18%;
+    --secondary-foreground: 0 0% 96%;
+    --muted: 220 15% 18%;
+    --muted-foreground: 220 10% 65%;
+    --accent: 190 90% 55%;
+    --accent-foreground: 220 20% 6%;
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 220 15% 18%;
+    --input: 220 15% 18%;
+    --ring: 190 90% 55%;
 
-html {
-  font-size: var(--root-font-size);
-  color-scheme: light dark;
-  -webkit-text-size-adjust: 100%;
-  /* WCAG 2.4.11 Focus Not Obscured: reserve sticky header + safe-area in scroll */
-  scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 4rem);
-}
+    --hex-background: #0b0f17;
+    --hex-foreground: #f5f5f5;
+    --hex-primary: #22d3ee;
+    --hex-accent: #22d3ee;
+    --hex-border: #2a2f3a;
 
-body {
-  background-color: var(--bgPrimary);
-  color: var(--textPrimary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  min-height: 100dvh;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+    --radius: 0.75rem;
+
+    --root-font-size: 16px;
+    --font-sans: 'Geist', system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+    --font-display: 'Geist', system-ui, sans-serif;
+
+    /* ── Galena XP POS semantic tokens (not in Hub; XP-specific) ─────────── */
+    --pos-station-active: 150 100% 50%;
+    --pos-station-idle: 150 100% 30%;
+    --pos-station-maintenance: 45 93% 47%;
+    --pos-payment-mpesa: 150 100% 50%;
+    --pos-payment-cash: 45 93% 47%;
+    --pos-payment-split: 200 100% 60%;
+    --pos-variance-negative: 345 100% 60%;
+    --pos-variance-positive: 150 100% 50%;
+
+    color-scheme: dark;
+  }
+
+  [data-theme='galena-dark'] {
+    --background: 220 20% 6%;
+    --foreground: 0 0% 96%;
+    --card: 220 20% 9%;
+    --card-foreground: 0 0% 96%;
+    --popover: 220 20% 9%;
+    --popover-foreground: 0 0% 96%;
+    --primary: 190 90% 55%;
+    --primary-foreground: 220 20% 6%;
+    --secondary: 220 15% 18%;
+    --secondary-foreground: 0 0% 96%;
+    --muted: 220 15% 18%;
+    --muted-foreground: 220 10% 65%;
+    --accent: 190 90% 55%;
+    --accent-foreground: 220 20% 6%;
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 220 15% 18%;
+    --input: 220 15% 18%;
+    --ring: 190 90% 55%;
+    --hex-background: #0b0f17;
+    --hex-foreground: #f5f5f5;
+    --hex-primary: #22d3ee;
+    --hex-accent: #22d3ee;
+    --hex-border: #2a2f3a;
+    color-scheme: dark;
+  }
+
+  [data-theme='galena-light'] {
+    --background: 0 0% 100%;
+    --foreground: 220 20% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 20% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 20% 10%;
+    --primary: 220 90% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 15% 96%;
+    --secondary-foreground: 220 20% 10%;
+    --muted: 220 15% 96%;
+    --muted-foreground: 220 10% 40%;
+    --accent: 220 90% 50%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 72% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 15% 88%;
+    --input: 220 15% 88%;
+    --ring: 220 90% 50%;
+    --hex-background: #ffffff;
+    --hex-foreground: #141822;
+    --hex-primary: #1d4ed8;
+    --hex-accent: #1d4ed8;
+    --hex-border: #dde1e8;
+    color-scheme: light;
+  }
+
+  [data-theme='galena-terminal'] {
+    --background: 120 15% 5%;
+    --foreground: 120 90% 80%;
+    --card: 120 15% 8%;
+    --card-foreground: 120 90% 80%;
+    --popover: 120 15% 8%;
+    --popover-foreground: 120 90% 80%;
+    --primary: 120 90% 55%;
+    --primary-foreground: 120 15% 5%;
+    --secondary: 120 15% 12%;
+    --secondary-foreground: 120 90% 80%;
+    --muted: 120 15% 12%;
+    --muted-foreground: 120 30% 50%;
+    --accent: 120 90% 55%;
+    --accent-foreground: 120 15% 5%;
+    --destructive: 0 90% 55%;
+    --destructive-foreground: 120 15% 5%;
+    --border: 120 30% 15%;
+    --input: 120 30% 15%;
+    --ring: 120 90% 55%;
+    --hex-background: #07100a;
+    --hex-foreground: #66ff9a;
+    --hex-primary: #39d353;
+    --hex-accent: #39d353;
+    --hex-border: #1a3a24;
+    color-scheme: dark;
+  }
+
+  [data-theme='galena-midnight'] {
+    --background: 240 30% 6%;
+    --foreground: 240 10% 95%;
+    --card: 240 30% 10%;
+    --card-foreground: 240 10% 95%;
+    --popover: 240 30% 10%;
+    --popover-foreground: 240 10% 95%;
+    --primary: 250 90% 65%;
+    --primary-foreground: 240 30% 6%;
+    --secondary: 240 20% 16%;
+    --secondary-foreground: 240 10% 95%;
+    --muted: 240 20% 16%;
+    --muted-foreground: 240 10% 65%;
+    --accent: 250 90% 65%;
+    --accent-foreground: 240 30% 6%;
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 20% 18%;
+    --input: 240 20% 18%;
+    --ring: 250 90% 65%;
+    --hex-background: #0a0a1a;
+    --hex-foreground: #ececf5;
+    --hex-primary: #8b5cf6;
+    --hex-accent: #8b5cf6;
+    --hex-border: #22223a;
+    color-scheme: dark;
+  }
+
+  [data-theme='galena-ocean'] {
+    --background: 210 40% 6%;
+    --foreground: 200 20% 96%;
+    --card: 210 40% 10%;
+    --card-foreground: 200 20% 96%;
+    --popover: 210 40% 10%;
+    --popover-foreground: 200 20% 96%;
+    --primary: 190 95% 55%;
+    --primary-foreground: 210 40% 6%;
+    --secondary: 210 30% 16%;
+    --secondary-foreground: 200 20% 96%;
+    --muted: 210 30% 16%;
+    --muted-foreground: 200 15% 65%;
+    --accent: 190 95% 55%;
+    --accent-foreground: 210 40% 6%;
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 210 30% 18%;
+    --input: 210 30% 18%;
+    --ring: 190 95% 55%;
+    --hex-background: #050f1a;
+    --hex-foreground: #eaf4f9;
+    --hex-primary: #22d3ee;
+    --hex-accent: #22d3ee;
+    --hex-border: #1a2c40;
+    color-scheme: dark;
+  }
+
+  [data-theme='galena-neon'] {
+    --background: 280 20% 4%;
+    --foreground: 300 10% 98%;
+    --card: 280 20% 8%;
+    --card-foreground: 300 10% 98%;
+    --popover: 280 20% 8%;
+    --popover-foreground: 300 10% 98%;
+    --primary: 320 100% 65%;
+    --primary-foreground: 280 20% 4%;
+    --secondary: 280 15% 14%;
+    --secondary-foreground: 300 10% 98%;
+    --muted: 280 15% 14%;
+    --muted-foreground: 300 10% 65%;
+    --accent: 190 100% 60%;
+    --accent-foreground: 280 20% 4%;
+    --destructive: 0 90% 55%;
+    --destructive-foreground: 280 20% 4%;
+    --border: 280 15% 18%;
+    --input: 280 15% 18%;
+    --ring: 320 100% 65%;
+    --hex-background: #0a000f;
+    --hex-foreground: #f5eaff;
+    --hex-primary: #ff4fa3;
+    --hex-accent: #2ff5ff;
+    --hex-border: #2b0a3d;
+    color-scheme: dark;
+  }
+
+  [data-theme='galena-rose'] {
+    --background: 350 20% 6%;
+    --foreground: 350 10% 96%;
+    --card: 350 20% 10%;
+    --card-foreground: 350 10% 96%;
+    --popover: 350 20% 10%;
+    --popover-foreground: 350 10% 96%;
+    --primary: 345 85% 60%;
+    --primary-foreground: 350 20% 6%;
+    --secondary: 350 15% 16%;
+    --secondary-foreground: 350 10% 96%;
+    --muted: 350 15% 16%;
+    --muted-foreground: 350 10% 65%;
+    --accent: 345 85% 60%;
+    --accent-foreground: 350 20% 6%;
+    --destructive: 0 90% 55%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 350 15% 18%;
+    --input: 350 15% 18%;
+    --ring: 345 85% 60%;
+    --hex-background: #1a0b10;
+    --hex-foreground: #f9eef1;
+    --hex-primary: #f43f6e;
+    --hex-accent: #f43f6e;
+    --hex-border: #3a1f29;
+    color-scheme: dark;
+  }
+
+  [data-theme='galena-sunset'] {
+    --background: 20 25% 6%;
+    --foreground: 30 15% 96%;
+    --card: 20 25% 10%;
+    --card-foreground: 30 15% 96%;
+    --popover: 20 25% 10%;
+    --popover-foreground: 30 15% 96%;
+    --primary: 25 95% 60%;
+    --primary-foreground: 20 25% 6%;
+    --secondary: 20 20% 16%;
+    --secondary-foreground: 30 15% 96%;
+    --muted: 20 20% 16%;
+    --muted-foreground: 30 15% 65%;
+    --accent: 35 100% 60%;
+    --accent-foreground: 20 25% 6%;
+    --destructive: 0 90% 55%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 20 20% 18%;
+    --input: 20 20% 18%;
+    --ring: 25 95% 60%;
+    --hex-background: #1a0e05;
+    --hex-foreground: #f7f0e8;
+    --hex-primary: #fb923c;
+    --hex-accent: #fbbf24;
+    --hex-border: #3a2618;
+    color-scheme: dark;
+  }
+
+  [data-theme='galena-mono'] {
+    --background: 0 0% 98%;
+    --foreground: 0 0% 8%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 8%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 8%;
+    --primary: 0 0% 10%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 94%;
+    --secondary-foreground: 0 0% 8%;
+    --muted: 0 0% 94%;
+    --muted-foreground: 0 0% 40%;
+    --accent: 0 0% 10%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 70% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 88%;
+    --input: 0 0% 88%;
+    --ring: 0 0% 10%;
+    --hex-background: #fafafa;
+    --hex-foreground: #141414;
+    --hex-primary: #141414;
+    --hex-accent: #141414;
+    --hex-border: #e0e0e0;
+    color-scheme: light;
+  }
+
+  [data-theme='galena-inferno'] {
+    --background: 10 30% 5%;
+    --foreground: 15 30% 95%;
+    --card: 10 30% 9%;
+    --card-foreground: 15 30% 95%;
+    --popover: 10 30% 9%;
+    --popover-foreground: 15 30% 95%;
+    --primary: 15 100% 55%;
+    --primary-foreground: 10 30% 5%;
+    --secondary: 10 25% 15%;
+    --secondary-foreground: 15 30% 95%;
+    --muted: 10 25% 15%;
+    --muted-foreground: 15 20% 60%;
+    --accent: 15 100% 55%;
+    --accent-foreground: 10 30% 5%;
+    --destructive: 0 90% 50%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 10 25% 17%;
+    --input: 10 25% 17%;
+    --ring: 15 100% 55%;
+    --hex-background: #150805;
+    --hex-foreground: #f5e8e0;
+    --hex-primary: #ff5722;
+    --hex-accent: #ff5722;
+    --hex-border: #3a1710;
+    color-scheme: dark;
+  }
+
+  /* ── Base element styles ─────────────────────────────────────────────── */
+
+  html {
+    font-size: var(--root-font-size);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 4rem);
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-color: hsl(var(--border));
+  }
+
+  html,
+  body {
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: var(--font-sans);
+    font-feature-settings: 'rlig' 1, 'calt' 1, 'ss01' 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: hsl(var(--primary) / 0.3);
+    color: hsl(var(--foreground));
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+    border-radius: calc(var(--radius) / 2);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
 }
 
 .reduce-motion *,
@@ -78,103 +410,6 @@ body {
   outline-width: 2px !important;
 }
 
-*:focus-visible {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
-}
-
-/* Prevent iOS auto-zoom on input focus by ensuring >= 16px */
 input, textarea, select {
   font-size: max(16px, 1rem);
-}
-
-/* ==========================================================
-   Clerk component overrides — applies Galena terminal palette
-   to Clerk's rendered components without depending on the
-   unstable appearance.variables TypeScript API.
-   Class names (.cl-*) are stable across Clerk v4/v5.
-   ========================================================== */
-.cl-rootBox,
-.cl-card {
-  background: var(--bgSecondary) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: var(--radius) !important;
-  box-shadow: none !important;
-}
-
-.cl-headerTitle,
-.cl-headerSubtitle,
-.cl-formFieldLabel,
-.cl-formFieldHintText,
-.cl-footerActionText,
-.cl-footerActionLink,
-.cl-identityPreviewText,
-.cl-userPreviewMainIdentifier {
-  color: var(--textPrimary) !important;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
-}
-
-.cl-headerSubtitle,
-.cl-formFieldLabel,
-.cl-formFieldHintText,
-.cl-footerActionText,
-.cl-userPreviewSecondaryIdentifier {
-  color: var(--textSecondary) !important;
-}
-
-.cl-formButtonPrimary {
-  background: var(--accentPrimary) !important;
-  color: var(--bgPrimary) !important;
-  border-radius: var(--radius) !important;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
-  font-weight: 600 !important;
-}
-
-.cl-formButtonPrimary:hover {
-  opacity: 0.9 !important;
-}
-
-.cl-formFieldInput {
-  background: var(--bgTertiary) !important;
-  color: var(--textPrimary) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: var(--radius) !important;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
-}
-
-.cl-formFieldInput:focus {
-  outline: 2px solid var(--accentPrimary) !important;
-  outline-offset: 2px !important;
-}
-
-.cl-footer,
-.cl-footerPages,
-.cl-footerPageLink {
-  background: transparent !important;
-}
-
-.cl-footerActionLink,
-.cl-footerPageLink {
-  color: var(--accentPrimary) !important;
-}
-
-.cl-alert,
-.cl-alertText {
-  background: var(--bgTertiary) !important;
-  color: var(--danger) !important;
-  border: 1px solid var(--danger) !important;
-  border-radius: var(--radius) !important;
-}
-
-.cl-otpCodeFieldInput {
-  background: var(--bgTertiary) !important;
-  color: var(--textPrimary) !important;
-  border: 1px solid var(--border) !important;
-}
-
-.cl-socialButtonsBlockButton {
-  background: var(--bgTertiary) !important;
-  color: var(--textPrimary) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: var(--radius) !important;
 }

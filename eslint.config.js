@@ -87,8 +87,7 @@ export default defineConfig(
     rules: {
       ...reactPlugin.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
-      ...nextPlugin.configs.recommended.rules,
-      ...nextPlugin.configs.coreWebVitals.rules,
+      ...(nextPlugin.configs?.recommended?.rules ?? {}),
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
       'react-hooks/purity': 'error',

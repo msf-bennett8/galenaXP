@@ -1,10 +1,9 @@
 export { useTheme } from './useTheme';
-export { THEMES } from './themes';
-export type {
-  ThemeName,
-  ResolvedTheme,
-  ThemeColors,
-  ShadcnColors,
-  PosSemanticTokens,
-  ThemeDefinition,
+export {
+  THEMES,
+  HUB_THEMES,
+  DEFAULT_THEME,
+  isThemeName,
+  resolveTheme,
 } from './themes';
+export type { ThemeName, ResolvedTheme, ThemeTokenSet } from './themes';

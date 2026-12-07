@@ -1,3 +1,9 @@
+/**
+ * Galena theme registry — 100% parity with GalenaHub.
+ * Two parallel variable systems in one object:
+ *   - `hsl` — HSL triplets consumed by Tailwind/Shadcn via hsl(var(--x))
+ *   - `hex` — literal hex for canvas/SVG/inline-style/meta theme-color
+ */
 export type ThemeName =
   | 'galena-dark'
   | 'galena-light'
@@ -12,543 +18,379 @@ export type ThemeName =
 
 export type ResolvedTheme = ThemeName | 'system';
 
-export interface ThemeColors {
-  // Legacy hex variables (glassmorphism / neon components)
-  bgPrimary: string;
-  bgSecondary: string;
-  bgTertiary: string;
-  accentPrimary: string;
-  accentSecondary: string;
-  glassSurface: string;
-  textPrimary: string;
-  textSecondary: string;
-  textMuted: string;
-  border: string;
-  success: string;
-  warning: string;
-  danger: string;
-}
-
-export interface ShadcnColors {
-  // HSL triplets (space-separated, e.g. "222 47% 11%")
-  background: string;
-  foreground: string;
-  primary: string;
-  primaryForeground: string;
-  secondary: string;
-  secondaryForeground: string;
-  muted: string;
-  mutedForeground: string;
-  accent: string;
-  accentForeground: string;
-  destructive: string;
-  destructiveForeground: string;
-  border: string;
-  input: string;
-  ring: string;
-  radius: string;
-}
-
-export interface PosSemanticTokens {
-  // POS / operational semantic tokens (HSL triplets)
-  stationActive: string;
-  stationIdle: string;
-  stationMaintenance: string;
-  paymentMpesa: string;
-  paymentCash: string;
-  paymentSplit: string;
-  varianceNegative: string;
-  variancePositive: string;
-}
-
-export interface ThemeDefinition {
-  name: ThemeName;
-  label: string;
+export interface ThemeTokenSet {
+  hsl: {
+    background: string;
+    foreground: string;
+    card: string;
+    cardForeground: string;
+    popover: string;
+    popoverForeground: string;
+    primary: string;
+    primaryForeground: string;
+    secondary: string;
+    secondaryForeground: string;
+    muted: string;
+    mutedForeground: string;
+    accent: string;
+    accentForeground: string;
+    destructive: string;
+    destructiveForeground: string;
+    border: string;
+    input: string;
+    ring: string;
+  };
+  hex: {
+    background: string;
+    foreground: string;
+    primary: string;
+    accent: string;
+    border: string;
+  };
   isDark: boolean;
-  colors: ThemeColors;
-  shadcnColors: ShadcnColors;
-  posTokens: PosSemanticTokens;
+  label: string;
 }
 
-export const THEMES: Record<ThemeName, ThemeDefinition> = {
+export const THEMES: Record<ThemeName, ThemeTokenSet> = {
   'galena-dark': {
-    name: 'galena-dark',
-    label: 'Galena Dark',
     isDark: true,
-    colors: {
-      bgPrimary: '#0a0a0b',
-      bgSecondary: '#141417',
-      bgTertiary: '#1c1c21',
-      accentPrimary: '#7c3aed',
-      accentSecondary: '#a855f7',
-      glassSurface: 'rgba(255,255,255,0.06)',
-      textPrimary: '#f5f5f7',
-      textSecondary: '#a1a1aa',
-      textMuted: '#71717a',
-      border: 'rgba(255,255,255,0.08)',
-      success: '#22c55e',
-      warning: '#eab308',
-      danger: '#ef4444',
+    label: 'Galena Dark',
+    hsl: {
+      background: '220 20% 6%',
+      foreground: '0 0% 96%',
+      card: '220 20% 9%',
+      cardForeground: '0 0% 96%',
+      popover: '220 20% 9%',
+      popoverForeground: '0 0% 96%',
+      primary: '190 90% 55%',
+      primaryForeground: '220 20% 6%',
+      secondary: '220 15% 18%',
+      secondaryForeground: '0 0% 96%',
+      muted: '220 15% 18%',
+      mutedForeground: '220 10% 65%',
+      accent: '190 90% 55%',
+      accentForeground: '220 20% 6%',
+      destructive: '0 72% 55%',
+      destructiveForeground: '0 0% 98%',
+      border: '220 15% 18%',
+      input: '220 15% 18%',
+      ring: '190 90% 55%',
     },
-    shadcnColors: {
-      background: '240 10% 3.9%',
-      foreground: '0 0% 98%',
-      primary: '263 70% 50%',
-      primaryForeground: '0 0% 100%',
-      secondary: '240 5% 15%',
-      secondaryForeground: '0 0% 98%',
-      muted: '240 5% 15%',
-      mutedForeground: '240 5% 65%',
-      accent: '263 70% 50%',
-      accentForeground: '0 0% 100%',
-      destructive: '0 84% 60%',
-      destructiveForeground: '0 0% 100%',
-      border: '240 5% 15%',
-      input: '240 5% 15%',
-      ring: '263 70% 50%',
-      radius: '0.5rem',
-    },
-    posTokens: {
-      stationActive: '263 70% 50%',
-      stationIdle: '142 71% 45%',
-      stationMaintenance: '48 96% 53%',
-      paymentMpesa: '142 71% 45%',
-      paymentCash: '38 92% 50%',
-      paymentSplit: '217 91% 60%',
-      varianceNegative: '0 84% 60%',
-      variancePositive: '142 71% 45%',
+    hex: {
+      background: '#0b0f17',
+      foreground: '#f5f5f5',
+      primary: '#22d3ee',
+      accent: '#22d3ee',
+      border: '#2a2f3a',
     },
   },
   'galena-light': {
-    name: 'galena-light',
-    label: 'Galena Light',
     isDark: false,
-    colors: {
-      bgPrimary: '#ffffff',
-      bgSecondary: '#f4f4f5',
-      bgTertiary: '#e4e4e7',
-      accentPrimary: '#7c3aed',
-      accentSecondary: '#a855f7',
-      glassSurface: 'rgba(0,0,0,0.04)',
-      textPrimary: '#09090b',
-      textSecondary: '#52525b',
-      textMuted: '#71717a',
-      border: 'rgba(0,0,0,0.08)',
-      success: '#16a34a',
-      warning: '#ca8a04',
-      danger: '#dc2626',
-    },
-    shadcnColors: {
+    label: 'Galena Light',
+    hsl: {
       background: '0 0% 100%',
-      foreground: '240 10% 3.9%',
-      primary: '263 70% 50%',
+      foreground: '220 20% 10%',
+      card: '0 0% 100%',
+      cardForeground: '220 20% 10%',
+      popover: '0 0% 100%',
+      popoverForeground: '220 20% 10%',
+      primary: '220 90% 50%',
       primaryForeground: '0 0% 100%',
-      secondary: '240 5% 96%',
-      secondaryForeground: '240 10% 3.9%',
-      muted: '240 5% 96%',
-      mutedForeground: '240 4% 46%',
-      accent: '263 70% 50%',
+      secondary: '220 15% 96%',
+      secondaryForeground: '220 20% 10%',
+      muted: '220 15% 96%',
+      mutedForeground: '220 10% 40%',
+      accent: '220 90% 50%',
       accentForeground: '0 0% 100%',
-      destructive: '0 84% 60%',
+      destructive: '0 72% 50%',
       destructiveForeground: '0 0% 100%',
-      border: '240 6% 90%',
-      input: '240 6% 90%',
-      ring: '263 70% 50%',
-      radius: '0.5rem',
+      border: '220 15% 88%',
+      input: '220 15% 88%',
+      ring: '220 90% 50%',
     },
-    posTokens: {
-      stationActive: '263 70% 50%',
-      stationIdle: '142 71% 35%',
-      stationMaintenance: '38 92% 45%',
-      paymentMpesa: '142 71% 35%',
-      paymentCash: '38 92% 45%',
-      paymentSplit: '217 91% 50%',
-      varianceNegative: '0 84% 50%',
-      variancePositive: '142 71% 35%',
+    hex: {
+      background: '#ffffff',
+      foreground: '#141822',
+      primary: '#1d4ed8',
+      accent: '#1d4ed8',
+      border: '#dde1e8',
     },
   },
   'galena-terminal': {
-    name: 'galena-terminal',
-    label: 'Galena Terminal',
     isDark: true,
-    colors: {
-      bgPrimary: '#000000',
-      bgSecondary: '#0a0a0a',
-      bgTertiary: '#141414',
-      accentPrimary: '#00ff88',
-      accentSecondary: '#00cc6a',
-      glassSurface: 'rgba(0,255,136,0.04)',
-      textPrimary: '#00ff88',
-      textSecondary: '#00cc6a',
-      textMuted: '#007744',
-      border: 'rgba(0,255,136,0.15)',
-      success: '#00ff88',
-      warning: '#fbbf24',
-      danger: '#ff3366',
+    label: 'Terminal',
+    hsl: {
+      background: '120 15% 5%',
+      foreground: '120 90% 80%',
+      card: '120 15% 8%',
+      cardForeground: '120 90% 80%',
+      popover: '120 15% 8%',
+      popoverForeground: '120 90% 80%',
+      primary: '120 90% 55%',
+      primaryForeground: '120 15% 5%',
+      secondary: '120 15% 12%',
+      secondaryForeground: '120 90% 80%',
+      muted: '120 15% 12%',
+      mutedForeground: '120 30% 50%',
+      accent: '120 90% 55%',
+      accentForeground: '120 15% 5%',
+      destructive: '0 90% 55%',
+      destructiveForeground: '120 15% 5%',
+      border: '120 30% 15%',
+      input: '120 30% 15%',
+      ring: '120 90% 55%',
     },
-    shadcnColors: {
-      background: '0 0% 0%',
-      foreground: '150 100% 50%',
-      primary: '150 100% 50%',
-      primaryForeground: '0 0% 0%',
-      secondary: '150 100% 5%',
-      secondaryForeground: '150 100% 50%',
-      muted: '150 50% 10%',
-      mutedForeground: '150 50% 40%',
-      accent: '150 100% 50%',
-      accentForeground: '0 0% 0%',
-      destructive: '345 100% 60%',
-      destructiveForeground: '0 0% 0%',
-      border: '150 100% 15%',
-      input: '150 100% 10%',
-      ring: '150 100% 50%',
-      radius: '0rem',
-    },
-    posTokens: {
-      stationActive: '150 100% 50%',
-      stationIdle: '150 100% 30%',
-      stationMaintenance: '45 93% 47%',
-      paymentMpesa: '150 100% 50%',
-      paymentCash: '45 93% 47%',
-      paymentSplit: '200 100% 60%',
-      varianceNegative: '345 100% 60%',
-      variancePositive: '150 100% 50%',
+    hex: {
+      background: '#07100a',
+      foreground: '#66ff9a',
+      primary: '#39d353',
+      accent: '#39d353',
+      border: '#1a3a24',
     },
   },
   'galena-midnight': {
-    name: 'galena-midnight',
-    label: 'Galena Midnight',
     isDark: true,
-    colors: {
-      bgPrimary: '#0b1220',
-      bgSecondary: '#131c30',
-      bgTertiary: '#1e2a44',
-      accentPrimary: '#3b82f6',
-      accentSecondary: '#60a5fa',
-      glassSurface: 'rgba(59,130,246,0.06)',
-      textPrimary: '#e0e7ff',
-      textSecondary: '#a5b4fc',
-      textMuted: '#6366f1',
-      border: 'rgba(99,102,241,0.15)',
-      success: '#10b981',
-      warning: '#f59e0b',
-      danger: '#ef4444',
+    label: 'Midnight',
+    hsl: {
+      background: '240 30% 6%',
+      foreground: '240 10% 95%',
+      card: '240 30% 10%',
+      cardForeground: '240 10% 95%',
+      popover: '240 30% 10%',
+      popoverForeground: '240 10% 95%',
+      primary: '250 90% 65%',
+      primaryForeground: '240 30% 6%',
+      secondary: '240 20% 16%',
+      secondaryForeground: '240 10% 95%',
+      muted: '240 20% 16%',
+      mutedForeground: '240 10% 65%',
+      accent: '250 90% 65%',
+      accentForeground: '240 30% 6%',
+      destructive: '0 72% 55%',
+      destructiveForeground: '0 0% 98%',
+      border: '240 20% 18%',
+      input: '240 20% 18%',
+      ring: '250 90% 65%',
     },
-    shadcnColors: {
-      background: '222 47% 8%',
-      foreground: '226 100% 94%',
-      primary: '217 91% 60%',
-      primaryForeground: '0 0% 100%',
-      secondary: '222 47% 15%',
-      secondaryForeground: '226 100% 94%',
-      muted: '222 47% 12%',
-      mutedForeground: '226 60% 70%',
-      accent: '217 91% 60%',
-      accentForeground: '0 0% 100%',
-      destructive: '0 84% 60%',
-      destructiveForeground: '0 0% 100%',
-      border: '222 47% 20%',
-      input: '222 47% 15%',
-      ring: '217 91% 60%',
-      radius: '0.5rem',
-    },
-    posTokens: {
-      stationActive: '217 91% 60%',
-      stationIdle: '142 71% 45%',
-      stationMaintenance: '38 92% 50%',
-      paymentMpesa: '142 71% 45%',
-      paymentCash: '38 92% 50%',
-      paymentSplit: '189 94% 43%',
-      varianceNegative: '0 84% 60%',
-      variancePositive: '142 71% 45%',
+    hex: {
+      background: '#0a0a1a',
+      foreground: '#ececf5',
+      primary: '#8b5cf6',
+      accent: '#8b5cf6',
+      border: '#22223a',
     },
   },
   'galena-ocean': {
-    name: 'galena-ocean',
-    label: 'Galena Ocean',
     isDark: true,
-    colors: {
-      bgPrimary: '#0c1929',
-      bgSecondary: '#122540',
-      bgTertiary: '#1a3352',
-      accentPrimary: '#06b6d4',
-      accentSecondary: '#22d3ee',
-      glassSurface: 'rgba(6,182,212,0.06)',
-      textPrimary: '#e0f2fe',
-      textSecondary: '#7dd3fc',
-      textMuted: '#0369a1',
-      border: 'rgba(6,182,212,0.15)',
-      success: '#10b981',
-      warning: '#f59e0b',
-      danger: '#ef4444',
+    label: 'Ocean',
+    hsl: {
+      background: '210 40% 6%',
+      foreground: '200 20% 96%',
+      card: '210 40% 10%',
+      cardForeground: '200 20% 96%',
+      popover: '210 40% 10%',
+      popoverForeground: '200 20% 96%',
+      primary: '190 95% 55%',
+      primaryForeground: '210 40% 6%',
+      secondary: '210 30% 16%',
+      secondaryForeground: '200 20% 96%',
+      muted: '210 30% 16%',
+      mutedForeground: '200 15% 65%',
+      accent: '190 95% 55%',
+      accentForeground: '210 40% 6%',
+      destructive: '0 72% 55%',
+      destructiveForeground: '0 0% 98%',
+      border: '210 30% 18%',
+      input: '210 30% 18%',
+      ring: '190 95% 55%',
     },
-    shadcnColors: {
-      background: '205 60% 10%',
-      foreground: '199 100% 92%',
-      primary: '189 94% 43%',
-      primaryForeground: '0 0% 100%',
-      secondary: '205 60% 17%',
-      secondaryForeground: '199 100% 92%',
-      muted: '205 60% 14%',
-      mutedForeground: '199 60% 65%',
-      accent: '189 94% 43%',
-      accentForeground: '0 0% 100%',
-      destructive: '0 84% 60%',
-      destructiveForeground: '0 0% 100%',
-      border: '205 60% 22%',
-      input: '205 60% 17%',
-      ring: '189 94% 43%',
-      radius: '0.5rem',
-    },
-    posTokens: {
-      stationActive: '189 94% 43%',
-      stationIdle: '142 71% 45%',
-      stationMaintenance: '38 92% 50%',
-      paymentMpesa: '142 71% 45%',
-      paymentCash: '38 92% 50%',
-      paymentSplit: '217 91% 60%',
-      varianceNegative: '0 84% 60%',
-      variancePositive: '142 71% 45%',
+    hex: {
+      background: '#050f1a',
+      foreground: '#eaf4f9',
+      primary: '#22d3ee',
+      accent: '#22d3ee',
+      border: '#1a2c40',
     },
   },
   'galena-neon': {
-    name: 'galena-neon',
-    label: 'Galena Neon',
     isDark: true,
-    colors: {
-      bgPrimary: '#05010a',
-      bgSecondary: '#0f0520',
-      bgTertiary: '#1a0a33',
-      accentPrimary: '#ff00ff',
-      accentSecondary: '#00ffff',
-      glassSurface: 'rgba(255,0,255,0.06)',
-      textPrimary: '#ffffff',
-      textSecondary: '#e879f9',
-      textMuted: '#a21caf',
-      border: 'rgba(255,0,255,0.2)',
-      success: '#00ff88',
-      warning: '#ffff00',
-      danger: '#ff0055',
+    label: 'Neon',
+    hsl: {
+      background: '280 20% 4%',
+      foreground: '300 10% 98%',
+      card: '280 20% 8%',
+      cardForeground: '300 10% 98%',
+      popover: '280 20% 8%',
+      popoverForeground: '300 10% 98%',
+      primary: '320 100% 65%',
+      primaryForeground: '280 20% 4%',
+      secondary: '280 15% 14%',
+      secondaryForeground: '300 10% 98%',
+      muted: '280 15% 14%',
+      mutedForeground: '300 10% 65%',
+      accent: '190 100% 60%',
+      accentForeground: '280 20% 4%',
+      destructive: '0 90% 55%',
+      destructiveForeground: '280 20% 4%',
+      border: '280 15% 18%',
+      input: '280 15% 18%',
+      ring: '320 100% 65%',
     },
-    shadcnColors: {
-      background: '270 80% 3%',
-      foreground: '0 0% 100%',
-      primary: '300 100% 50%',
-      primaryForeground: '0 0% 0%',
-      secondary: '270 80% 8%',
-      secondaryForeground: '0 0% 100%',
-      muted: '270 60% 12%',
-      mutedForeground: '300 60% 70%',
-      accent: '180 100% 50%',
-      accentForeground: '0 0% 0%',
-      destructive: '345 100% 60%',
-      destructiveForeground: '0 0% 100%',
-      border: '300 100% 20%',
-      input: '270 80% 10%',
-      ring: '300 100% 50%',
-      radius: '0.5rem',
-    },
-    posTokens: {
-      stationActive: '300 100% 50%',
-      stationIdle: '142 71% 45%',
-      stationMaintenance: '48 96% 53%',
-      paymentMpesa: '142 71% 45%',
-      paymentCash: '48 96% 53%',
-      paymentSplit: '180 100% 50%',
-      varianceNegative: '345 100% 60%',
-      variancePositive: '142 71% 45%',
+    hex: {
+      background: '#0a000f',
+      foreground: '#f5eaff',
+      primary: '#ff4fa3',
+      accent: '#2ff5ff',
+      border: '#2b0a3d',
     },
   },
   'galena-rose': {
-    name: 'galena-rose',
-    label: 'Galena Rose',
-    isDark: false,
-    colors: {
-      bgPrimary: '#fff1f2',
-      bgSecondary: '#ffe4e6',
-      bgTertiary: '#fecdd3',
-      accentPrimary: '#e11d48',
-      accentSecondary: '#f43f5e',
-      glassSurface: 'rgba(225,29,72,0.04)',
-      textPrimary: '#4c0519',
-      textSecondary: '#9f1239',
-      textMuted: '#be123c',
-      border: 'rgba(225,29,72,0.15)',
-      success: '#16a34a',
-      warning: '#ca8a04',
-      danger: '#dc2626',
+    isDark: true,
+    label: 'Rose',
+    hsl: {
+      background: '350 20% 6%',
+      foreground: '350 10% 96%',
+      card: '350 20% 10%',
+      cardForeground: '350 10% 96%',
+      popover: '350 20% 10%',
+      popoverForeground: '350 10% 96%',
+      primary: '345 85% 60%',
+      primaryForeground: '350 20% 6%',
+      secondary: '350 15% 16%',
+      secondaryForeground: '350 10% 96%',
+      muted: '350 15% 16%',
+      mutedForeground: '350 10% 65%',
+      accent: '345 85% 60%',
+      accentForeground: '350 20% 6%',
+      destructive: '0 90% 55%',
+      destructiveForeground: '0 0% 98%',
+      border: '350 15% 18%',
+      input: '350 15% 18%',
+      ring: '345 85% 60%',
     },
-    shadcnColors: {
-      background: '356 100% 97%',
-      foreground: '345 90% 15%',
-      primary: '347 77% 50%',
-      primaryForeground: '0 0% 100%',
-      secondary: '356 100% 92%',
-      secondaryForeground: '345 90% 15%',
-      muted: '356 100% 94%',
-      mutedForeground: '345 50% 45%',
-      accent: '347 77% 50%',
-      accentForeground: '0 0% 100%',
-      destructive: '0 84% 60%',
-      destructiveForeground: '0 0% 100%',
-      border: '356 100% 88%',
-      input: '356 100% 92%',
-      ring: '347 77% 50%',
-      radius: '0.5rem',
-    },
-    posTokens: {
-      stationActive: '347 77% 50%',
-      stationIdle: '142 71% 35%',
-      stationMaintenance: '38 92% 45%',
-      paymentMpesa: '142 71% 35%',
-      paymentCash: '38 92% 45%',
-      paymentSplit: '217 91% 50%',
-      varianceNegative: '0 84% 50%',
-      variancePositive: '142 71% 35%',
+    hex: {
+      background: '#1a0b10',
+      foreground: '#f9eef1',
+      primary: '#f43f6e',
+      accent: '#f43f6e',
+      border: '#3a1f29',
     },
   },
   'galena-sunset': {
-    name: 'galena-sunset',
-    label: 'Galena Sunset',
     isDark: true,
-    colors: {
-      bgPrimary: '#1a0f0a',
-      bgSecondary: '#2d1810',
-      bgTertiary: '#3f2418',
-      accentPrimary: '#f97316',
-      accentSecondary: '#fb923c',
-      glassSurface: 'rgba(249,115,22,0.06)',
-      textPrimary: '#fff7ed',
-      textSecondary: '#fed7aa',
-      textMuted: '#9a3412',
-      border: 'rgba(249,115,22,0.15)',
-      success: '#22c55e',
-      warning: '#fbbf24',
-      danger: '#ef4444',
+    label: 'Sunset',
+    hsl: {
+      background: '20 25% 6%',
+      foreground: '30 15% 96%',
+      card: '20 25% 10%',
+      cardForeground: '30 15% 96%',
+      popover: '20 25% 10%',
+      popoverForeground: '30 15% 96%',
+      primary: '25 95% 60%',
+      primaryForeground: '20 25% 6%',
+      secondary: '20 20% 16%',
+      secondaryForeground: '30 15% 96%',
+      muted: '20 20% 16%',
+      mutedForeground: '30 15% 65%',
+      accent: '35 100% 60%',
+      accentForeground: '20 25% 6%',
+      destructive: '0 90% 55%',
+      destructiveForeground: '0 0% 98%',
+      border: '20 20% 18%',
+      input: '20 20% 18%',
+      ring: '25 95% 60%',
     },
-    shadcnColors: {
-      background: '24 45% 8%',
-      foreground: '30 100% 96%',
-      primary: '25 95% 53%',
-      primaryForeground: '0 0% 100%',
-      secondary: '24 45% 15%',
-      secondaryForeground: '30 100% 96%',
-      muted: '24 45% 12%',
-      mutedForeground: '30 70% 70%',
-      accent: '25 95% 53%',
-      accentForeground: '0 0% 100%',
-      destructive: '0 84% 60%',
-      destructiveForeground: '0 0% 100%',
-      border: '24 45% 20%',
-      input: '24 45% 15%',
-      ring: '25 95% 53%',
-      radius: '0.5rem',
-    },
-    posTokens: {
-      stationActive: '25 95% 53%',
-      stationIdle: '142 71% 45%',
-      stationMaintenance: '48 96% 53%',
-      paymentMpesa: '142 71% 45%',
-      paymentCash: '48 96% 53%',
-      paymentSplit: '217 91% 60%',
-      varianceNegative: '0 84% 60%',
-      variancePositive: '142 71% 45%',
+    hex: {
+      background: '#1a0e05',
+      foreground: '#f7f0e8',
+      primary: '#fb923c',
+      accent: '#fbbf24',
+      border: '#3a2618',
     },
   },
   'galena-mono': {
-    name: 'galena-mono',
-    label: 'Galena Mono',
-    isDark: true,
-    colors: {
-      bgPrimary: '#18181b',
-      bgSecondary: '#27272a',
-      bgTertiary: '#3f3f46',
-      accentPrimary: '#fafafa',
-      accentSecondary: '#e4e4e7',
-      glassSurface: 'rgba(255,255,255,0.04)',
-      textPrimary: '#fafafa',
-      textSecondary: '#a1a1aa',
-      textMuted: '#71717a',
-      border: 'rgba(255,255,255,0.1)',
-      success: '#d4d4d8',
-      warning: '#a1a1aa',
-      danger: '#f4f4f5',
+    isDark: false,
+    label: 'Mono',
+    hsl: {
+      background: '0 0% 98%',
+      foreground: '0 0% 8%',
+      card: '0 0% 100%',
+      cardForeground: '0 0% 8%',
+      popover: '0 0% 100%',
+      popoverForeground: '0 0% 8%',
+      primary: '0 0% 10%',
+      primaryForeground: '0 0% 100%',
+      secondary: '0 0% 94%',
+      secondaryForeground: '0 0% 8%',
+      muted: '0 0% 94%',
+      mutedForeground: '0 0% 40%',
+      accent: '0 0% 10%',
+      accentForeground: '0 0% 100%',
+      destructive: '0 70% 45%',
+      destructiveForeground: '0 0% 100%',
+      border: '0 0% 88%',
+      input: '0 0% 88%',
+      ring: '0 0% 10%',
     },
-    shadcnColors: {
-      background: '240 4% 10%',
-      foreground: '0 0% 98%',
-      primary: '0 0% 98%',
-      primaryForeground: '240 4% 10%',
-      secondary: '240 4% 16%',
-      secondaryForeground: '0 0% 98%',
-      muted: '240 4% 14%',
-      mutedForeground: '240 5% 65%',
-      accent: '0 0% 98%',
-      accentForeground: '240 4% 10%',
-      destructive: '0 0% 90%',
-      destructiveForeground: '240 4% 10%',
-      border: '240 4% 20%',
-      input: '240 4% 16%',
-      ring: '0 0% 98%',
-      radius: '0rem',
-    },
-    posTokens: {
-      stationActive: '0 0% 98%',
-      stationIdle: '240 5% 65%',
-      stationMaintenance: '240 5% 50%',
-      paymentMpesa: '240 5% 65%',
-      paymentCash: '240 5% 50%',
-      paymentSplit: '240 5% 80%',
-      varianceNegative: '0 0% 90%',
-      variancePositive: '0 0% 98%',
+    hex: {
+      background: '#fafafa',
+      foreground: '#141414',
+      primary: '#141414',
+      accent: '#141414',
+      border: '#e0e0e0',
     },
   },
   'galena-inferno': {
-    name: 'galena-inferno',
-    label: 'Galena Inferno',
     isDark: true,
-    colors: {
-      bgPrimary: '#0d0000',
-      bgSecondary: '#1a0505',
-      bgTertiary: '#2a0808',
-      accentPrimary: '#dc2626',
-      accentSecondary: '#f87171',
-      glassSurface: 'rgba(220,38,38,0.06)',
-      textPrimary: '#fef2f2',
-      textSecondary: '#fca5a5',
-      textMuted: '#991b1b',
-      border: 'rgba(220,38,38,0.2)',
-      success: '#22c55e',
-      warning: '#f59e0b',
-      danger: '#fbbf24',
+    label: 'Inferno',
+    hsl: {
+      background: '10 30% 5%',
+      foreground: '15 30% 95%',
+      card: '10 30% 9%',
+      cardForeground: '15 30% 95%',
+      popover: '10 30% 9%',
+      popoverForeground: '15 30% 95%',
+      primary: '15 100% 55%',
+      primaryForeground: '10 30% 5%',
+      secondary: '10 25% 15%',
+      secondaryForeground: '15 30% 95%',
+      muted: '10 25% 15%',
+      mutedForeground: '15 20% 60%',
+      accent: '15 100% 55%',
+      accentForeground: '10 30% 5%',
+      destructive: '0 90% 50%',
+      destructiveForeground: '0 0% 98%',
+      border: '10 25% 17%',
+      input: '10 25% 17%',
+      ring: '15 100% 55%',
     },
-    shadcnColors: {
-      background: '0 100% 3%',
-      foreground: '0 86% 97%',
-      primary: '0 72% 51%',
-      primaryForeground: '0 0% 100%',
-      secondary: '0 60% 8%',
-      secondaryForeground: '0 86% 97%',
-      muted: '0 50% 10%',
-      mutedForeground: '0 70% 70%',
-      accent: '0 72% 51%',
-      accentForeground: '0 0% 100%',
-      destructive: '45 93% 47%',
-      destructiveForeground: '0 0% 0%',
-      border: '0 60% 18%',
-      input: '0 60% 12%',
-      ring: '0 72% 51%',
-      radius: '0.25rem',
-    },
-    posTokens: {
-      stationActive: '0 72% 51%',
-      stationIdle: '142 71% 45%',
-      stationMaintenance: '45 93% 47%',
-      paymentMpesa: '142 71% 45%',
-      paymentCash: '45 93% 47%',
-      paymentSplit: '200 100% 60%',
-      varianceNegative: '45 93% 47%',
-      variancePositive: '142 71% 45%',
+    hex: {
+      background: '#150805',
+      foreground: '#f5e8e0',
+      primary: '#ff5722',
+      accent: '#ff5722',
+      border: '#3a1710',
     },
   },
 };
+
+export const HUB_THEMES: ThemeName[] = [
+  'galena-dark',
+  'galena-light',
+  'galena-terminal',
+  'galena-midnight',
+  'galena-ocean',
+  'galena-neon',
+  'galena-rose',
+  'galena-sunset',
+  'galena-mono',
+  'galena-inferno',
+];
+
+export const DEFAULT_THEME: ThemeName = 'galena-dark';
+
+export const isThemeName = (value: unknown): value is ThemeName =>
+  typeof value === 'string' && (HUB_THEMES as string[]).includes(value);
+
+export const resolveTheme = (value: unknown): ThemeName =>
+  isThemeName(value) ? value : DEFAULT_THEME;

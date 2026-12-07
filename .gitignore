@@ -39,3 +39,4 @@ test-results/
 .vercel
 .env*
 .neon
+promptfiles/
