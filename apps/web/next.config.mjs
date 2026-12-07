@@ -32,6 +32,7 @@ const csp = [
   "font-src 'self' data:",
   `connect-src ${connectSrc}`,
   "frame-ancestors 'none'",
+  "worker-src 'self' blob:",
   "frame-src 'self' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com",
   "base-uri 'self'",
   "form-action 'self'",
