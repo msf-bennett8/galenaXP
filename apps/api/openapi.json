@@ -56,6 +56,17 @@
         }
       }
     },
+    "/api/v1/iam/me": {
+      "post": {
+        "operationId": "IamController_anyAuthenticated",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/v1/players": {
       "post": {
         "operationId": "PlayersController_create",
@@ -771,6 +782,34 @@
         }
       }
     },
+    "/api/v1/messaging/threads/{id}/stream": {
+      "get": {
+        "operationId": "MessagingController_stream",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "playerId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/v1/notes": {
       "post": {
         "operationId": "NotesController_create",
@@ -1067,6 +1106,135 @@
         },
         "tags": [
           "offers"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/status/issues": {
+      "get": {
+        "operationId": "StatusController_issues",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusSummaryResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "status"
+        ]
+      }
+    },
+    "/api/v1/helpdesk/tickets": {
+      "post": {
+        "operationId": "HelpdeskController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTicketBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "helpdesk"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "HelpdeskController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TicketResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "helpdesk"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/helpdesk/tickets/{id}": {
+      "patch": {
+        "operationId": "HelpdeskController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTicketStatusBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "helpdesk"
         ],
         "security": [
           {
@@ -1942,6 +2110,156 @@
           "name",
           "durationMinutes",
           "price"
+        ]
+      },
+      "StatusIssueResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "resolvedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "status",
+          "resolvedAt",
+          "createdAt"
+        ]
+      },
+      "StatusSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "addressed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusIssueResponse"
+            }
+          },
+          "pending": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusIssueResponse"
+            }
+          },
+          "addressedCount": {
+            "type": "number"
+          },
+          "pendingCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "addressed",
+          "pending",
+          "addressedCount",
+          "pendingCount"
+        ]
+      },
+      "CreateTicketBody": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "bug",
+              "misconduct",
+              "abuse",
+              "other"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "subject",
+          "body"
+        ]
+      },
+      "TicketResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "reporterId": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "resolvedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "reporterId",
+          "category",
+          "subject",
+          "body",
+          "status",
+          "resolvedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "UpdateTicketStatusBody": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "in-progress",
+              "resolved",
+              "closed"
+            ]
+          }
+        },
+        "required": [
+          "status"
         ]
       }
     }

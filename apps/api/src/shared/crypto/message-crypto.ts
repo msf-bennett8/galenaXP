@@ -1,6 +1,5 @@
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
-const KEY_LEN = 32;
 const IV_LEN = 12;
 const TAG_LEN = 16;
 

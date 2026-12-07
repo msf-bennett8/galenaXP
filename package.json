@@ -11,13 +11,8 @@
     "db:generate": "turbo run db:generate",
     "db:migrate": "pnpm --filter @galena-xp/database db:migrate",
     "db:deploy": "pnpm --filter @galena-xp/database db:deploy",
-    "db:seed": "pnpm --filter @galena-xp/database db:seed"
-  },
-  "pnpm": {
-    "overrides": {
-      "@fastify/helmet": "10.1.1",
-      "@fastify/cors": "9.0.1"
-    }
+    "db:seed": "pnpm --filter @galena-xp/database db:seed",
+    "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
     "@eslint/config-helpers": "^0.7.0",

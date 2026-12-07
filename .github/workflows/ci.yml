@@ -34,8 +34,12 @@ jobs:
         run: pnpm --filter api build
       - name: Build web
         run: pnpm --filter web build
+      - name: Typecheck
+        run: pnpm turbo run typecheck
       - name: Lint
         run: pnpm lint
+      - name: Turbo test (all packages)
+        run: pnpm turbo run test
 
   integration-tests:
     name: Integration tests (Neon branch)

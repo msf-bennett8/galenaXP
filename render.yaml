@@ -1,24 +1,63 @@
 services:
   - type: web
     name: galena-xp-api
-    runtime: node
-    plan: free
+    runtime: docker
+    plan: starter
     region: frankfurt
-    branch: main
-    rootDir: .
-    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @galena-xp/database db:generate && pnpm --filter @galena-xp/database db:deploy && pnpm turbo run build --filter=api
-    startCommand: NODE_ENV=production node apps/api/dist/main.js
-    healthCheckPath: /health/live
+    dockerfilePath: ./infra/docker/Dockerfile.api
+    dockerContext: .
+    healthCheckPath: /health/ready
     autoDeploy: true
-    buildFilter:
-      paths:
-        - apps/api/**
-        - packages/database/**
-        - packages/shared/**
-        - pnpm-lock.yaml
-        - render.yaml
     envVars:
-      - key: NODE_VERSION
-        value: 20.18.0
+      - key: NODE_ENV
+        value: production
       - key: PORT
         value: 10000
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 1h
+      - key: BOOKING_HMAC_SECRET
+        sync: false
+      - key: MESSAGE_ENCRYPTION_KEY
+        sync: false
+      - key: UPSTASH_REDIS_URL
+        sync: false
+      - key: UPSTASH_REDIS_TOKEN
+        sync: false
+      - key: MPESA_CONSUMER_KEY
+        sync: false
+      - key: MPESA_CONSUMER_SECRET
+        sync: false
+      - key: MPESA_PASSKEY
+        sync: false
+      - key: MPESA_SHORTCODE
+        value: "174379"
+      - key: MPESA_ENVIRONMENT
+        value: production
+      - key: MPESA_CALLBACK_URL
+        sync: false
+      - key: SUPERADMIN_EMAIL
+        sync: false
+      - key: SUPERADMIN_PASSWORD
+        sync: false
+      - key: ATTENDANT_DEFAULT_PIN
+        value: "0000"
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_WEBHOOK_SECRET
+        sync: false
+      - key: MEILI_HOST
+        sync: false
+      - key: MEILI_MASTER_KEY
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        sync: false
+      - key: SENTRY_DSN
+        sync: false

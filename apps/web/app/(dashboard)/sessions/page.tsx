@@ -1,54 +1,36 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { TenantLayout, TenantNavbar } from '@galena-xp/ui';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Badge } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
 
-interface ActiveSession {
-  id: string;
-  stationId: string;
-  startTime: string | null;
-  paymentMethod: string;
-  playerId: string | null;
-}
-
+interface ActiveSession { id: string; stationId: string; startTime: string | null; paymentMethod: string; playerId: string | null; }
 const STATIONS = [
   { id: '01186361-1997-4c83-9f50-dbf69a2595eb', name: 'Station 1' },
   { id: '0c277e80-0a47-4202-8fa9-ef9eb46c3818', name: 'Station 2' },
 ];
-
 const BUZZ_MS = 12 * 60 * 1000;
 
 export default function SessionsPage() {
   const [sessions, setSessions] = useState<Record<string, ActiveSession | null>>({});
   const [error, setError] = useState<string | null>(null);
-  const [now, setNow] = useState<number>(() => Date.now());
+  const [now, setNow] = useState<number>(0);
   const buzzedRef = useRef<Record<string, boolean>>({});
+  const [announcement, setAnnouncement] = useState('');
 
   const refresh = useCallback(async () => {
     const client = createApiClient();
     const next: Record<string, ActiveSession | null> = {};
     for (const st of STATIONS) {
-      const { data, error: err } = await client.GET('/api/v1/sessions/active/{stationId}', {
-        params: { path: { stationId: st.id } },
-      });
+      const { data, error: err } = await client.GET('/api/v1/sessions/active/{stationId}', { params: { path: { stationId: st.id } } });
       if (err) { setError('Failed to load'); return; }
       next[st.id] = (data as ActiveSession | null) ?? null;
     }
-    setSessions(next);
-    setError(null);
+    setSessions(next); setError(null);
   }, []);
 
-  useEffect(() => {
-    queueMicrotask(() => void refresh());
-    const t = setInterval(() => void refresh(), 15000);
-    return () => clearInterval(t);
-  }, [refresh]);
-
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(tick);
-  }, []);
+  useEffect(() => { queueMicrotask(() => void refresh()); const t = setInterval(() => void refresh(), 15000); return () => clearInterval(t); }, [refresh]);
+  useEffect(() => { const tick = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(tick); }, []);
 
   useEffect(() => {
     for (const st of STATIONS) {
@@ -57,98 +39,98 @@ export default function SessionsPage() {
       const elapsed = now - new Date(s.startTime).getTime();
       if (elapsed >= BUZZ_MS && !buzzedRef.current[st.id]) {
         buzzedRef.current[st.id] = true;
+        setAnnouncement(`${st.name} session time up.`);
         try {
           const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'square';
-          osc.frequency.value = 880;
-          gain.gain.value = 0.1;
-          osc.connect(gain).connect(ctx.destination);
-          osc.start();
+          const osc = ctx.createOscillator(); const gain = ctx.createGain();
+          osc.type = 'square'; osc.frequency.value = 880; gain.gain.value = 0.1;
+          osc.connect(gain).connect(ctx.destination); osc.start();
           setTimeout(() => { osc.stop(); ctx.close(); }, 600);
         } catch { /* audio blocked */ }
-        if ('Notification' in window && Notification.permission === 'granted') {
-          new Notification(`${st.name} session time up`, { body: 'Time to extend or end the session.' });
-        }
       }
       if (elapsed < BUZZ_MS) buzzedRef.current[st.id] = false;
     }
   }, [now, sessions]);
 
   async function endSession(stationId: string) {
-    const s = sessions[stationId];
-    if (!s) return;
+    const s = sessions[stationId]; if (!s) return;
     setError(null);
     const client = createApiClient();
-    const { error: err } = await client.POST('/api/v1/sessions/end', {
-      body: { sessionId: s.id },
-    });
+    const { error: err } = await client.POST('/api/v1/sessions/end', { body: { sessionId: s.id } });
     if (err) { setError('Failed to end session'); return; }
     await refresh();
   }
 
+  const paymentVariant = (method: string) => method === 'mpesa' ? 'mpesa' : method === 'cash' ? 'cash' : 'split';
+
   return (
-    <TenantLayout navbar={<TenantNavbar />}>
-      <div className="space-y-6">
-        <header className="space-y-1">
-          <h1 className="text-fluid-3xl font-bold">Sessions</h1>
-          <p className="text-fluid-sm text-[var(--textSecondary)]">
-            Live countdown with a buzz at the {BUZZ_MS / 60000}-minute mark
-          </p>
-        </header>
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div aria-live="assertive" className="sr-only">{announcement}</div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+        <div className="lg:col-span-8 xl:col-span-9 3xl:col-span-10 4xl:col-span-10 space-y-6">
+          <header className="space-y-1">
+            <h1 className="text-pos-display font-bold uppercase tracking-tight">Sessions</h1>
+            <p className="text-pos-body text-[var(--textSecondary)]">Live countdown. Buzzes at the {BUZZ_MS / 60000}-minute mark.</p>
+          </header>
 
-        {error && (
-          <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-2 text-fluid-sm text-[var(--danger)]">
-            {error}
-          </div>
-        )}
+          {error && <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>}
 
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {STATIONS.map((st) => {
-            const s = sessions[st.id];
-            const started = s?.startTime ? new Date(s.startTime) : null;
-            const elapsedMs = started ? now - started.getTime() : 0;
-            const remainingMs = Math.max(0, BUZZ_MS - elapsedMs);
-            const pct = Math.min(100, (elapsedMs / BUZZ_MS) * 100);
-            const m = Math.floor(remainingMs / 60000);
-            const sec = Math.floor((remainingMs % 60000) / 1000);
-            return (
-              <div key={st.id} className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-fluid-xs uppercase tracking-wider text-[var(--textMuted)]">{st.name}</div>
-                    <div className="text-fluid-xl font-bold">{s ? 'In session' : 'Idle'}</div>
-                  </div>
-                </div>
+          <section className="grid grid-cols-1 md:grid-cols-2 3xl:grid-cols-3 gap-4">
+            {STATIONS.map((st) => {
+              const s = sessions[st.id];
+              const started = s?.startTime ? new Date(s.startTime) : null;
+              const elapsedMs = started ? now - started.getTime() : 0;
+              const remainingMs = Math.max(0, BUZZ_MS - elapsedMs);
+              const pct = Math.min(100, (elapsedMs / BUZZ_MS) * 100);
+              const m = Math.floor(remainingMs / 60000);
+              const sec = Math.floor((remainingMs % 60000) / 1000);
+              const isExpired = s && remainingMs === 0;
 
-                {s && (
-                  <>
-                    <div className="text-fluid-3xl font-mono tabular-nums">
-                      {String(m).padStart(2, '0')}:{String(sec).padStart(2, '0')}
+              return (
+                <Card key={st.id} className="bg-[var(--bgSecondary)] border-[var(--border)]">
+                  <CardHeader className="flex-row items-center justify-between pb-2">
+                    <div>
+                      <CardTitle className="text-fluid-lg uppercase tracking-wider">{st.name}</CardTitle>
+                      <div className="text-pos-caption text-[var(--textMuted)] mt-1">{s ? 'In session' : 'Idle'}</div>
                     </div>
-                    <div className="h-2 rounded bg-[var(--bgTertiary)] overflow-hidden">
-                      <div className="h-full bg-[var(--accentPrimary)] transition-all" style={{ width: `${pct}%` }} />
-                    </div>
-                    <div className="text-fluid-xs text-[var(--textMuted)]">Payment: {s.paymentMethod}</div>
-                    <button
-                      type="button"
-                      onClick={() => endSession(st.id)}
-                      className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-fluid-sm focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
-                    >
-                      End session
-                    </button>
-                  </>
-                )}
-                {!s && (
-                  <p className="text-fluid-sm text-[var(--textMuted)]">
-                    No active session. Start one from the Ledger or Bookings screen.
-                  </p>
-                )}
+                    {s && <Badge variant={paymentVariant(s.paymentMethod)}>{s.paymentMethod}</Badge>}
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {s ? (
+                      <>
+                        <div className={`text-pos-display font-mono tabular-nums tracking-tighter ${isExpired ? 'text-[var(--danger)] ring-2 ring-[var(--danger)] rounded px-1' : ''}`}>
+                          {String(m).padStart(2, '0')}:{String(sec).padStart(2, '0')}
+                        </div>
+                        <div className="h-3 rounded bg-[var(--bgTertiary)] overflow-hidden border border-[var(--border)]">
+                          <div className={`h-full transition-all ${isExpired ? 'bg-[var(--danger)]' : 'bg-[var(--pos-station-active)]'}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="py-6 text-center text-pos-body text-[var(--textMuted)] italic">No active session.</div>
+                    )}
+                  </CardContent>
+                  {s && <CardFooter><Button variant="outline" size="lg" onClick={() => endSession(st.id)} className="w-full">End Session</Button></CardFooter>}
+                </Card>
+              );
+            })}
+          </section>
+        </div>
+
+        {/* Right Sidebar */}
+        <aside className="lg:col-span-4 xl:col-span-3 3xl:col-span-2 4xl:col-span-2 flex flex-col gap-4 3xl:max-w-[360px]">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
+            <CardHeader><CardTitle className="text-fluid-lg font-bold">Quick Actions</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <Button variant="outline" size="lg" className="w-full justify-start">+ Add Walk-in</Button>
+              <Button variant="outline" size="lg" className="w-full justify-start">+ Extend Time</Button>
+              <Button variant="outline" size="lg" className="w-full justify-start">+ Record Expense</Button>
+              <div className="mt-4 pt-4 border-t border-[var(--border)]">
+                <div className="text-pos-caption uppercase text-[var(--textMuted)] mb-2">System Status</div>
+                <div className="flex justify-between text-pos-body"><span>Stations</span><span>2 / 2 Online</span></div>
               </div>
-            );
-          })}
-        </section>
+            </CardContent>
+          </Card>
+        </aside>
       </div>
     </TenantLayout>
   );

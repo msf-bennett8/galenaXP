@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Badge } from '@galena-xp/ui';
 
 interface Station {
   id: string;
@@ -44,47 +45,70 @@ export function StationCard({ station, activeSession, onAction }: StationCardPro
   const startedAt = activeSession?.startTime ? new Date(activeSession.startTime) : null;
   const elapsed = startedAt ? Math.floor((now - startedAt.getTime()) / 60000) : 0;
 
+  const paymentVariant =
+    activeSession?.paymentMethod === 'mpesa'
+      ? 'mpesa'
+      : activeSession?.paymentMethod === 'cash'
+        ? 'cash'
+        : 'split';
+
   return (
-    <div className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] p-4 space-y-4">
-      <div className="flex items-center justify-between">
+    <Card className="@container flex flex-col h-full bg-[var(--bgSecondary)] border-[var(--border)]">
+      <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
         <div>
-          <div className="text-fluid-xs uppercase tracking-wider text-[var(--textMuted)]">{station.name}</div>
-          <div className="text-fluid-xl font-bold">
+          <CardTitle className="text-fluid-lg uppercase tracking-wider">{station.name}</CardTitle>
+          <div className="text-pos-caption text-[var(--textMuted)] mt-1">
             {isActive ? 'In session' : 'Available'}
           </div>
         </div>
         <div
           aria-hidden
-          className={`h-3 w-3 rounded-full ${isActive ? 'bg-[var(--warning)]' : 'bg-[var(--success)]'}`}
+          className={`h-4 w-4 rounded-full ${
+            isActive ? 'bg-[hsl(var(--pos-station-active))]' : 'bg-[hsl(var(--pos-station-idle))]'
+          }`}
         />
-      </div>
+      </CardHeader>
 
-      {isActive && activeSession && (
-        <div className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1">
-          <div className="text-fluid-xs text-[var(--textMuted)]">Session</div>
-          <div className="text-fluid-sm">Payment: {activeSession.paymentMethod}</div>
-          <div className="text-fluid-sm">Elapsed: {elapsed} min</div>
-        </div>
-      )}
+      <CardContent className="flex-1">
+        {isActive && activeSession ? (
+          <div className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-4 @sm:p-3 @md:p-4">
+            {/* Card responds to its OWN width, not the viewport */}
+            <div className="flex flex-col @sm:flex-row @sm:justify-between @sm:items-center gap-1 @sm:gap-3">
+              <span className="text-pos-caption text-[var(--textMuted)] uppercase">Payment</span>
+              <Badge variant={paymentVariant}>{activeSession.paymentMethod}</Badge>
+            </div>
+            <div className="flex flex-col @sm:flex-row @sm:justify-between @sm:items-center gap-1 @sm:gap-3 mt-2">
+              <span className="text-pos-caption text-[var(--textMuted)] uppercase">Elapsed</span>
+              <span className="text-pos-body font-bold">{elapsed} min</span>
+            </div>
+          </div>
+        ) : (
+          <div className="h-full flex flex-col items-center justify-center py-6 text-[var(--textMuted)]">
+            <span className="text-pos-body italic">Ready to play</span>
+          </div>
+        )}
+      </CardContent>
 
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
+      <CardFooter className="grid grid-cols-1 @sm:grid-cols-2 gap-3 pt-4">
+        <Button
+          variant="primary"
+          size="lg"
           onClick={() => run('match')}
           disabled={isActive || busy !== null}
-          className="rounded bg-[var(--accentPrimary)] px-3 py-2 text-fluid-sm font-semibold text-[var(--bgPrimary)] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+          loading={busy === 'match'}
         >
-          {busy === 'match' ? '...' : '+1 Match'}
-        </button>
-        <button
-          type="button"
+          +1 Match
+        </Button>
+        <Button
+          variant="secondary"
+          size="lg"
           onClick={() => run('hour')}
           disabled={isActive || busy !== null}
-          className="rounded bg-[var(--accentSecondary)] px-3 py-2 text-fluid-sm font-semibold text-[var(--bgPrimary)] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+          loading={busy === 'hour'}
         >
-          {busy === 'hour' ? '...' : '+1 Hour'}
-        </button>
-      </div>
-    </div>
+          +1 Hour
+        </Button>
+      </CardFooter>
+    </Card>
   );
 }

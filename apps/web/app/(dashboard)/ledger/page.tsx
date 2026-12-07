@@ -1,29 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { TenantLayout, TenantNavbar } from '@galena-xp/ui';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, Badge } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
 import { StationCard } from '../_components/StationCard';
 
-interface Station {
-  id: string;
-  name: string;
-  status: string;
-}
+interface Station { id: string; name: string; status: string; }
+interface ActiveSession { id: string; stationId: string; startTime: string | null; paymentMethod: string; playerId: string | null; }
 
-interface ActiveSession {
-  id: string;
-  stationId: string;
-  startTime: string | null;
-  paymentMethod: string;
-  playerId: string | null;
-}
-
-const STATION_IDS: { id: string; name: string }[] = [
+const STATION_IDS = [
   { id: '01186361-1997-4c83-9f50-dbf69a2595eb', name: 'Station 1' },
   { id: '0c277e80-0a47-4202-8fa9-ef9eb46c3818', name: 'Station 2' },
 ];
-
 const PILOT_PLAYER_ID = 'c3d8a95c-31a5-49a4-91cb-35e77c2b5331';
 
 export default function LedgerPage() {
@@ -38,10 +26,7 @@ export default function LedgerPage() {
       const { data, error: err } = await client.GET('/api/v1/sessions/active/{stationId}', {
         params: { path: { stationId: station.id } },
       });
-      if (err) {
-        setError('Failed to load sessions');
-        return;
-      }
+      if (err) { setError('Failed to load sessions'); return; }
       next[station.id] = (data as ActiveSession | null) ?? null;
     }
     setError(null);
@@ -58,83 +43,80 @@ export default function LedgerPage() {
     setError(null);
     const client = createApiClient();
     const amountCents = action === 'match' ? 4000 : 20000;
-
     const bookingRes = await client.POST('/api/v1/bookings', {
-      body: {
-        playerId: PILOT_PLAYER_ID,
-        stationId,
-        scheduledStart: new Date().toISOString(),
-        scheduledEnd: new Date(Date.now() + (action === 'match' ? 12 : 60) * 60000).toISOString(),
-      },
+      body: { playerId: PILOT_PLAYER_ID, stationId, scheduledStart: new Date().toISOString(), scheduledEnd: new Date(Date.now() + (action === 'match' ? 12 : 60) * 60000).toISOString() },
     });
-    if (bookingRes.error || !bookingRes.data) {
-      setError('Failed to create booking');
-      return;
-    }
-
-    const sessionRes = await client.POST('/api/v1/sessions/start', {
-      body: { bookingId: bookingRes.data.id },
-    });
-    if (sessionRes.error || !sessionRes.data) {
-      setError('Failed to start session');
-      return;
-    }
-
-    await client.POST('/api/v1/payments/cash', {
-      body: {
-        sessionId: sessionRes.data.id,
-        amountCents,
-        idempotencyKey: crypto.randomUUID(),
-      },
-    });
-
+    if (bookingRes.error || !bookingRes.data) { setError('Failed to create booking'); return; }
+    const sessionRes = await client.POST('/api/v1/sessions/start', { body: { bookingId: bookingRes.data.id } });
+    if (sessionRes.error || !sessionRes.data) { setError('Failed to start session'); return; }
+    await client.POST('/api/v1/payments/cash', { body: { sessionId: sessionRes.data.id, amountCents, idempotencyKey: crypto.randomUUID() } });
     await refresh();
   }
 
+  const activeCount = Object.values(activeSessions).filter(Boolean).length;
+
   return (
-    <TenantLayout navbar={<TenantNavbar />}>
-      <div className="space-y-6">
-        <header className="space-y-1">
-          <h1 className="text-fluid-3xl font-bold">Pilot Ledger</h1>
-          <p className="text-fluid-sm text-[var(--textSecondary)]">
-            Live control room - Station 1 and Station 2
-          </p>
-        </header>
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+        {/* Main Control Area */}
+        <div className="lg:col-span-8 xl:col-span-9 3xl:col-span-10 4xl:col-span-10 space-y-6 flex flex-col">
+          <header className="space-y-1">
+            <h1 className="text-pos-display font-bold uppercase tracking-tight">Pilot Ledger</h1>
+            <p className="text-pos-body text-[var(--textSecondary)]">Live control room — Stations {activeCount} active</p>
+          </header>
 
-        {error && (
-          <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-2 text-fluid-sm text-[var(--danger)]">
-            {error}
-          </div>
-        )}
+          {error && <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>}
 
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {stations.map((station) => (
-            <StationCard
-              key={station.id}
-              station={station}
-              activeSession={activeSessions[station.id] ?? null}
-              onAction={handleAction}
-            />
-          ))}
-        </section>
+          <section className="grid grid-cols-1 md:grid-cols-2 3xl:grid-cols-3 gap-4 flex-1">
+            {stations.map((station) => (
+              <StationCard key={station.id} station={station} activeSession={activeSessions[station.id] ?? null} onAction={handleAction} />
+            ))}
+          </section>
+        </div>
 
-        <section className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] p-4">
-          <h2 className="text-fluid-lg font-bold mb-2">Today</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <div className="text-fluid-xs uppercase tracking-wider text-[var(--textMuted)]">M-Pesa</div>
-              <div className="text-fluid-xl font-bold">KSh 0</div>
-            </div>
-            <div>
-              <div className="text-fluid-xs uppercase tracking-wider text-[var(--textMuted)]">Cash</div>
-              <div className="text-fluid-xl font-bold">KSh 0</div>
-            </div>
-            <div>
-              <div className="text-fluid-xs uppercase tracking-wider text-[var(--textMuted)]">Split</div>
-              <div className="text-fluid-xl font-bold">KSh 0</div>
-            </div>
-          </div>
-        </section>
+        {/* Sidebar */}
+        <aside className="lg:col-span-4 xl:col-span-3 3xl:col-span-2 4xl:col-span-2 flex flex-col gap-4 3xl:max-w-[360px]">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardHeader>
+              <CardTitle className="text-fluid-lg font-bold">Today&apos;s Totals</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex justify-between items-center border-b border-[var(--border)] pb-2">
+                <span className="text-pos-caption uppercase text-[hsl(var(--pos-payment-mpesa))]">M-Pesa</span>
+                <span className="text-pos-display font-bold">KSh 0</span>
+              </div>
+              <div className="flex justify-between items-center border-b border-[var(--border)] pb-2">
+                <span className="text-pos-caption uppercase text-[hsl(var(--pos-payment-cash))]">Cash</span>
+                <span className="text-pos-display font-bold">KSh 0</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-pos-caption uppercase text-[hsl(var(--pos-payment-split))]">Split</span>
+                <span className="text-pos-display font-bold">KSh 0</span>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
+            <CardHeader>
+              <CardTitle className="text-fluid-lg font-bold">Reconciliation</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+               <div className="text-pos-caption text-[var(--textMuted)] text-center py-4 italic">
+                 No shift data yet.<br/>Start sessions to track variance.
+               </div>
+               <div className="border-t border-[var(--border)] pt-4">
+                 <div className="flex justify-between text-pos-caption mb-1">
+                   <span className="text-[var(--textMuted)]">Expected Float</span>
+                   <span className="font-mono">KSh 1,000</span>
+                 </div>
+                 <div className="flex justify-between text-pos-caption">
+                   <span className="text-[var(--textMuted)]">Status</span>
+                   <Badge variant="muted">Pending</Badge>
+                 </div>
+               </div>
+            </CardContent>
+          </Card>
+        </aside>
       </div>
     </TenantLayout>
   );

@@ -48,6 +48,36 @@ export default defineConfig(
     },
   },
   {
+    // Build-time config files use Node globals (process, __dirname, etc).
+    // Scope this narrowly so app code still gets strict browser/Node rules.
+    files: [
+      '**/next.config.mjs',
+      '**/next.config.js',
+      '**/postcss.config.mjs',
+      '**/postcss.config.js',
+      '**/tailwind.config.ts',
+      '**/tailwind.config.js',
+      '**/jest.config.js',
+      '**/jest.integration.config.js',
+      '**/jest.setup.js',
+    ],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        __dirname: 'readonly',
+        __filename: 'readonly',
+        module: 'readonly',
+        require: 'readonly',
+        exports: 'readonly',
+        Buffer: 'readonly',
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+      'no-undef': 'off',
+    },
+  },
+  {
     files: ['apps/web/**/*.{ts,tsx}'],
     plugins: {
       react: reactPlugin,

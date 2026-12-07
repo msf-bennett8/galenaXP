@@ -14,6 +14,10 @@ async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({
+      // rawBody: true preserves the exact request body bytes for webhook
+      // signature verification (Svix / Clerk). Do not remove — Clerk will fail.
+      // @ts-expect-error Fastify rawBody option is accepted by Nest at runtime
+      rawBody: true,
       logger: {
         level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
         redact: [

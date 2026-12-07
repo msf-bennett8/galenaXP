@@ -1,0 +1,250 @@
+.
+├── apps
+│   ├── api
+│   │   ├── scripts
+│   │   │   └── export-openapi.ts
+│   │   ├── src
+│   │   │   ├── config
+│   │   │   │   ├── app.config.ts
+│   │   │   │   ├── clerk.config.ts
+│   │   │   │   ├── database.config.ts
+│   │   │   │   ├── env.schema.ts
+│   │   │   │   ├── mpesa.config.ts
+│   │   │   │   └── redis.config.ts
+│   │   │   ├── modules
+│   │   │   │   ├── bookings
+│   │   │   │   │   ├── bookings.controller.ts
+│   │   │   │   │   ├── bookings.dto.ts
+│   │   │   │   │   ├── bookings.module.ts
+│   │   │   │   │   └── bookings.service.ts
+│   │   │   │   ├── equipment
+│   │   │   │   │   └── equipment.module.ts
+│   │   │   │   ├── handoff
+│   │   │   │   │   ├── handoff.controller.ts
+│   │   │   │   │   ├── handoff.dto.ts
+│   │   │   │   │   ├── handoff.module.ts
+│   │   │   │   │   └── handoff.service.ts
+│   │   │   │   ├── health
+│   │   │   │   │   ├── health.controller.ts
+│   │   │   │   │   └── health.module.ts
+│   │   │   │   ├── iam
+│   │   │   │   │   ├── admin-jwt.guard.ts
+│   │   │   │   │   ├── current-user.decorator.ts
+│   │   │   │   │   ├── iam.controller.ts
+│   │   │   │   │   ├── iam.module.ts
+│   │   │   │   │   ├── iam.service.ts
+│   │   │   │   │   ├── roles.guard.ts
+│   │   │   │   │   └── roles.ts
+│   │   │   │   ├── messaging
+│   │   │   │   │   ├── messaging.controller.ts
+│   │   │   │   │   ├── messaging.module.ts
+│   │   │   │   │   └── messaging.service.ts
+│   │   │   │   ├── notes
+│   │   │   │   │   ├── notes.controller.ts
+│   │   │   │   │   ├── notes.dto.ts
+│   │   │   │   │   ├── notes.module.ts
+│   │   │   │   │   └── notes.service.ts
+│   │   │   │   ├── notifications
+│   │   │   │   │   └── notifications.module.ts
+│   │   │   │   ├── offers
+│   │   │   │   │   ├── offers.controller.ts
+│   │   │   │   │   ├── offers.dto.ts
+│   │   │   │   │   ├── offers.module.ts
+│   │   │   │   │   └── offers.service.ts
+│   │   │   │   ├── payments
+│   │   │   │   │   ├── payments.controller.ts
+│   │   │   │   │   ├── payments.dto.ts
+│   │   │   │   │   ├── payments.module.ts
+│   │   │   │   │   └── payments.service.ts
+│   │   │   │   ├── players
+│   │   │   │   │   ├── players.controller.ts
+│   │   │   │   │   ├── players.dto.ts
+│   │   │   │   │   ├── players.module.ts
+│   │   │   │   │   └── players.service.ts
+│   │   │   │   ├── reconciliation
+│   │   │   │   │   ├── reconciliation.controller.ts
+│   │   │   │   │   ├── reconciliation.dto.ts
+│   │   │   │   │   ├── reconciliation.module.ts
+│   │   │   │   │   └── reconciliation.service.ts
+│   │   │   │   ├── sessions
+│   │   │   │   │   ├── sessions.controller.ts
+│   │   │   │   │   ├── sessions.dto.ts
+│   │   │   │   │   ├── sessions.module.ts
+│   │   │   │   │   └── sessions.service.ts
+│   │   │   │   └── tournaments
+│   │   │   │       ├── tournaments.controller.ts
+│   │   │   │       ├── tournaments.module.ts
+│   │   │   │       └── tournaments.service.ts
+│   │   │   ├── shared
+│   │   │   │   ├── adapters
+│   │   │   │   │   ├── mpesa.adapter.ts
+│   │   │   │   │   ├── resend.adapter.ts
+│   │   │   │   │   └── s3.adapter.ts
+│   │   │   │   ├── crypto
+│   │   │   │   │   └── message-crypto.ts
+│   │   │   │   ├── events
+│   │   │   │   │   ├── event-bus.ts
+│   │   │   │   │   └── events.module.ts
+│   │   │   │   ├── filters
+│   │   │   │   │   └── http-exception.filter.ts
+│   │   │   │   ├── guards
+│   │   │   │   │   └── login-throttle.guard.ts
+│   │   │   │   ├── interceptors
+│   │   │   │   │   └── pii-redaction.interceptor.ts
+│   │   │   │   ├── ports
+│   │   │   │   │   ├── email-sender.port.ts
+│   │   │   │   │   ├── event-bus.port.ts
+│   │   │   │   │   ├── payment.port.ts
+│   │   │   │   │   └── storage.port.ts
+│   │   │   │   ├── search
+│   │   │   │   │   ├── subscribers
+│   │   │   │   │   │   └── search-index.subscriber.ts
+│   │   │   │   │   ├── search.module.ts
+│   │   │   │   │   └── search.service.ts
+│   │   │   │   └── telemetry
+│   │   │   │       ├── otel.ts
+│   │   │   │       └── sentry.ts
+│   │   │   ├── app.module.ts
+│   │   │   └── main.ts
+│   │   ├── test
+│   │   │   ├── jest.setup.js
+│   │   │   ├── mpesa-callback.spec.ts
+│   │   │   └── shift-lifecycle.integration.spec.ts
+│   │   ├── jest.config.js
+│   │   └── jest.integration.config.js
+│   └── web
+│       ├── app
+│       │   ├── api
+│       │   │   ├── auth
+│       │   │   │   ├── login
+│       │   │   │   │   └── route.ts
+│       │   │   │   └── logout
+│       │   │   │       └── route.ts
+│       │   │   └── proxy
+│       │   │       └── [...path]
+│       │   │           └── route.ts
+│       │   ├── (auth)
+│       │   │   └── login
+│       │   │       └── page.tsx
+│       │   ├── (dashboard)
+│       │   │   ├── bookings
+│       │   │   │   └── page.tsx
+│       │   │   ├── _components
+│       │   │   │   └── StationCard.tsx
+│       │   │   ├── ledger
+│       │   │   │   └── page.tsx
+│       │   │   ├── offers
+│       │   │   │   └── page.tsx
+│       │   │   ├── operator
+│       │   │   │   └── page.tsx
+│       │   │   ├── reconcile
+│       │   │   │   └── page.tsx
+│       │   │   ├── sessions
+│       │   │   │   └── page.tsx
+│       │   │   └── layout.tsx
+│       │   ├── error.tsx
+│       │   ├── layout.tsx
+│       │   ├── loading.tsx
+│       │   ├── manifest.ts
+│       │   ├── not-found.tsx
+│       │   └── page.tsx
+│       ├── components
+│       │   ├── layout.tsx
+│       │   ├── navbar.tsx
+│       │   ├── OnlineIndicator.tsx
+│       │   ├── PostHogProvider.tsx
+│       │   └── ServiceWorkerRegister.tsx
+│       ├── lib
+│       │   ├── api
+│       │   │   ├── client.ts
+│       │   │   └── schema.d.ts
+│       │   ├── hooks
+│       │   │   └── useDraft.ts
+│       │   ├── offline
+│       │   │   ├── db.ts
+│       │   │   └── mutate.ts
+│       │   ├── api.ts
+│       │   ├── logout.ts
+│       │   ├── tenant.config.ts
+│       │   ├── theme.ts
+│       │   └── utils.ts
+│       ├── service-worker
+│       │   └── index.ts
+│       ├── stores
+│       │   └── preferencesStore.ts
+│       ├── types
+│       │   └── index.ts
+│       ├── middleware.ts
+│       ├── next.config.mjs
+│       ├── next-env.d.ts
+│       ├── postcss.config.mjs
+│       ├── tailwind.config.ts
+│       └── tsconfig.tsbuildinfo
+├── docs
+│   ├── architecture
+│   ├── deployment
+│   ├── legal
+│   └── runbooks
+├── infra
+│   ├── docker
+│   │   └── Dockerfile.api
+│   ├── k8s
+│   └── terraform
+├── packages
+│   ├── config
+│   │   ├── eslint
+│   │   │   └── index.js
+│   │   ├── tailwind
+│   │   │   └── index.js
+│   │   └── typescript
+│   ├── database
+│   │   ├── prisma
+│   │   │   ├── schema.prisma
+│   │   │   └── seed.ts
+│   │   └── src
+│   │       ├── client.ts
+│   │       ├── index.ts
+│   │       └── tenant.ts
+│   ├── shared
+│   │   ├── src
+│   │   │   ├── constants.ts
+│   │   │   ├── index.ts
+│   │   │   ├── pricing.spec.ts
+│   │   │   ├── pricing.ts
+│   │   │   ├── schemas.ts
+│   │   │   ├── types.ts
+│   │   │   ├── uuid.spec.ts
+│   │   │   └── uuid.ts
+│   │   └── jest.config.js
+│   └── ui
+│       └── src
+│           ├── layouts
+│           │   ├── index.ts
+│           │   ├── TenantLayout.tsx
+│           │   └── TenantNavbar.tsx
+│           ├── stores
+│           │   └── preferencesStore.ts
+│           ├── theme
+│           │   ├── index.ts
+│           │   ├── themes.ts
+│           │   └── useTheme.ts
+│           ├── badge.tsx
+│           ├── button.tsx
+│           ├── card.tsx
+│           ├── index.ts
+│           └── input.tsx
+├── scripts
+│   ├── db
+│   └── deploy
+├── tests
+│   ├── e2e
+│   │   └── booking.spec.ts
+│   ├── integration
+│   │   └── reconciliation.spec.ts
+│   └── unit
+│       └── pricing.spec.ts
+├── eslint.config.js
+├── LICENSE
+└── neon.ts
+
+90 directories, 158 files

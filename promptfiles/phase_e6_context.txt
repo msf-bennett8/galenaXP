@@ -1,0 +1,330 @@
+
+=========================================
+FILE: apps/api/src/modules/messaging/messaging.controller.ts
+=========================================
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { z } from 'zod';
+import { MessagingService } from './messaging.service';
+import { AdminJwtGuard } from '../iam/admin-jwt.guard';
+import { RolesGuard } from '../iam/roles.guard';
+
+const createThreadSchema = z.object({
+  type: z.enum(['private', 'group-public']),
+  participantIds: z.array(z.string().uuid()).min(1),
+});
+
+const sendSchema = z.object({ senderId: z.string().uuid(), plaintext: z.string().min(1).max(4000) });
+
+@Controller('messaging')
+@UseGuards(AdminJwtGuard, RolesGuard)
+export class MessagingController {
+  constructor(private readonly messaging: MessagingService) {}
+
+  @Post('threads')
+  createThread(@Body() body: unknown) {
+    const parsed = createThreadSchema.parse(body);
+    return this.messaging.createThread(parsed);
+  }
+
+  @Get('threads/:playerId')
+  listThreads(@Param('playerId') playerId: string) {
+    return this.messaging.listThreads(playerId);
+  }
+
+  @Post('threads/:id/messages')
+  send(@Param('id') id: string, @Body() body: unknown) {
+    const parsed = sendSchema.parse(body);
+    return this.messaging.sendMessage({ threadId: id, senderId: parsed.senderId, plaintext: parsed.plaintext });
+  }
+
+  @Get('threads/:id/messages')
+  list(@Param('id') id: string, @Query('playerId') playerId: string) {
+    return this.messaging.listMessages({ threadId: id, playerId });
+  }
+}
+=========================================
+FILE: apps/api/src/modules/messaging/messaging.service.ts
+=========================================
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { prisma } from '@galena-xp/database';
+import { encryptMessage, decryptMessage } from '../../shared/crypto/message-crypto';
+
+const PILOT_TENANT_ID = 'galena-xp-pilot';
+
+@Injectable()
+export class MessagingService {
+  async createThread(input: { type: 'private' | 'group-public'; participantIds: string[] }) {
+    // Only real Player rows can be participants (FK constraint)
+    const validPlayers = await prisma.player.findMany({
+      where: { tenantId: PILOT_TENANT_ID, id: { in: input.participantIds } },
+      select: { id: true },
+    });
+    const ids = Array.from(new Set(validPlayers.map((p) => p.id)));
+    if (ids.length === 0) throw new NotFoundException('No valid players to add to thread');
+
+    return prisma.thread.create({
+      data: {
+        tenantId: PILOT_TENANT_ID,
+        type: input.type,
+        participants: {
+          create: ids.map((playerId) => ({ tenantId: PILOT_TENANT_ID, playerId })),
+        },
+      },
+      include: { participants: true },
+    });
+  }
+
+  async listThreads(playerId: string) {
+    return prisma.thread.findMany({
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        participants: { some: { playerId } },
+      },
+      orderBy: { lastMessageAt: 'desc' },
+      take: 50,
+      include: { participants: { include: { player: { select: { id: true, username: true } } } } },
+    });
+  }
+
+  async sendMessage(input: { threadId: string; senderId: string; plaintext: string }) {
+    const participant = await prisma.threadParticipant.findFirst({
+      where: { threadId: input.threadId, playerId: input.senderId },
+    });
+    if (!participant) throw new ForbiddenException('Not a participant in this thread');
+
+    const encrypted = encryptMessage(input.plaintext);
+    const message = await prisma.message.create({
+      data: {
+        tenantId: PILOT_TENANT_ID,
+        threadId: input.threadId,
+        senderId: input.senderId,
+        encryptedContent: encrypted,
+      },
+    });
+
+    await prisma.thread.update({
+      where: { id: input.threadId },
+      data: { lastMessageAt: new Date() },
+    });
+
+    return {
+      id: message.id,
+      threadId: message.threadId,
+      senderId: message.senderId,
+      content: input.plaintext,
+      createdAt: message.createdAt,
+    };
+  }
+
+  async listMessages(input: { threadId: string; playerId: string; limit?: number }) {
+    const participant = await prisma.threadParticipant.findFirst({
+      where: { threadId: input.threadId, playerId: input.playerId },
+    });
+    if (!participant) throw new ForbiddenException('Not a participant in this thread');
+
+    const thread = await prisma.thread.findFirst({ where: { tenantId: PILOT_TENANT_ID, id: input.threadId } });
+    if (!thread) throw new NotFoundException('Thread not found');
+
+    const messages = await prisma.message.findMany({
+      where: { tenantId: PILOT_TENANT_ID, threadId: input.threadId },
+      orderBy: { createdAt: 'asc' },
+      take: input.limit ?? 100,
+    });
+
+    return messages.map((m) => ({
+      id: m.id,
+      threadId: m.threadId,
+      senderId: m.senderId,
+      content: decryptMessage(m.encryptedContent),
+      createdAt: m.createdAt,
+    }));
+  }
+}
+=========================================
+FILE: apps/api/src/modules/messaging/messaging.module.ts
+=========================================
+import { Module } from '@nestjs/common';
+import { MessagingService } from './messaging.service';
+import { MessagingController } from './messaging.controller';
+import { IamModule } from '../iam/iam.module';
+
+@Module({
+  imports: [IamModule],
+  controllers: [MessagingController],
+  providers: [MessagingService],
+  exports: [MessagingService],
+})
+export class MessagingModule {}
+=========================================
+FILE: apps/api/src/modules/messaging/messaging.dto.ts
+=========================================
+
+=========================================
+FILE: apps/api/src/shared/crypto/message-crypto.ts
+=========================================
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+
+const IV_LEN = 12;
+const TAG_LEN = 16;
+
+function getKey(): Buffer {
+  const hex = process.env.MESSAGE_ENCRYPTION_KEY;
+  if (!hex || hex.length !== 64) {
+    throw new Error('MESSAGE_ENCRYPTION_KEY must be 64 hex chars (32 bytes)');
+  }
+  return Buffer.from(hex, 'hex');
+}
+
+export function encryptMessage(plaintext: string): string {
+  const key = getKey();
+  const iv = randomBytes(IV_LEN);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const ct = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([iv, tag, ct]).toString('base64');
+}
+
+export function decryptMessage(encoded: string): string {
+  const key = getKey();
+  const buf = Buffer.from(encoded, 'base64');
+  const iv = buf.subarray(0, IV_LEN);
+  const tag = buf.subarray(IV_LEN, IV_LEN + TAG_LEN);
+  const ct = buf.subarray(IV_LEN + TAG_LEN);
+  const decipher = createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ct), decipher.final()]).toString('utf8');
+}
+=========================================
+FILE: apps/api/src/modules/notifications/notifications.module.ts
+=========================================
+
+=========================================
+FILE: apps/web/app/(dashboard)/messages/page.tsx
+=========================================
+cat << 'EOF' >> promptfiles/phase_e6_context.txt
+
+=========================================
+FILE: apps/web/app/(dashboard)/messages/page.tsx
+=========================================
+EOF
+! MISSING FILE: apps/web/app/(dashboard)/messages/page.tsx cat << 'EOF' >> promptfiles/phase_e6_context.txt
+
+=========================================
+FILE: apps/web/app/(dashboard)/messages/page.tsx
+=========================================
+EOF
+!
+
+=========================================
+FILE: apps/web/app/(dashboard)/helpdesk/page.tsx
+=========================================
+cat << 'EOF' >> promptfiles/phase_e6_context.txt
+
+=========================================
+FILE: apps/web/app/(dashboard)/helpdesk/page.tsx
+=========================================
+EOF
+! MISSING FILE: apps/web/app/(dashboard)/helpdesk/page.tsx cat << 'EOF' >> promptfiles/phase_e6_context.txt
+
+=========================================
+FILE: apps/web/app/(dashboard)/helpdesk/page.tsx
+=========================================
+EOF
+!
+
+=========================================
+FILE: apps/web/lib/offline/db.ts
+=========================================
+import Dexie, { type Table } from 'dexie';
+
+export interface LocalSession {
+  id: string;
+  tenantId: string;
+  stationId: string;
+  playerId: string | null;
+  bookingId: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  paymentMethod: string;
+  status: string;
+  idempotencyKey: string | null;
+  _syncedAt: number;
+}
+
+export interface LocalPayment {
+  id: string;
+  tenantId: string;
+  sessionId: string;
+  method: string;
+  amount: number;
+  mpesaReceipt: string | null;
+  idempotencyKey: string;
+  status: string;
+  _syncedAt: number;
+}
+
+export interface LocalShiftReport {
+  id: string;
+  tenantId: string;
+  attendantId: string;
+  openingFloat: number;
+  mpesaTotal: number;
+  cashTotal: number;
+  expenses: number;
+  expectedTotal: number;
+  actualTotal: number;
+  variance: number;
+  status: string;
+  closedAt: string | null;
+  _syncedAt: number;
+}
+
+export type SyncStatus = 'pending' | 'syncing' | 'synced' | 'failed';
+
+export interface QueuedMutation {
+  id: string;              // idempotency key sent to API
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  path: string;            // e.g. '/sessions/start'
+  body: string;            // JSON string
+  status: SyncStatus;
+  createdAt: number;
+  attempts: number;
+  lastError: string | null;
+}
+
+export interface Draft {
+  key: string;             // e.g. 'reconcile', 'offers', 'operator-note'
+  data: Record<string, string>;
+  updatedAt: number;
+}
+
+class GalenaXPOfflineDB extends Dexie {
+  sessions!: Table<LocalSession, string>;
+  payments!: Table<LocalPayment, string>;
+  shiftReports!: Table<LocalShiftReport, string>;
+  syncQueue!: Table<QueuedMutation, string>;
+  drafts!: Table<Draft, string>;
+
+  constructor() {
+    super('galena-xp-offline');
+    this.version(1).stores({
+      sessions: 'id, stationId, status, startTime, idempotencyKey, _syncedAt',
+      payments: 'id, sessionId, idempotencyKey, status, _syncedAt',
+      shiftReports: 'id, status, closedAt, _syncedAt',
+      syncQueue: 'id, status, createdAt',
+      drafts: 'key, updatedAt',
+    });
+  }
+}
+
+export const offlineDb = new GalenaXPOfflineDB();
+
+export async function clearAllLocalData() {
+  await offlineDb.transaction('rw', offlineDb.sessions, offlineDb.payments, offlineDb.shiftReports, offlineDb.syncQueue, offlineDb.drafts, async () => {
+    await offlineDb.sessions.clear();
+    await offlineDb.payments.clear();
+    await offlineDb.shiftReports.clear();
+    await offlineDb.syncQueue.clear();
+    await offlineDb.drafts.clear();
+  });
+}

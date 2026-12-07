@@ -1,0 +1,435 @@
+
+=========================================
+FILE: apps/web/app/(dashboard)/offers/page.tsx
+=========================================
+'use client';
+
+import { useEffect, useState } from 'react';
+import { TenantLayout, TenantNavbar } from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+
+interface Preset {
+  id: string;
+  name: string;
+  durationMinutes: number;
+  price: number;
+  description: string | null;
+  active: boolean;
+}
+
+export default function OffersPage() {
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [name, setName] = useState('');
+  const [duration, setDuration] = useState('12');
+  const [price, setPrice] = useState('40');
+  const [description, setDescription] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const client = createApiClient();
+    const { data, error: err } = await client.GET('/api/v1/offers/presets');
+    if (err || !data) { setError('Failed to load offers'); return; }
+    setPresets(data as Preset[]);
+  }
+
+  useEffect(() => {
+    queueMicrotask(() => void load());
+  }, []);
+
+  async function create() {
+    setError(null);
+    setBusy(true);
+    try {
+      const client = createApiClient();
+      const { error: err } = await client.POST('/api/v1/offers/presets', {
+        body: {
+          name,
+          durationMinutes: Number(duration),
+          price: Math.round(Number(price) * 100),
+          description: description || undefined,
+        },
+      });
+      if (err) { setError('Failed to save offer'); return; }
+      setName(''); setDescription('');
+      await load();
+    } finally { setBusy(false); }
+  }
+
+  async function deactivate(n: string) {
+    setError(null);
+    const client = createApiClient();
+    await client.POST('/api/v1/offers/presets/{name}/deactivate', {
+      params: { path: { name: n } },
+    });
+    await load();
+  }
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />}>
+      <div className="space-y-6 max-w-3xl">
+        <header className="space-y-1">
+          <h1 className="text-fluid-3xl font-bold">Offers and pricing</h1>
+          <p className="text-fluid-sm text-[var(--textSecondary)]">Public price card, shown to players at the shop and in the app</p>
+        </header>
+
+        {error && (
+          <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-2 text-fluid-sm text-[var(--danger)]">{error}</div>
+        )}
+
+        <section className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] p-4 space-y-2">
+          <h2 className="text-fluid-lg font-bold">Active prices</h2>
+          <ul className="divide-y divide-[var(--border)]">
+            {presets.map((p) => (
+              <li key={p.id} className="py-2 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-fluid-sm font-semibold">{p.name}</div>
+                  <div className="text-fluid-xs text-[var(--textMuted)]">
+                    {p.durationMinutes} min - KSh {(p.price / 100).toFixed(0)}
+                    {p.description ? ` - ${p.description}` : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => deactivate(p.name)}
+                  className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-2 py-1 text-fluid-xs focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+                >
+                  Deactivate
+                </button>
+              </li>
+            ))}
+            {presets.length === 0 && (
+              <li className="py-2 text-fluid-sm text-[var(--textMuted)]">No active presets.</li>
+            )}
+          </ul>
+        </section>
+
+        <section className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] p-4 space-y-3">
+          <h2 className="text-fluid-lg font-bold">Add or update a price</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]" />
+            <input value={duration} onChange={(e) => setDuration(e.target.value)} type="number" placeholder="Minutes" className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]" />
+            <input value={price} onChange={(e) => setPrice(e.target.value)} type="number" placeholder="KSh" className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]" />
+          </div>
+          <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description (optional)" className="w-full rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]" />
+          <button
+            type="button"
+            onClick={create}
+            disabled={busy || !name || !duration || !price}
+            className="rounded bg-[var(--accentPrimary)] px-4 py-2 text-fluid-sm font-semibold text-[var(--bgPrimary)] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+          >
+            {busy ? 'Saving...' : 'Save'}
+          </button>
+        </section>
+      </div>
+    </TenantLayout>
+  );
+}
+=========================================
+FILE: apps/api/src/modules/offers/offers.controller.ts
+=========================================
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { OffersService } from './offers.service';
+import { AdminJwtGuard } from '../iam/admin-jwt.guard';
+import { RolesGuard, RequireRoles } from '../iam/roles.guard';
+import { CreatePresetBody, PresetResponse } from './offers.dto';
+
+const createSchema = z.object({
+  name: z.string().min(1).max(50),
+  durationMinutes: z.number().int().positive(),
+  price: z.number().int().nonnegative(),
+  description: z.string().max(200).optional(),
+});
+
+@ApiTags('offers')
+@ApiBearerAuth()
+@Controller('offers')
+@UseGuards(AdminJwtGuard, RolesGuard)
+export class OffersController {
+  constructor(private readonly offers: OffersService) {}
+
+  @Get('presets')
+  @ApiResponse({ status: 200, type: PresetResponse, isArray: true })
+  list(): Promise<PresetResponse[]> {
+    return this.offers.listPresets() as unknown as Promise<PresetResponse[]>;
+  }
+
+  @Post('presets')
+  @RequireRoles('admin', 'superadmin')
+  @ApiBody({ type: CreatePresetBody })
+  @ApiResponse({ status: 201, type: PresetResponse })
+  create(@Body() body: unknown): Promise<PresetResponse> {
+    return this.offers.createPreset(createSchema.parse(body)) as unknown as Promise<PresetResponse>;
+  }
+
+  @Post('presets/:name/deactivate')
+  @RequireRoles('admin', 'superadmin')
+  @ApiResponse({ status: 201, type: PresetResponse })
+  deactivate(@Param('name') name: string): Promise<PresetResponse> {
+    return this.offers.deactivate(name) as unknown as Promise<PresetResponse>;
+  }
+}
+=========================================
+FILE: apps/api/src/modules/offers/offers.service.ts
+=========================================
+import { Injectable } from '@nestjs/common';
+import { prisma } from '@galena-xp/database';
+
+const PILOT_TENANT_ID = 'galena-xp-pilot';
+
+@Injectable()
+export class OffersService {
+  async listPresets() {
+    return prisma.pricingPreset.findMany({
+      where: { tenantId: PILOT_TENANT_ID, active: true },
+      orderBy: { price: 'asc' },
+    });
+  }
+
+  async createPreset(input: { name: string; durationMinutes: number; price: number; description?: string }) {
+    return prisma.pricingPreset.upsert({
+      where: { tenantId_name: { tenantId: PILOT_TENANT_ID, name: input.name } },
+      update: { durationMinutes: input.durationMinutes, price: input.price, description: input.description, active: true },
+      create: { tenantId: PILOT_TENANT_ID, ...input, active: true },
+    });
+  }
+
+  async deactivate(name: string) {
+    return prisma.pricingPreset.update({
+      where: { tenantId_name: { tenantId: PILOT_TENANT_ID, name } },
+      data: { active: false },
+    });
+  }
+}
+=========================================
+FILE: apps/api/src/modules/offers/offers.dto.ts
+=========================================
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class CreatePresetBody {
+  @ApiProperty({ example: 'EA FC Match' }) name!: string;
+  @ApiProperty({ example: 12 }) durationMinutes!: number;
+  @ApiProperty({ example: 4000 }) price!: number;
+  @ApiPropertyOptional() description?: string;
+}
+
+export class PresetResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() tenantId!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() durationMinutes!: number;
+  @ApiProperty() price!: number;
+  @ApiProperty({ nullable: true, type: String }) description!: string | null;
+  @ApiProperty() active!: boolean;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+=========================================
+FILE: apps/api/src/modules/players/players.controller.ts
+=========================================
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { ApiBody, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { PlayersService } from './players.service';
+import { CreatePlayerBody, PlayerSearchResponse, LeaderboardEntryResponse, PlayerResponse } from './players.dto';
+
+const createPlayerSchema = z.object({
+  clerkUserId: z.string().min(1),
+  email: z.string().email(),
+  username: z.string().min(3).max(30),
+  instagramHandle: z.string().max(50).optional(),
+});
+
+@ApiTags('players')
+@Controller('players')
+export class PlayersController {
+  constructor(private readonly players: PlayersService) {}
+
+  @Post()
+  @ApiBody({ type: CreatePlayerBody })
+  @ApiResponse({ status: 201, type: PlayerResponse })
+  create(@Body() body: unknown): Promise<PlayerResponse> {
+    return this.players.createFromClerk(createPlayerSchema.parse(body)) as unknown as Promise<PlayerResponse>;
+  }
+
+  @Get('search')
+  @ApiQuery({ name: 'q', required: false, type: String })
+  @ApiResponse({ status: 200, type: PlayerSearchResponse, isArray: true })
+  search(@Query('q') q: string): Promise<PlayerSearchResponse[]> {
+    return this.players.searchByUsername(q ?? '') as unknown as Promise<PlayerSearchResponse[]>;
+  }
+
+  @Get('leaderboard')
+  @ApiResponse({ status: 200, type: LeaderboardEntryResponse, isArray: true })
+  leaderboard(): Promise<LeaderboardEntryResponse[]> {
+    return this.players.leaderboard() as unknown as Promise<LeaderboardEntryResponse[]>;
+  }
+
+  @Get(':id/matches')
+  @ApiResponse({ status: 200, isArray: true })
+  recent(@Param('id') id: string): Promise<unknown[]> {
+    return this.players.recentMatches(id) as unknown as Promise<unknown[]>;
+  }
+}
+=========================================
+FILE: apps/api/src/modules/players/players.service.ts
+=========================================
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { prisma } from '@galena-xp/database';
+
+const PILOT_TENANT_ID = 'galena-xp-pilot';
+
+@Injectable()
+export class PlayersService {
+  async createFromClerk(input: { clerkUserId: string; email: string; username: string; instagramHandle?: string }) {
+    const existing = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, OR: [{ clerkUserId: input.clerkUserId }, { username: input.username }] },
+    });
+    if (existing) throw new ConflictException('Player already exists');
+
+    return prisma.player.create({
+      data: { tenantId: PILOT_TENANT_ID, ...input },
+    });
+  }
+
+  async getByClerkId(clerkUserId: string) {
+    const player = await prisma.player.findFirst({ where: { tenantId: PILOT_TENANT_ID, clerkUserId } });
+    if (!player) throw new NotFoundException('Player not found');
+    return player;
+  }
+
+  async searchByUsername(query: string, limit = 20) {
+    return prisma.player.findMany({
+      where: { tenantId: PILOT_TENANT_ID, username: { contains: query, mode: 'insensitive' }, deletedAt: null },
+      take: limit,
+      orderBy: { username: 'asc' },
+      select: { id: true, username: true, instagramHandle: true, createdAt: true },
+    });
+  }
+
+  async leaderboard(limit = 5) {
+    const players = await prisma.player.findMany({
+      where: { tenantId: PILOT_TENANT_ID, deletedAt: null },
+      take: limit,
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, username: true },
+    });
+    const withStats = await Promise.all(
+      players.map(async (p) => {
+        const [wins, losses, draws] = await Promise.all([
+          prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p1win', player1Id: p.id } }),
+          prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p2win', player1Id: p.id } }),
+          prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'draw', player1Id: p.id } }),
+        ]);
+        return { ...p, wins, losses, draws, total: wins + losses + draws };
+      }),
+    );
+    return withStats.sort((a, b) => b.wins - a.wins).slice(0, limit);
+  }
+
+  async recentMatches(playerId: string, limit = 5) {
+    return prisma.match.findMany({
+      where: { tenantId: PILOT_TENANT_ID, OR: [{ player1Id: playerId }, { player2Id: playerId }] },
+      orderBy: { playedAt: 'desc' },
+      take: limit,
+      include: { player1: { select: { id: true, username: true } }, player2: { select: { id: true, username: true } } },
+    });
+  }
+}
+=========================================
+FILE: packages/ui/src/layouts/TenantNavbar.tsx
+=========================================
+'use client';
+
+import { useTheme } from '../theme/useTheme';
+import { usePreferencesStore, type FontScale, type Language } from '../stores/preferencesStore';
+import { THEMES, type ThemeName } from '../theme/themes';
+
+
+const NAV_LINKS = [
+  { href: '/ledger', label: 'Ledger' },
+  { href: '/bookings', label: 'Bookings' },
+  { href: '/sessions', label: 'Sessions' },
+  { href: '/reconcile', label: 'Reconcile' },
+  { href: '/offers', label: 'Offers' },
+  { href: '/operator', label: 'Operator' },
+];
+const THEME_NAMES = Object.keys(THEMES) as ThemeName[];
+const FONT_SCALES: FontScale[] = ['sm', 'base', 'lg', 'xl', '2xl'];
+const LANGUAGES: Language[] = ['en', 'sw', 'ar', 'fr', 'kk'];
+
+export function TenantNavbar() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const { fontScale, setFontScale, language, setLanguage, reduceMotion, setReduceMotion, highContrast, setHighContrast } =
+    usePreferencesStore();
+
+  return (
+    <header
+      className="sticky top-0 z-40 w-full border-b border-[var(--border)] bg-[var(--bgSecondary)]/80 backdrop-blur-md"
+      style={{ paddingTop: 'env(safe-area-inset-top)' }}
+    >
+      <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-14 gap-4">
+        <div className="flex items-center gap-3">
+          <span className="text-fluid-lg font-bold tracking-tight">Galena XP</span>
+          <span className="hidden sm:inline text-fluid-xs text-[var(--textMuted)] uppercase tracking-wider">
+            Pilot Lounge
+          </span>
+        </div>
+
+        <nav className="hidden md:flex items-center gap-3 mr-4" aria-label="Main">{NAV_LINKS.map((l) => (<a key={l.href} href={l.href} className="text-fluid-sm text-[var(--textSecondary)] hover:text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)] rounded px-2 py-1">{l.label}</a>))}</nav><nav className="flex items-center gap-2 flex-wrap" aria-label="Preferences">
+          <label className="sr-only" htmlFor="theme-select">Theme</label>
+          <select
+            id="theme-select"
+            value={resolvedTheme}
+            onChange={(e) => setTheme(e.target.value as ThemeName)}
+            className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] text-[var(--textPrimary)] px-2 py-1 text-fluid-xs focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+          >
+            {THEME_NAMES.map((name) => (
+              <option key={name} value={name}>{THEMES[name].label}</option>
+            ))}
+          </select>
+
+          <label className="sr-only" htmlFor="font-select">Font size</label>
+          <select
+            id="font-select"
+            value={fontScale}
+            onChange={(e) => setFontScale(e.target.value as FontScale)}
+            className="hidden sm:block rounded border border-[var(--border)] bg-[var(--bgTertiary)] text-[var(--textPrimary)] px-2 py-1 text-fluid-xs focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+          >
+            {FONT_SCALES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+
+          <label className="sr-only" htmlFor="lang-select">Language</label>
+          <select
+            id="lang-select"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as Language)}
+            className="hidden sm:block rounded border border-[var(--border)] bg-[var(--bgTertiary)] text-[var(--textPrimary)] px-2 py-1 text-fluid-xs focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+          >
+            {LANGUAGES.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => setReduceMotion(!reduceMotion)}
+            aria-pressed={reduceMotion}
+            className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] text-[var(--textPrimary)] px-2 py-1 text-fluid-xs focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+          >
+            {reduceMotion ? 'Motion off' : 'Motion on'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHighContrast(!highContrast)}
+            aria-pressed={highContrast}
+            className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] text-[var(--textPrimary)] px-2 py-1 text-fluid-xs focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+          >
+            {highContrast ? 'HC on' : 'HC off'}
+          </button>
+        </nav>
+      </div>
+    </header>
+  );
+}

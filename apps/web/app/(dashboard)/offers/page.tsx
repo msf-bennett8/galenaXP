@@ -1,8 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { TenantLayout, TenantNavbar } from '@galena-xp/ui';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  TenantLayout,
+  TenantNavbar,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardFooter,
+  Button,
+  Input,
+  Badge,
+} from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
+import { mutate } from '@/lib/offline/mutate';
 
 interface Preset {
   id: string;
@@ -13,110 +25,236 @@ interface Preset {
   active: boolean;
 }
 
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+
+const INITIAL = { name: '', duration: '12', price: '40', description: '' };
+
 export default function OffersPage() {
   const [presets, setPresets] = useState<Preset[]>([]);
-  const [name, setName] = useState('');
-  const [duration, setDuration] = useState('12');
-  const [price, setPrice] = useState('40');
-  const [description, setDescription] = useState('');
+  const [role, setRole] = useState<Role | null>(null);
+  const [form, setForm] = useState(INITIAL);
   const [error, setError] = useState<string | null>(null);
+  const [queued, setQueued] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  async function load() {
+  const canEdit = role === 'admin' || role === 'superadmin';
+
+  const load = useCallback(async () => {
     const client = createApiClient();
-    const { data, error: err } = await client.GET('/api/v1/offers/presets');
-    if (err || !data) { setError('Failed to load offers'); return; }
-    setPresets(data as Preset[]);
-  }
+    const [meRes, listRes] = await Promise.all([
+      client.POST('/api/v1/iam/me'),
+      client.GET('/api/v1/offers/presets'),
+    ]);
+    if (meRes.data && 'role' in meRes.data) setRole((meRes.data as { role: Role }).role);
+    if (listRes.data) setPresets(listRes.data as Preset[]);
+    if (listRes.error) setError('Failed to load offers');
+  }, []);
 
   useEffect(() => {
     queueMicrotask(() => void load());
-  }, []);
+  }, [load]);
+
+  const formValid = useMemo(
+    () => form.name.trim().length > 0 && Number(form.duration) > 0 && Number(form.price) >= 0,
+    [form],
+  );
 
   async function create() {
     setError(null);
+    setQueued(false);
     setBusy(true);
     try {
-      const client = createApiClient();
-      const { error: err } = await client.POST('/api/v1/offers/presets', {
-        body: {
-          name,
-          durationMinutes: Number(duration),
-          price: Math.round(Number(price) * 100),
-          description: description || undefined,
-        },
+      const res = await mutate<Preset>('/api/v1/offers/presets', 'POST', {
+        name: form.name.trim(),
+        durationMinutes: Math.round(Number(form.duration)),
+        price: Math.round(Number(form.price) * 100),
+        description: form.description.trim() || undefined,
       });
-      if (err) { setError('Failed to save offer'); return; }
-      setName(''); setDescription('');
-      await load();
-    } finally { setBusy(false); }
+      if (res.ok) {
+        setForm(INITIAL);
+        await load();
+      } else if ('queued' in res && res.queued) {
+        setQueued(true);
+        setForm(INITIAL);
+      } else if ('error' in res) {
+        setError(res.error);
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function deactivate(n: string) {
+  async function deactivate(name: string) {
     setError(null);
-    const client = createApiClient();
-    await client.POST('/api/v1/offers/presets/{name}/deactivate', {
-      params: { path: { name: n } },
-    });
-    await load();
+    setBusy(true);
+    try {
+      const res = await mutate<Preset>(
+        `/api/v1/offers/presets/${encodeURIComponent(name)}/deactivate`,
+        'POST',
+        {},
+      );
+      if (!res.ok && 'error' in res) setError(res.error);
+      await load();
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <TenantLayout navbar={<TenantNavbar />}>
-      <div className="space-y-6 max-w-3xl">
-        <header className="space-y-1">
-          <h1 className="text-fluid-3xl font-bold">Offers and pricing</h1>
-          <p className="text-fluid-sm text-[var(--textSecondary)]">Public price card, shown to players at the shop and in the app</p>
-        </header>
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+        <div className="lg:col-span-8 xl:col-span-9 3xl:col-span-10 4xl:col-span-10 space-y-6">
+          <header className="space-y-1">
+            <h1 className="text-pos-display font-bold uppercase tracking-tight">Offers & Pricing</h1>
+            <p className="text-pos-body text-[var(--textSecondary)]">
+              Public price card — shown to players at the shop and in the app.
+            </p>
+          </header>
 
-        {error && (
-          <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-2 text-fluid-sm text-[var(--danger)]">{error}</div>
-        )}
+          {error && (
+            <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">
+              {error}
+            </div>
+          )}
+          {queued && (
+            <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--warning)]">
+              Offline — saved locally, will sync when online.
+            </div>
+          )}
 
-        <section className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] p-4 space-y-2">
-          <h2 className="text-fluid-lg font-bold">Active prices</h2>
-          <ul className="divide-y divide-[var(--border)]">
+          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4 gap-4">
+            {presets.length === 0 && (
+              <div className="col-span-full rounded border border-[var(--border)] bg-[var(--bgSecondary)] px-4 py-6 text-center text-pos-body text-[var(--textMuted)] italic">
+                No active presets. Add one on the right.
+              </div>
+            )}
             {presets.map((p) => (
-              <li key={p.id} className="py-2 flex items-center justify-between gap-2">
-                <div>
-                  <div className="text-fluid-sm font-semibold">{p.name}</div>
-                  <div className="text-fluid-xs text-[var(--textMuted)]">
-                    {p.durationMinutes} min - KSh {(p.price / 100).toFixed(0)}
-                    {p.description ? ` - ${p.description}` : ''}
+              <Card key={p.id} className="bg-[var(--bgSecondary)] border-[var(--border)] flex flex-col">
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between text-fluid-lg">
+                    <span className="uppercase tracking-wider">{p.name}</span>
+                    <Badge variant="success">Active</Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 flex-1">
+                  <div className="flex justify-between">
+                    <span className="text-pos-caption uppercase text-[var(--textMuted)]">Duration</span>
+                    <span className="font-mono">{p.durationMinutes} min</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-pos-caption uppercase text-[var(--textMuted)]">Price</span>
+                    <span className="text-pos-body font-bold">KSh {(p.price / 100).toFixed(0)}</span>
+                  </div>
+                  {p.description && (
+                    <div className="text-pos-caption text-[var(--textMuted)] pt-2 border-t border-[var(--border)]">
+                      {p.description}
+                    </div>
+                  )}
+                </CardContent>
+                {canEdit && (
+                  <CardFooter>
+                    <Button
+                      variant="destructive"
+                      size="md"
+                      onClick={() => deactivate(p.name)}
+                      disabled={busy}
+                      className="w-full"
+                    >
+                      Deactivate
+                    </Button>
+                  </CardFooter>
+                )}
+              </Card>
+            ))}
+          </section>
+        </div>
+
+        <aside className="lg:col-span-4 xl:col-span-3 3xl:col-span-2 4xl:col-span-2 flex flex-col gap-4 3xl:max-w-[360px]">
+          {canEdit ? (
+            <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
+              <CardHeader>
+                <CardTitle className="text-fluid-lg">Create / Update Preset</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="space-y-2">
+                  <label htmlFor="p-name" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+                    Name
+                  </label>
+                  <Input
+                    id="p-name"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="EA FC Match"
+                    maxLength={50}
+                    disabled={busy}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <label htmlFor="p-dur" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+                      Minutes
+                    </label>
+                    <Input
+                      id="p-dur"
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      value={form.duration}
+                      onChange={(e) => setForm({ ...form, duration: e.target.value })}
+                      disabled={busy}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label htmlFor="p-price" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+                      Price (KSh)
+                    </label>
+                    <Input
+                      id="p-price"
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="1"
+                      value={form.price}
+                      onChange={(e) => setForm({ ...form, price: e.target.value })}
+                      disabled={busy}
+                    />
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => deactivate(p.name)}
-                  className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-2 py-1 text-fluid-xs focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+                <div className="space-y-2">
+                  <label htmlFor="p-desc" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+                    Description (optional)
+                  </label>
+                  <Input
+                    id="p-desc"
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    placeholder="Includes 1 round"
+                    maxLength={200}
+                    disabled={busy}
+                  />
+                </div>
+              </CardContent>
+              <CardFooter>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={create}
+                  loading={busy}
+                  disabled={!formValid}
+                  className="w-full"
                 >
-                  Deactivate
-                </button>
-              </li>
-            ))}
-            {presets.length === 0 && (
-              <li className="py-2 text-fluid-sm text-[var(--textMuted)]">No active presets.</li>
-            )}
-          </ul>
-        </section>
-
-        <section className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] p-4 space-y-3">
-          <h2 className="text-fluid-lg font-bold">Add or update a price</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]" />
-            <input value={duration} onChange={(e) => setDuration(e.target.value)} type="number" placeholder="Minutes" className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]" />
-            <input value={price} onChange={(e) => setPrice(e.target.value)} type="number" placeholder="KSh" className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]" />
-          </div>
-          <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description (optional)" className="w-full rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]" />
-          <button
-            type="button"
-            onClick={create}
-            disabled={busy || !name || !duration || !price}
-            className="rounded bg-[var(--accentPrimary)] px-4 py-2 text-fluid-sm font-semibold text-[var(--bgPrimary)] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
-          >
-            {busy ? 'Saving...' : 'Save'}
-          </button>
-        </section>
+                  Save Preset
+                </Button>
+              </CardFooter>
+            </Card>
+          ) : (
+            <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+              <CardContent className="p-4 text-pos-body text-[var(--textMuted)] italic">
+                View-only. Editing presets is restricted to admin and superadmin.
+              </CardContent>
+            </Card>
+          )}
+        </aside>
       </div>
     </TenantLayout>
   );

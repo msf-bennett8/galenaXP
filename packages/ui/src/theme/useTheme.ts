@@ -1,7 +1,13 @@
 'use client';
 
 import { useEffect, useMemo } from 'react';
-import { THEMES, type ThemeName, type ThemeColors, type ShadcnColors } from './themes';
+import {
+  THEMES,
+  type ThemeName,
+  type ThemeColors,
+  type ShadcnColors,
+  type PosSemanticTokens,
+} from './themes';
 import { usePreferencesStore, FONT_SCALE_VALUES, RTL_LANGUAGES } from '../stores/preferencesStore';
 
 export interface UseThemeResult {
@@ -10,6 +16,7 @@ export interface UseThemeResult {
   isRTL: boolean;
   colors: ThemeColors;
   shadcnColors: ShadcnColors;
+  posTokens: PosSemanticTokens;
   setTheme: (theme: ThemeName | 'system') => void;
 }
 
@@ -45,7 +52,6 @@ export function useTheme(): UseThemeResult {
     root.classList.toggle('reduce-motion', reduceMotion);
     root.classList.toggle('high-contrast', highContrast);
 
-    // Legacy hex variables
     const c = themeDef.colors;
     root.style.setProperty('--bgPrimary', c.bgPrimary);
     root.style.setProperty('--bgSecondary', c.bgSecondary);
@@ -61,7 +67,6 @@ export function useTheme(): UseThemeResult {
     root.style.setProperty('--warning', c.warning);
     root.style.setProperty('--danger', c.danger);
 
-    // Shadcn HSL variables
     const s = themeDef.shadcnColors;
     root.style.setProperty('--background', s.background);
     root.style.setProperty('--foreground', s.foreground);
@@ -79,6 +84,16 @@ export function useTheme(): UseThemeResult {
     root.style.setProperty('--input', s.input);
     root.style.setProperty('--ring', s.ring);
     root.style.setProperty('--radius', s.radius);
+
+    const p = themeDef.posTokens;
+    root.style.setProperty('--pos-station-active', p.stationActive);
+    root.style.setProperty('--pos-station-idle', p.stationIdle);
+    root.style.setProperty('--pos-station-maintenance', p.stationMaintenance);
+    root.style.setProperty('--pos-payment-mpesa', p.paymentMpesa);
+    root.style.setProperty('--pos-payment-cash', p.paymentCash);
+    root.style.setProperty('--pos-payment-split', p.paymentSplit);
+    root.style.setProperty('--pos-variance-negative', p.varianceNegative);
+    root.style.setProperty('--pos-variance-positive', p.variancePositive);
   }, [resolvedThemeName, language, fontScale, reduceMotion, highContrast, isRTL, themeDef]);
 
   return {
@@ -87,8 +102,9 @@ export function useTheme(): UseThemeResult {
     isRTL,
     colors: themeDef.colors,
     shadcnColors: themeDef.shadcnColors,
+    posTokens: themeDef.posTokens,
     setTheme,
   };
 }
 
-export { THEMES, type ThemeName, type ThemeColors, type ShadcnColors };
+export { THEMES, type ThemeName, type ThemeColors, type ShadcnColors, type PosSemanticTokens };

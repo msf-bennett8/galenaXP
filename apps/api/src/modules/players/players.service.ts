@@ -34,21 +34,46 @@ export class PlayersService {
   async leaderboard(limit = 5) {
     const players = await prisma.player.findMany({
       where: { tenantId: PILOT_TENANT_ID, deletedAt: null },
-      take: limit,
-      orderBy: { createdAt: 'asc' },
       select: { id: true, username: true },
     });
+
     const withStats = await Promise.all(
       players.map(async (p) => {
-        const [wins, losses, draws] = await Promise.all([
-          prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p1win', player1Id: p.id } }),
-          prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p2win', player1Id: p.id } }),
-          prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'draw', player1Id: p.id } }),
-        ]);
+        const [winsAsP1, winsAsP2, lossesAsP1, lossesAsP2, drawsAsP1, drawsAsP2] =
+          await Promise.all([
+            prisma.match.count({
+              where: { tenantId: PILOT_TENANT_ID, result: 'p1win', player1Id: p.id },
+            }),
+            prisma.match.count({
+              where: { tenantId: PILOT_TENANT_ID, result: 'p2win', player2Id: p.id },
+            }),
+            prisma.match.count({
+              where: { tenantId: PILOT_TENANT_ID, result: 'p2win', player1Id: p.id },
+            }),
+            prisma.match.count({
+              where: { tenantId: PILOT_TENANT_ID, result: 'p1win', player2Id: p.id },
+            }),
+            prisma.match.count({
+              where: { tenantId: PILOT_TENANT_ID, result: 'draw', player1Id: p.id },
+            }),
+            prisma.match.count({
+              where: { tenantId: PILOT_TENANT_ID, result: 'draw', player2Id: p.id },
+            }),
+          ]);
+        const wins = winsAsP1 + winsAsP2;
+        const losses = lossesAsP1 + lossesAsP2;
+        const draws = drawsAsP1 + drawsAsP2;
         return { ...p, wins, losses, draws, total: wins + losses + draws };
       }),
     );
-    return withStats.sort((a, b) => b.wins - a.wins).slice(0, limit);
+
+    return withStats
+      .filter((p) => p.total > 0)
+      .sort((a, b) => {
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        return b.total - a.total;
+      })
+      .slice(0, limit);
   }
 
   async recentMatches(playerId: string, limit = 5) {

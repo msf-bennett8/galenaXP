@@ -1,0 +1,226 @@
+
+=========================================
+FILE: apps/web/public/sw.js
+=========================================
+/// <reference lib="webworker" />
+
+importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox-sw.js');
+
+if (typeof workbox !== 'undefined') {
+  const { registerRoute } = workbox.routing;
+  const { CacheFirst, NetworkFirst } = workbox.strategies;
+  const { ExpirationPlugin } = workbox.expiration;
+  const { BackgroundSyncPlugin } = workbox.backgroundSync;
+
+  // Static Next.js chunks - immutable, cache forever
+  registerRoute(
+    ({ url }) => url.pathname.startsWith('/_next/static/'),
+    new CacheFirst({
+      cacheName: 'gxp-static',
+      plugins: [new ExpirationPlugin({ maxAgeSeconds: 60 * 60 * 24 * 30, maxEntries: 200 })],
+    }),
+  );
+
+  // Fonts and images
+  registerRoute(
+    ({ request }) => request.destination === 'image' || request.destination === 'font',
+    new CacheFirst({
+      cacheName: 'gxp-media',
+      plugins: [new ExpirationPlugin({ maxAgeSeconds: 60 * 60 * 24 * 30, maxEntries: 100 })],
+    }),
+  );
+
+  // App shell navigations - NetworkFirst with offline fallback
+  registerRoute(
+    ({ request }) => request.mode === 'navigate',
+    new NetworkFirst({
+      cacheName: 'gxp-pages',
+      networkTimeoutSeconds: 5,
+      plugins: [new ExpirationPlugin({ maxAgeSeconds: 60 * 60 * 24, maxEntries: 50 })],
+    }),
+  );
+
+  // API GET through BFF proxy - NetworkFirst, cache on success
+  registerRoute(
+    ({ url, request }) => url.pathname.startsWith('/api/proxy/') && request.method === 'GET',
+    new NetworkFirst({
+      cacheName: 'gxp-api-get',
+      networkTimeoutSeconds: 5,
+      plugins: [new ExpirationPlugin({ maxAgeSeconds: 60 * 5, maxEntries: 100 })],
+    }),
+  );
+
+  // API writes - BackgroundSync queue
+  const bgSync = new BackgroundSyncPlugin('gxp-mutation-queue', {
+    maxRetentionTime: 60 * 24 * 7, // 7 days
+  });
+
+  registerRoute(
+    ({ url, request }) =>
+      url.pathname.startsWith('/api/proxy/') && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method),
+    new NetworkFirst({
+      cacheName: 'gxp-api-write',
+      plugins: [bgSync],
+    }),
+    'POST',
+  );
+
+  self.addEventListener('message', (event) => {
+    if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  });
+
+  // Clear caches on logout signal
+  self.addEventListener('message', (event) => {
+    if (event.data?.type === 'CLEAR_CACHES') {
+      caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)));
+    }
+  });
+}
+
+self.addEventListener('install', (_event) => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+=========================================
+FILE: apps/web/app/(dashboard)/sessions/page.tsx
+=========================================
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Badge } from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+
+interface ActiveSession { id: string; stationId: string; startTime: string | null; paymentMethod: string; playerId: string | null; }
+const STATIONS = [
+  { id: '01186361-1997-4c83-9f50-dbf69a2595eb', name: 'Station 1' },
+  { id: '0c277e80-0a47-4202-8fa9-ef9eb46c3818', name: 'Station 2' },
+];
+const BUZZ_MS = 12 * 60 * 1000;
+
+export default function SessionsPage() {
+  const [sessions, setSessions] = useState<Record<string, ActiveSession | null>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState<number>(0);
+  const buzzedRef = useRef<Record<string, boolean>>({});
+  const [announcement, setAnnouncement] = useState('');
+
+  const refresh = useCallback(async () => {
+    const client = createApiClient();
+    const next: Record<string, ActiveSession | null> = {};
+    for (const st of STATIONS) {
+      const { data, error: err } = await client.GET('/api/v1/sessions/active/{stationId}', { params: { path: { stationId: st.id } } });
+      if (err) { setError('Failed to load'); return; }
+      next[st.id] = (data as ActiveSession | null) ?? null;
+    }
+    setSessions(next); setError(null);
+  }, []);
+
+  useEffect(() => { queueMicrotask(() => void refresh()); const t = setInterval(() => void refresh(), 15000); return () => clearInterval(t); }, [refresh]);
+  useEffect(() => { const tick = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(tick); }, []);
+
+  useEffect(() => {
+    for (const st of STATIONS) {
+      const s = sessions[st.id];
+      if (!s?.startTime) continue;
+      const elapsed = now - new Date(s.startTime).getTime();
+      if (elapsed >= BUZZ_MS && !buzzedRef.current[st.id]) {
+        buzzedRef.current[st.id] = true;
+        setAnnouncement(`${st.name} session time up.`);
+        try {
+          const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+          const osc = ctx.createOscillator(); const gain = ctx.createGain();
+          osc.type = 'square'; osc.frequency.value = 880; gain.gain.value = 0.1;
+          osc.connect(gain).connect(ctx.destination); osc.start();
+          setTimeout(() => { osc.stop(); ctx.close(); }, 600);
+        } catch { /* audio blocked */ }
+      }
+      if (elapsed < BUZZ_MS) buzzedRef.current[st.id] = false;
+    }
+  }, [now, sessions]);
+
+  async function endSession(stationId: string) {
+    const s = sessions[stationId]; if (!s) return;
+    setError(null);
+    const client = createApiClient();
+    const { error: err } = await client.POST('/api/v1/sessions/end', { body: { sessionId: s.id } });
+    if (err) { setError('Failed to end session'); return; }
+    await refresh();
+  }
+
+  const paymentVariant = (method: string) => method === 'mpesa' ? 'mpesa' : method === 'cash' ? 'cash' : 'split';
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div aria-live="assertive" className="sr-only">{announcement}</div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+        <div className="lg:col-span-8 xl:col-span-9 space-y-6">
+          <header className="space-y-1">
+            <h1 className="text-pos-display font-bold uppercase tracking-tight">Sessions</h1>
+            <p className="text-pos-body text-[var(--textSecondary)]">Live countdown. Buzzes at the {BUZZ_MS / 60000}-minute mark.</p>
+          </header>
+
+          {error && <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>}
+
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {STATIONS.map((st) => {
+              const s = sessions[st.id];
+              const started = s?.startTime ? new Date(s.startTime) : null;
+              const elapsedMs = started ? now - started.getTime() : 0;
+              const remainingMs = Math.max(0, BUZZ_MS - elapsedMs);
+              const pct = Math.min(100, (elapsedMs / BUZZ_MS) * 100);
+              const m = Math.floor(remainingMs / 60000);
+              const sec = Math.floor((remainingMs % 60000) / 1000);
+              const isExpired = s && remainingMs === 0;
+
+              return (
+                <Card key={st.id} className="bg-[var(--bgSecondary)] border-[var(--border)]">
+                  <CardHeader className="flex-row items-center justify-between pb-2">
+                    <div>
+                      <CardTitle className="text-fluid-lg uppercase tracking-wider">{st.name}</CardTitle>
+                      <div className="text-pos-caption text-[var(--textMuted)] mt-1">{s ? 'In session' : 'Idle'}</div>
+                    </div>
+                    {s && <Badge variant={paymentVariant(s.paymentMethod)}>{s.paymentMethod}</Badge>}
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {s ? (
+                      <>
+                        <div className={`text-pos-display font-mono tabular-nums tracking-tighter ${isExpired ? 'text-[var(--danger)] animate-pulse' : ''}`}>
+                          {String(m).padStart(2, '0')}:{String(sec).padStart(2, '0')}
+                        </div>
+                        <div className="h-3 rounded bg-[var(--bgTertiary)] overflow-hidden border border-[var(--border)]">
+                          <div className={`h-full transition-all ${isExpired ? 'bg-[var(--danger)]' : 'bg-[var(--pos-station-active)]'}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="py-6 text-center text-pos-body text-[var(--textMuted)] italic">No active session.</div>
+                    )}
+                  </CardContent>
+                  {s && <CardFooter><Button variant="outline" size="lg" onClick={() => endSession(st.id)} className="w-full">End Session</Button></CardFooter>}
+                </Card>
+              );
+            })}
+          </section>
+        </div>
+
+        {/* Right Sidebar */}
+        <aside className="lg:col-span-4 xl:col-span-3 flex flex-col gap-4">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
+            <CardHeader><CardTitle className="text-fluid-lg font-bold">Quick Actions</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <Button variant="outline" size="lg" className="w-full justify-start">+ Add Walk-in</Button>
+              <Button variant="outline" size="lg" className="w-full justify-start">+ Extend Time</Button>
+              <Button variant="outline" size="lg" className="w-full justify-start">+ Record Expense</Button>
+              <div className="mt-4 pt-4 border-t border-[var(--border)]">
+                <div className="text-pos-caption uppercase text-[var(--textMuted)] mb-2">System Status</div>
+                <div className="flex justify-between text-pos-body"><span>Stations</span><span>2 / 2 Online</span></div>
+              </div>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+    </TenantLayout>
+  );
+}

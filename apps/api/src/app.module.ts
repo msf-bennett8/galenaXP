@@ -20,6 +20,9 @@ import { MessagingModule } from './modules/messaging/messaging.module';
 import { NotesModule } from './modules/notes/notes.module';
 import { HandoffModule } from './modules/handoff/handoff.module';
 import { OffersModule } from './modules/offers/offers.module';
+import { StatusModule } from './modules/status/status.module';
+import { HelpdeskModule } from './modules/helpdesk/helpdesk.module';
+import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { EventsModule } from './shared/events/events.module';
 import { SearchModule } from './shared/search/search.module';
 import { GlobalHttpExceptionFilter } from './shared/filters/http-exception.filter';
@@ -50,6 +53,9 @@ import { LoginThrottleGuard } from './shared/guards/login-throttle.guard';
     NotesModule,
     HandoffModule,
     OffersModule,
+    StatusModule,
+    HelpdeskModule,
+    WebhooksModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalHttpExceptionFilter },

@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
+import { ClerkProvider } from '@clerk/nextjs';
 import './globals.css';
 import { tenantConfig } from '@/lib/tenant.config';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 import { PostHogProvider } from '@/components/PostHogProvider';
+import { OnlineIndicator } from '@/components/OnlineIndicator';
 
 export const metadata: Metadata = {
   title: 'Galena XP - Pilot Lounge',
@@ -47,15 +49,30 @@ const NFOT_SCRIPT = `
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: NFOT_SCRIPT }} />
-      </head>
-      <body>
-        <ServiceWorkerRegister />
-        <PostHogProvider />
-        {children}
-      </body>
-    </html>
+    <ClerkProvider
+      appearance={{
+        variables: {
+          colorPrimary: '#00ff88',
+          colorBackground: '#0a0a0a',
+          colorText: '#00ff88',
+          colorInputBackground: '#141414',
+          colorInputText: '#00ff88',
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          borderRadius: '0',
+        },
+      }}
+    >
+      <html lang="en" suppressHydrationWarning>
+        <head>
+          <script dangerouslySetInnerHTML={{ __html: NFOT_SCRIPT }} />
+        </head>
+        <body>
+          <OnlineIndicator />
+          <ServiceWorkerRegister />
+          <PostHogProvider />
+          {children}
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }

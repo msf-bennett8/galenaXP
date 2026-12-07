@@ -1,0 +1,321 @@
+
+=========================================
+FILE: apps/api/src/modules/notes/notes.controller.ts
+=========================================
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { NotesService } from './notes.service';
+import { AdminJwtGuard } from '../iam/admin-jwt.guard';
+import { CurrentUser } from '../iam/current-user.decorator';
+import { RolesGuard, RequireRoles } from '../iam/roles.guard';
+import type { AuthUser } from '../iam/roles';
+import { CreateNoteBody, UpdateNoteBody, NoteResponse } from './notes.dto';
+
+const createSchema = z.object({
+  roleScope: z.enum(['superadmin-private', 'superadmin-public', 'admin-private', 'admin-public']),
+  content: z.string().min(1).max(10000),
+  tags: z.array(z.string()).default([]),
+});
+
+const updateSchema = z.object({ content: z.string().min(1).max(10000) });
+
+@ApiTags('notes')
+@ApiBearerAuth()
+@Controller('notes')
+@UseGuards(AdminJwtGuard, RolesGuard)
+@RequireRoles('admin', 'superadmin')
+export class NotesController {
+  constructor(private readonly notes: NotesService) {}
+
+  @Post()
+  @ApiBody({ type: CreateNoteBody })
+  @ApiResponse({ status: 201, type: NoteResponse })
+  create(@Body() body: unknown, @CurrentUser() user: AuthUser): Promise<NoteResponse> {
+    const parsed = createSchema.parse(body);
+    return this.notes.create({ ...parsed, authorId: user.userId, role: user.role }) as unknown as Promise<NoteResponse>;
+  }
+
+  @Get()
+  @ApiResponse({ status: 200, type: NoteResponse, isArray: true })
+  list(@CurrentUser() user: AuthUser): Promise<NoteResponse[]> {
+    return this.notes.list(user) as unknown as Promise<NoteResponse[]>;
+  }
+
+  @Patch(':id')
+  @ApiBody({ type: UpdateNoteBody })
+  @ApiResponse({ status: 200, type: NoteResponse })
+  update(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthUser): Promise<NoteResponse> {
+    const parsed = updateSchema.parse(body);
+    return this.notes.update(user, id, parsed.content) as unknown as Promise<NoteResponse>;
+  }
+
+  @Delete(':id')
+  @ApiResponse({ status: 200, type: NoteResponse })
+  delete(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<NoteResponse> {
+    return this.notes.delete(user, id) as unknown as Promise<NoteResponse>;
+  }
+}
+=========================================
+FILE: apps/api/src/modules/notes/notes.service.ts
+=========================================
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { prisma } from '@galena-xp/database';
+import type { AuthUser } from '../iam/roles';
+
+const PILOT_TENANT_ID = 'galena-xp-pilot';
+type RoleScope = 'superadmin-private' | 'superadmin-public' | 'admin-private' | 'admin-public';
+
+function allowedScopes(user: AuthUser): RoleScope[] {
+  if (user.role === 'superadmin') {
+    return ['superadmin-private', 'superadmin-public', 'admin-private', 'admin-public'];
+  }
+  if (user.role === 'admin') {
+    return ['superadmin-public', 'admin-private', 'admin-public'];
+  }
+  return [];
+}
+
+@Injectable()
+export class NotesService {
+  async create(input: { authorId: string; role: AuthUser['role']; roleScope: RoleScope; content: string; tags: string[] }) {
+    if (input.role !== 'admin' && input.role !== 'superadmin') {
+      throw new ForbiddenException('Only admin or superadmin may create notes');
+    }
+    if (input.role === 'admin' && input.roleScope.startsWith('superadmin-')) {
+      throw new ForbiddenException('Admin cannot create superadmin-scoped notes');
+    }
+    return prisma.note.create({
+      data: {
+        tenantId: PILOT_TENANT_ID,
+        authorId: input.authorId,
+        roleScope: input.roleScope,
+        content: input.content,
+        tags: input.tags,
+      },
+    });
+  }
+
+  async list(user: AuthUser) {
+    const scopes = allowedScopes(user);
+    if (scopes.length === 0) return [];
+    return prisma.note.findMany({
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        OR: [
+          { roleScope: { in: scopes }, authorId: user.userId },
+          { roleScope: { in: ['superadmin-public', 'admin-public'] } },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  async update(user: AuthUser, id: string, content: string) {
+    const note = await prisma.note.findFirst({ where: { tenantId: PILOT_TENANT_ID, id } });
+    if (!note) throw new NotFoundException('Note not found');
+    if (note.authorId !== user.userId && user.role !== 'superadmin') {
+      throw new ForbiddenException('Only the author or a superadmin may edit this note');
+    }
+    return prisma.note.update({ where: { id }, data: { content } });
+  }
+
+  async delete(user: AuthUser, id: string) {
+    const note = await prisma.note.findFirst({ where: { tenantId: PILOT_TENANT_ID, id } });
+    if (!note) throw new NotFoundException('Note not found');
+    if (note.authorId !== user.userId && user.role !== 'superadmin') {
+      throw new ForbiddenException('Only the author or a superadmin may delete this note');
+    }
+    return prisma.note.delete({ where: { id } });
+  }
+}
+=========================================
+FILE: apps/api/src/modules/notes/notes.dto.ts
+=========================================
+import { ApiProperty } from '@nestjs/swagger';
+
+export class CreateNoteBody {
+  @ApiProperty({ enum: ['superadmin-private', 'superadmin-public', 'admin-private', 'admin-public'] })
+  roleScope!: 'superadmin-private' | 'superadmin-public' | 'admin-private' | 'admin-public';
+
+  @ApiProperty() content!: string;
+
+  @ApiProperty({ type: [String], default: [] })
+  tags!: string[];
+}
+
+export class UpdateNoteBody {
+  @ApiProperty() content!: string;
+}
+
+export class NoteResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() tenantId!: string;
+  @ApiProperty() authorId!: string;
+  @ApiProperty() roleScope!: string;
+  @ApiProperty() content!: string;
+  @ApiProperty({ type: [String] }) tags!: string[];
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+=========================================
+FILE: apps/web/app/(dashboard)/operator/page.tsx
+=========================================
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Badge } from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+import { mutate } from '@/lib/offline/mutate';
+import { useDraft } from '@/lib/hooks/useDraft';
+
+interface Note { id: string; roleScope: string; content: string; tags: string[]; createdAt: string; }
+interface Handoff { id: string; attendantId: string; content: string; shiftDate: string; createdAt: string; }
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+interface MeResponse { userId: string; role: Role; email?: string; username?: string; }
+
+const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+  ['year', 1000 * 60 * 60 * 24 * 365], ['month', 1000 * 60 * 60 * 24 * 30], ['day', 1000 * 60 * 60 * 24], ['hour', 1000 * 60 * 60], ['minute', 1000 * 60], ['second', 1000],
+];
+const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+function relativeTime(iso: string): string {
+  const deltaMs = new Date(iso).getTime() - Date.now();
+  for (const [unit, ms] of RELATIVE_UNITS) { if (Math.abs(deltaMs) >= ms || unit === 'second') return rtf.format(Math.round(deltaMs / ms), unit); }
+  return 'just now';
+}
+
+const HANDOFF_DRAFT_INIT = { content: '' };
+const NOTE_DRAFT_INIT = { content: '' };
+
+export default function OperatorPage() {
+  const [me, setMe] = useState<MeResponse | null>(null);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [handoffs, setHandoffs] = useState<Handoff[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [queued, setQueued] = useState(false);
+  const [busyHandoff, setBusyHandoff] = useState(false);
+  const [busyNote, setBusyNote] = useState(false);
+
+  const handoffDraft = useDraft('operator-handoff', HANDOFF_DRAFT_INIT);
+  const noteDraft = useDraft('operator-note', NOTE_DRAFT_INIT);
+
+  const canWriteNotes = me?.role === 'admin' || me?.role === 'superadmin';
+  const noteScope: 'admin-private' | 'superadmin-private' = useMemo(() => (me?.role === 'superadmin' ? 'superadmin-private' : 'admin-private'), [me]);
+
+  const load = useCallback(async () => {
+    const client = createApiClient();
+    const [meRes, nRes, hRes] = await Promise.all([client.POST('/api/v1/iam/admin/me'), client.GET('/api/v1/notes'), client.GET('/api/v1/handoff/recent')]);
+    if (meRes.data && 'role' in meRes.data) setMe(meRes.data as unknown as MeResponse);
+    if (nRes.data) setNotes(nRes.data as Note[]);
+    if (hRes.data) setHandoffs(hRes.data as Handoff[]);
+    if (meRes.error || nRes.error || hRes.error) setError('Some data failed to load.'); else setError(null);
+  }, []);
+
+  useEffect(() => { queueMicrotask(() => void load()); }, [load]);
+
+  async function addNote() {
+    if (!canWriteNotes) return; const content = noteDraft.state.content.trim(); if (!content) return;
+    setError(null); setQueued(false); setBusyNote(true);
+    try {
+      const res = await mutate<Note>('/api/v1/notes', 'POST', { roleScope: noteScope, content, tags: [] });
+      if (res.ok) { await noteDraft.clear(); await load(); } else if ('queued' in res && res.queued) { setQueued(true); await noteDraft.clear(); } else if ('error' in res) { setError(res.error); }
+    } finally { setBusyNote(false); }
+  }
+
+  async function addHandoff() {
+    const content = handoffDraft.state.content.trim(); if (!content) return;
+    setError(null); setQueued(false); setBusyHandoff(true);
+    try {
+      const res = await mutate<Handoff>('/api/v1/handoff', 'POST', { content, shiftDate: new Date().toISOString() });
+      if (res.ok) { await handoffDraft.clear(); await load(); } else if ('queued' in res && res.queued) { setQueued(true); await handoffDraft.clear(); } else if ('error' in res) { setError(res.error); }
+    } finally { setBusyHandoff(false); }
+  }
+
+  async function copyToClipboard(text: string) {
+    try { await navigator.clipboard.writeText(text); } catch { setError('Clipboard not available on this device.'); }
+  }
+
+  const lastHandoff = handoffs[0] ?? null;
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="space-y-6 h-full flex flex-col">
+        <header className="space-y-1">
+          <h1 className="text-pos-display font-bold uppercase tracking-tight">Operator</h1>
+          <p className="text-pos-body text-[var(--textSecondary)]">Shift handoff and role-scoped notes.</p>
+        </header>
+
+        <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+          <CardContent className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between p-4">
+            <div className="space-y-1">
+              <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">On Duty</div>
+              <div className="text-pos-body font-semibold">
+                {me ? <span className="flex items-center gap-2">{me.username ?? me.email ?? me.userId}<Badge variant="default">{me.role}</Badge></span> : 'Loading…'}
+              </div>
+            </div>
+            <div className="space-y-1 sm:text-right">
+              <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Last Handoff</div>
+              <div className="text-pos-body">
+                {lastHandoff ? <><span className="font-mono">{new Date(lastHandoff.shiftDate).toLocaleString()}</span><span className="ml-2 text-[var(--textMuted)]">({relativeTime(lastHandoff.shiftDate)})</span></> : <span className="text-[var(--textMuted)] italic">None yet</span>}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {error && <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>}
+        {queued && <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--warning)]">Offline — saved locally. Will sync when online.</div>}
+
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex flex-col">
+            <CardHeader><CardTitle className="text-fluid-lg">Shift Handoff</CardTitle></CardHeader>
+            <CardContent className="space-y-3 flex-1">
+              <label htmlFor="handoff-content" className="sr-only">Handoff note</label>
+              <textarea id="handoff-content" value={handoffDraft.state.content} onChange={(e) => handoffDraft.update({ content: e.target.value })} rows={4} autoCapitalize="sentences" placeholder="Rain 4–6 PM, slow traffic. Customer Brian owes KSh 50." className="w-full min-h-[120px] rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body text-[var(--textPrimary)] placeholder:text-[var(--textMuted)] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2" disabled={busyHandoff || !handoffDraft.loaded} />
+              <Button variant="primary" size="lg" onClick={addHandoff} loading={busyHandoff} disabled={!handoffDraft.state.content.trim() || !handoffDraft.loaded} className="w-full">Save Handoff</Button>
+              <div>
+                <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)] mb-2">Recent Handoffs</div>
+                <ul className="space-y-2 flex-1 overflow-y-auto">
+                  {handoffs.length === 0 && <li className="text-pos-caption text-[var(--textMuted)] italic">No handoffs yet.</li>}
+                  {handoffs.map((h) => {
+                    const isMine = me?.userId === h.attendantId;
+                    return (
+                      <li key={h.id} className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1">
+                        <div className="flex items-center justify-between gap-2"><div className="text-pos-caption text-[var(--textMuted)]">{new Date(h.shiftDate).toLocaleString()}</div><Badge variant={isMine ? 'mpesa' : 'muted'}>{isMine ? 'You' : 'Attendant'}</Badge></div>
+                        <div className="text-pos-body whitespace-pre-wrap">{h.content}</div>
+                        <div className="flex justify-end"><Button variant="ghost" size="sm" onClick={() => void copyToClipboard(h.content)} aria-label="Copy handoff to clipboard">Copy</Button></div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex flex-col">
+            <CardHeader><CardTitle className="text-fluid-lg flex items-center justify-between"><span>Private Notes</span>{me && <Badge variant="default">{noteScope}</Badge>}</CardTitle></CardHeader>
+            <CardContent className="space-y-3 flex-1">
+              {!canWriteNotes && <div className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-caption text-[var(--textMuted)]">Notes are restricted to admin and superadmin roles.</div>}
+              <label htmlFor="note-content" className="sr-only">Private note</label>
+              <textarea id="note-content" value={noteDraft.state.content} onChange={(e) => noteDraft.update({ content: e.target.value })} rows={4} autoCapitalize="sentences" placeholder="Supplier contact, monthly target, reminder…" className="w-full min-h-[120px] rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body text-[var(--textPrimary)] placeholder:text-[var(--textMuted)] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2" disabled={busyNote || !noteDraft.loaded || !canWriteNotes} />
+              <Button variant="primary" size="lg" onClick={addNote} loading={busyNote} disabled={!canWriteNotes || !noteDraft.state.content.trim() || !noteDraft.loaded} className="w-full">Save Note</Button>
+              <div>
+                <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)] mb-2">Recent Notes</div>
+                <ul className="space-y-2 flex-1 overflow-y-auto">
+                  {notes.length === 0 && <li className="text-pos-caption text-[var(--textMuted)] italic">No notes yet.</li>}
+                  {notes.map((n) => (
+                    <li key={n.id} className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1">
+                      <div className="flex items-center justify-between gap-2"><div className="text-pos-caption text-[var(--textMuted)]">{new Date(n.createdAt).toLocaleString()}</div><Badge variant="default">{n.roleScope}</Badge></div>
+                      <div className="text-pos-body whitespace-pre-wrap">{n.content}</div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </CardContent>
+            <CardFooter className="pt-0"><div className="text-pos-caption text-[var(--textMuted)]">Notes are scoped to your role and visible only to matching roles.</div></CardFooter>
+          </Card>
+        </section>
+      </div>
+    </TenantLayout>
+  );
+}

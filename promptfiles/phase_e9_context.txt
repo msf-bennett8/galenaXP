@@ -1,0 +1,2008 @@
+
+=========================================
+FILE: apps/web/app/(dashboard)/ledger/page.tsx
+=========================================
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, Badge } from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+import { StationCard } from '../_components/StationCard';
+
+interface Station { id: string; name: string; status: string; }
+interface ActiveSession { id: string; stationId: string; startTime: string | null; paymentMethod: string; playerId: string | null; }
+
+const STATION_IDS = [
+  { id: '01186361-1997-4c83-9f50-dbf69a2595eb', name: 'Station 1' },
+  { id: '0c277e80-0a47-4202-8fa9-ef9eb46c3818', name: 'Station 2' },
+];
+const PILOT_PLAYER_ID = 'c3d8a95c-31a5-49a4-91cb-35e77c2b5331';
+
+export default function LedgerPage() {
+  const [stations] = useState<Station[]>(STATION_IDS.map((s) => ({ ...s, status: 'available' })));
+  const [activeSessions, setActiveSessions] = useState<Record<string, ActiveSession | null>>({});
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    const client = createApiClient();
+    const next: Record<string, ActiveSession | null> = {};
+    for (const station of stations) {
+      const { data, error: err } = await client.GET('/api/v1/sessions/active/{stationId}', {
+        params: { path: { stationId: station.id } },
+      });
+      if (err) { setError('Failed to load sessions'); return; }
+      next[station.id] = (data as ActiveSession | null) ?? null;
+    }
+    setError(null);
+    setActiveSessions(next);
+  }, [stations]);
+
+  useEffect(() => {
+    queueMicrotask(() => void refresh());
+    const interval = setInterval(() => void refresh(), 15000);
+    return () => clearInterval(interval);
+  }, [refresh]);
+
+  async function handleAction(stationId: string, action: 'match' | 'hour') {
+    setError(null);
+    const client = createApiClient();
+    const amountCents = action === 'match' ? 4000 : 20000;
+    const bookingRes = await client.POST('/api/v1/bookings', {
+      body: { playerId: PILOT_PLAYER_ID, stationId, scheduledStart: new Date().toISOString(), scheduledEnd: new Date(Date.now() + (action === 'match' ? 12 : 60) * 60000).toISOString() },
+    });
+    if (bookingRes.error || !bookingRes.data) { setError('Failed to create booking'); return; }
+    const sessionRes = await client.POST('/api/v1/sessions/start', { body: { bookingId: bookingRes.data.id } });
+    if (sessionRes.error || !sessionRes.data) { setError('Failed to start session'); return; }
+    await client.POST('/api/v1/payments/cash', { body: { sessionId: sessionRes.data.id, amountCents, idempotencyKey: crypto.randomUUID() } });
+    await refresh();
+  }
+
+  const activeCount = Object.values(activeSessions).filter(Boolean).length;
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+        {/* Main Control Area */}
+        <div className="lg:col-span-8 xl:col-span-9 space-y-6 flex flex-col">
+          <header className="space-y-1">
+            <h1 className="text-pos-display font-bold uppercase tracking-tight">Pilot Ledger</h1>
+            <p className="text-pos-body text-[var(--textSecondary)]">Live control room — Stations {activeCount} active</p>
+          </header>
+
+          {error && <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>}
+
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
+            {stations.map((station) => (
+              <StationCard key={station.id} station={station} activeSession={activeSessions[station.id] ?? null} onAction={handleAction} />
+            ))}
+          </section>
+        </div>
+
+        {/* Sidebar */}
+        <aside className="lg:col-span-4 xl:col-span-3 flex flex-col gap-4">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardHeader>
+              <CardTitle className="text-fluid-lg font-bold">Today&apos;s Totals</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex justify-between items-center border-b border-[var(--border)] pb-2">
+                <span className="text-pos-caption uppercase text-[hsl(var(--pos-payment-mpesa))]">M-Pesa</span>
+                <span className="text-pos-display font-bold">KSh 0</span>
+              </div>
+              <div className="flex justify-between items-center border-b border-[var(--border)] pb-2">
+                <span className="text-pos-caption uppercase text-[hsl(var(--pos-payment-cash))]">Cash</span>
+                <span className="text-pos-display font-bold">KSh 0</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-pos-caption uppercase text-[hsl(var(--pos-payment-split))]">Split</span>
+                <span className="text-pos-display font-bold">KSh 0</span>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
+            <CardHeader>
+              <CardTitle className="text-fluid-lg font-bold">Reconciliation</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+               <div className="text-pos-caption text-[var(--textMuted)] text-center py-4 italic">
+                 No shift data yet.<br/>Start sessions to track variance.
+               </div>
+               <div className="border-t border-[var(--border)] pt-4">
+                 <div className="flex justify-between text-pos-caption mb-1">
+                   <span className="text-[var(--textMuted)]">Expected Float</span>
+                   <span className="font-mono">KSh 1,000</span>
+                 </div>
+                 <div className="flex justify-between text-pos-caption">
+                   <span className="text-[var(--textMuted)]">Status</span>
+                   <Badge variant="muted">Pending</Badge>
+                 </div>
+               </div>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+    </TenantLayout>
+  );
+}
+
+=========================================
+FILE: apps/web/app/(dashboard)/bookings/page.tsx
+=========================================
+'use client';
+
+import { useState } from 'react';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, Button, Input, Badge } from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+import { useDraft } from '@/lib/hooks/useDraft';
+
+interface VerifiedBooking { bookingId: string; playerId: string; stationId: string; scheduledStart: string; status: string; ticketIssuedAt: string; }
+const INITIAL_DRAFT = { uuidV7: '', signature: '' };
+
+export default function BookingsPage() {
+  const { state, update, clear, loaded } = useDraft('booking-verify', INITIAL_DRAFT);
+  const [verified, setVerified] = useState<VerifiedBooking | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmingPayment, setConfirmingPayment] = useState(false);
+
+  async function verify() {
+    setError(null); setVerified(null); setBusy(true);
+    try {
+      const client = createApiClient();
+      const { data, error: err } = await client.POST('/api/v1/bookings/verify', { body: { uuidV7: state.uuidV7.trim(), hmacSignature: state.signature.trim() } });
+      if (err || !data) { setError('Invalid ticket or signature mismatch.'); return; }
+      setVerified(data);
+    } finally { setBusy(false); }
+  }
+
+  async function handleConfirmPaymentAndStart() {
+    if (!verified) return;
+    setBusy(true); setError(null);
+    try {
+      const client = createApiClient();
+      const { data: sessionData, error: err } = await client.POST('/api/v1/sessions/start', { body: { bookingId: verified.bookingId } });
+      if (err || !sessionData) { setError('Failed to start session.'); return; }
+      const { error: payErr } = await client.POST('/api/v1/payments/cash', { body: { sessionId: sessionData.id, amountCents: 4000, idempotencyKey: crypto.randomUUID() } });
+      if (payErr) { setError('Session started, but payment marking failed.'); return; }
+      await clear(); setVerified(null); setConfirmingPayment(false);
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+        <div className="lg:col-span-7 xl:col-span-8 space-y-6">
+          <header className="space-y-1">
+            <h1 className="text-pos-display font-bold uppercase tracking-tight">Verify Booking</h1>
+            <p className="text-pos-body text-[var(--textSecondary)]">Scan or manually enter the UUID and HMAC signature from the player&apos;s ticket.</p>
+          </header>
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardContent className="p-6 space-y-4">
+              <div className="space-y-2">
+                <label htmlFor="uuid" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">UUID v7</label>
+                <Input id="uuid" value={state.uuidV7} onChange={(e) => update({ uuidV7: e.target.value })} placeholder="01a23bb7-cf4d-75e9-ad9b-880df965104f" className="font-mono text-lg" disabled={busy || !loaded || !!verified} autoComplete="off" spellCheck={false} />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="sig" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">HMAC Signature</label>
+                <Input id="sig" value={state.signature} onChange={(e) => update({ signature: e.target.value })} placeholder="64-character hex" className="font-mono text-lg" disabled={busy || !loaded || !!verified} autoComplete="off" spellCheck={false} />
+              </div>
+              {!verified && <Button size="lg" onClick={verify} disabled={busy || !state.uuidV7 || !state.signature} loading={busy} className="w-full">Verify Ticket</Button>}
+            </CardContent>
+          </Card>
+
+          {error && <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>}
+
+          {verified && (
+            <Card className="bg-[var(--bgSecondary)] border-[var(--success)]">
+              <CardHeader><CardTitle className="flex items-center justify-between text-fluid-lg"><span>Ticket Verified</span><Badge variant="success">{verified.status}</Badge></CardTitle></CardHeader>
+              <CardContent className="space-y-4">
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-4 text-pos-body">
+                  <div><dt className="text-[var(--textMuted)] uppercase text-pos-caption">Player ID</dt><dd className="font-mono">{verified.playerId}</dd></div>
+                  <div><dt className="text-[var(--textMuted)] uppercase text-pos-caption">Station ID</dt><dd className="font-mono">{verified.stationId}</dd></div>
+                  <div><dt className="text-[var(--textMuted)] uppercase text-pos-caption">Scheduled Start</dt><dd>{new Date(verified.scheduledStart).toLocaleString()}</dd></div>
+                  <div><dt className="text-[var(--textMuted)] uppercase text-pos-caption">Issued At</dt><dd>{new Date(verified.ticketIssuedAt).toLocaleString()}</dd></div>
+                </dl>
+                <div className="pt-4 border-t border-[var(--border)]">
+                  {!confirmingPayment ? (
+                    <Button size="lg" variant="primary" onClick={() => setConfirmingPayment(true)} className="w-full">Proceed to Start Session</Button>
+                  ) : (
+                    <div className="space-y-3 p-4 rounded border border-[var(--warning)] bg-[var(--bgTertiary)]">
+                      <p className="text-pos-body text-[var(--warning)] font-semibold">Confirm payment received before starting the session.</p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <Button variant="secondary" onClick={() => setConfirmingPayment(false)} disabled={busy}>Cancel</Button>
+                        <Button variant="primary" onClick={handleConfirmPaymentAndStart} loading={busy}>Payment Received & Start</Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        {/* Right Sidebar - Fills space */}
+        <aside className="lg:col-span-5 xl:col-span-4 flex flex-col gap-4">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
+            <CardHeader><CardTitle className="text-fluid-lg font-bold">Booking Guide</CardTitle></CardHeader>
+            <CardContent className="space-y-4 text-pos-body text-[var(--textSecondary)]">
+              <p>1. The player shows their ticket (QR or manual code).</p>
+              <p>2. Enter the <strong>UUID</strong> and <strong>Signature</strong> exactly as displayed.</p>
+              <p>3. Verify the details match the player.</p>
+              <p>4. Confirm payment is received (M-Pesa or Cash) before starting.</p>
+              <div className="p-3 bg-[var(--bgTertiary)] rounded border border-[var(--border)] text-pos-caption italic">
+                Tip: If the player is a walk-in without a booking, use the Ledger screen to start a direct session.
+              </div>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+    </TenantLayout>
+  );
+}
+
+=========================================
+FILE: apps/web/app/(dashboard)/sessions/page.tsx
+=========================================
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Badge } from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+
+interface ActiveSession { id: string; stationId: string; startTime: string | null; paymentMethod: string; playerId: string | null; }
+const STATIONS = [
+  { id: '01186361-1997-4c83-9f50-dbf69a2595eb', name: 'Station 1' },
+  { id: '0c277e80-0a47-4202-8fa9-ef9eb46c3818', name: 'Station 2' },
+];
+const BUZZ_MS = 12 * 60 * 1000;
+
+export default function SessionsPage() {
+  const [sessions, setSessions] = useState<Record<string, ActiveSession | null>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState<number>(0);
+  const buzzedRef = useRef<Record<string, boolean>>({});
+  const [announcement, setAnnouncement] = useState('');
+
+  const refresh = useCallback(async () => {
+    const client = createApiClient();
+    const next: Record<string, ActiveSession | null> = {};
+    for (const st of STATIONS) {
+      const { data, error: err } = await client.GET('/api/v1/sessions/active/{stationId}', { params: { path: { stationId: st.id } } });
+      if (err) { setError('Failed to load'); return; }
+      next[st.id] = (data as ActiveSession | null) ?? null;
+    }
+    setSessions(next); setError(null);
+  }, []);
+
+  useEffect(() => { queueMicrotask(() => void refresh()); const t = setInterval(() => void refresh(), 15000); return () => clearInterval(t); }, [refresh]);
+  useEffect(() => { const tick = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(tick); }, []);
+
+  useEffect(() => {
+    for (const st of STATIONS) {
+      const s = sessions[st.id];
+      if (!s?.startTime) continue;
+      const elapsed = now - new Date(s.startTime).getTime();
+      if (elapsed >= BUZZ_MS && !buzzedRef.current[st.id]) {
+        buzzedRef.current[st.id] = true;
+        setAnnouncement(`${st.name} session time up.`);
+        try {
+          const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+          const osc = ctx.createOscillator(); const gain = ctx.createGain();
+          osc.type = 'square'; osc.frequency.value = 880; gain.gain.value = 0.1;
+          osc.connect(gain).connect(ctx.destination); osc.start();
+          setTimeout(() => { osc.stop(); ctx.close(); }, 600);
+        } catch { /* audio blocked */ }
+      }
+      if (elapsed < BUZZ_MS) buzzedRef.current[st.id] = false;
+    }
+  }, [now, sessions]);
+
+  async function endSession(stationId: string) {
+    const s = sessions[stationId]; if (!s) return;
+    setError(null);
+    const client = createApiClient();
+    const { error: err } = await client.POST('/api/v1/sessions/end', { body: { sessionId: s.id } });
+    if (err) { setError('Failed to end session'); return; }
+    await refresh();
+  }
+
+  const paymentVariant = (method: string) => method === 'mpesa' ? 'mpesa' : method === 'cash' ? 'cash' : 'split';
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div aria-live="assertive" className="sr-only">{announcement}</div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+        <div className="lg:col-span-8 xl:col-span-9 space-y-6">
+          <header className="space-y-1">
+            <h1 className="text-pos-display font-bold uppercase tracking-tight">Sessions</h1>
+            <p className="text-pos-body text-[var(--textSecondary)]">Live countdown. Buzzes at the {BUZZ_MS / 60000}-minute mark.</p>
+          </header>
+
+          {error && <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>}
+
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {STATIONS.map((st) => {
+              const s = sessions[st.id];
+              const started = s?.startTime ? new Date(s.startTime) : null;
+              const elapsedMs = started ? now - started.getTime() : 0;
+              const remainingMs = Math.max(0, BUZZ_MS - elapsedMs);
+              const pct = Math.min(100, (elapsedMs / BUZZ_MS) * 100);
+              const m = Math.floor(remainingMs / 60000);
+              const sec = Math.floor((remainingMs % 60000) / 1000);
+              const isExpired = s && remainingMs === 0;
+
+              return (
+                <Card key={st.id} className="bg-[var(--bgSecondary)] border-[var(--border)]">
+                  <CardHeader className="flex-row items-center justify-between pb-2">
+                    <div>
+                      <CardTitle className="text-fluid-lg uppercase tracking-wider">{st.name}</CardTitle>
+                      <div className="text-pos-caption text-[var(--textMuted)] mt-1">{s ? 'In session' : 'Idle'}</div>
+                    </div>
+                    {s && <Badge variant={paymentVariant(s.paymentMethod)}>{s.paymentMethod}</Badge>}
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {s ? (
+                      <>
+                        <div className={`text-pos-display font-mono tabular-nums tracking-tighter ${isExpired ? 'text-[var(--danger)] ring-2 ring-[var(--danger)] rounded px-1' : ''}`}>
+                          {String(m).padStart(2, '0')}:{String(sec).padStart(2, '0')}
+                        </div>
+                        <div className="h-3 rounded bg-[var(--bgTertiary)] overflow-hidden border border-[var(--border)]">
+                          <div className={`h-full transition-all ${isExpired ? 'bg-[var(--danger)]' : 'bg-[var(--pos-station-active)]'}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="py-6 text-center text-pos-body text-[var(--textMuted)] italic">No active session.</div>
+                    )}
+                  </CardContent>
+                  {s && <CardFooter><Button variant="outline" size="lg" onClick={() => endSession(st.id)} className="w-full">End Session</Button></CardFooter>}
+                </Card>
+              );
+            })}
+          </section>
+        </div>
+
+        {/* Right Sidebar */}
+        <aside className="lg:col-span-4 xl:col-span-3 flex flex-col gap-4">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
+            <CardHeader><CardTitle className="text-fluid-lg font-bold">Quick Actions</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <Button variant="outline" size="lg" className="w-full justify-start">+ Add Walk-in</Button>
+              <Button variant="outline" size="lg" className="w-full justify-start">+ Extend Time</Button>
+              <Button variant="outline" size="lg" className="w-full justify-start">+ Record Expense</Button>
+              <div className="mt-4 pt-4 border-t border-[var(--border)]">
+                <div className="text-pos-caption uppercase text-[var(--textMuted)] mb-2">System Status</div>
+                <div className="flex justify-between text-pos-body"><span>Stations</span><span>2 / 2 Online</span></div>
+              </div>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+    </TenantLayout>
+  );
+}
+
+=========================================
+FILE: apps/web/app/(dashboard)/reconcile/page.tsx
+=========================================
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Input, Badge } from '@galena-xp/ui';
+import { useDraft } from '@/lib/hooks/useDraft';
+import { mutate } from '@/lib/offline/mutate';
+import { createApiClient } from '@/lib/api/client';
+import { toCsv, downloadCsv, type CsvColumn } from '@/lib/csv';
+
+interface ShiftReport { id: string; openingFloat: number; mpesaTotal: number; cashTotal: number; expenses: number; expectedTotal: number; actualTotal: number; variance: number; status: string; }
+interface GhostSession { sessionId: string; stationId: string; startTime: string | null; endTime: string | null; paymentMethod: string; }
+type Step = 1 | 2 | 3;
+
+const toCents = (ksh: string) => Math.round(Number(ksh || '0') * 100);
+const INITIAL = { openingFloat: '1000', mpesaTotal: '0', cashTotal: '0', expenses: '0', actualTotal: '' };
+
+function computeExpectedTotal(of: number, mt: number, ct: number, ex: number) { return of + mt + ct - ex; }
+function computeVariance(exp: number, act: number) { return exp - act; }
+
+export default function ReconcilePage() {
+  const { state, update, clear, loaded } = useDraft('reconcile', INITIAL);
+  const [step, setStep] = useState<Step>(1);
+  const [report, setReport] = useState<ShiftReport | null>(null);
+  const [ghosts, setGhosts] = useState<GhostSession[]>([]);
+  const [queued, setQueued] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [role, setRole] = useState<'admin' | 'superadmin' | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const expectedCents = useMemo(() => computeExpectedTotal(toCents(state.openingFloat), toCents(state.mpesaTotal), toCents(state.cashTotal), toCents(state.expenses)), [state]);
+  const actualCents = useMemo(() => toCents(state.actualTotal), [state.actualTotal]);
+  const varianceCents = useMemo(() => (state.actualTotal ? computeVariance(expectedCents, actualCents) : 0), [expectedCents, actualCents, state.actualTotal]);
+
+  const loadGhosts = useCallback(async () => {
+    const client = createApiClient();
+    const { data } = await client.GET('/api/v1/reconciliation/ghost-sessions');
+    if (data) setGhosts(data as GhostSession[]);
+  }, []);
+
+  useEffect(() => { if (step === 3) queueMicrotask(() => void loadGhosts()); }, [step, loadGhosts]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const client = createApiClient();
+      const { data } = await client.POST('/api/v1/iam/admin/me');
+      if (active && data && 'role' in data) {
+        const r = (data as { role: string }).role;
+        if (r === 'admin' || r === 'superadmin') setRole(r);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  async function exportRecentShifts() {
+    try {
+      const client = createApiClient();
+      const { data, error: err } = await client.GET('/api/v1/reconciliation/recent');
+      if (err || !data) { setError('Failed to load shift history.'); return; }
+      const rows = data as ShiftReport[];
+      const columns: CsvColumn<ShiftReport>[] = [
+        { header: 'Shift ID', accessor: (r) => r.id }, { header: 'Status', accessor: (r) => r.status },
+        { header: 'Opening Float (KSh)', accessor: (r) => (r.openingFloat / 100).toFixed(2) }, { header: 'M-Pesa (KSh)', accessor: (r) => (r.mpesaTotal / 100).toFixed(2) },
+        { header: 'Cash (KSh)', accessor: (r) => (r.cashTotal / 100).toFixed(2) }, { header: 'Expenses (KSh)', accessor: (r) => (r.expenses / 100).toFixed(2) },
+        { header: 'Expected (KSh)', accessor: (r) => (r.expectedTotal / 100).toFixed(2) }, { header: 'Actual (KSh)', accessor: (r) => (r.actualTotal / 100).toFixed(2) },
+        { header: 'Variance (KSh)', accessor: (r) => (r.variance / 100).toFixed(2) },
+      ];
+      downloadCsv(`galena-xp-shift-reports-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows, columns));
+    } finally { setExporting(false); }
+  }
+
+  function goNext() {
+    setError(null);
+    if (step === 1) { if (!state.openingFloat || toCents(state.openingFloat) < 0) { setError('Opening float must be non-negative.'); return; } setStep(2); }
+    else if (step === 2) { if (toCents(state.mpesaTotal) < 0 || toCents(state.cashTotal) < 0) { setError('Totals must be non-negative.'); return; } setStep(3); }
+  }
+  function goBack() { setError(null); if (step === 2) setStep(1); else if (step === 3) setStep(2); }
+
+  async function submitShift() {
+    setError(null); setBusy(true);
+    try {
+      const result = await mutate<ShiftReport>('/api/v1/reconciliation/close-shift', 'POST', {
+        openingFloat: toCents(state.openingFloat), mpesaTotal: toCents(state.mpesaTotal), cashTotal: toCents(state.cashTotal), expenses: toCents(state.expenses), actualTotal: toCents(state.actualTotal || '0'),
+      });
+      if (result.ok) { setReport(result.data); setQueued(false); setConfirming(false); await clear(); setStep(1); }
+      else if ('queued' in result && result.queued) { setQueued(true); setConfirming(false); await clear(); setStep(1); }
+      else if ('error' in result) { setError(result.error); setConfirming(false); }
+    } finally { setBusy(false); }
+  }
+
+  const varianceLabel = !state.actualTotal ? '—' : varianceCents === 0 ? 'Balanced' : varianceCents > 0 ? `Short by KSh ${(varianceCents / 100).toFixed(2)}` : `Over by KSh ${(Math.abs(varianceCents) / 100).toFixed(2)}`;
+  const varianceTone = !state.actualTotal || varianceCents === 0 ? 'text-[var(--textMuted)]' : 'text-[hsl(var(--pos-variance-negative))]';
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+        <div className="lg:col-span-7 xl:col-span-8 space-y-6">
+          <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-1">
+              <h1 className="text-pos-display font-bold uppercase tracking-tight">Close Shift</h1>
+              <p className="text-pos-body text-[var(--textSecondary)]">Enter end-of-shift totals. Drafts are saved automatically.</p>
+            </div>
+            {role && <Button variant="outline" size="lg" onClick={exportRecentShifts} loading={exporting} aria-label="Export shift history as CSV">Export CSV</Button>}
+          </header>
+
+          {ghosts.length > 0 && (
+            <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--warning)]">
+              <strong>{ghosts.length}</strong> unlogged session{ghosts.length > 1 ? 's' : ''} detected. <a href="/sessions" className="underline">Review sessions</a> before closing.
+            </div>
+          )}
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between text-fluid-lg">
+                <span>Step {step} of 3</span>
+                <Badge variant="default">{step === 1 ? 'Opening' : step === 2 ? 'Totals' : 'Close'}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {step === 1 && (
+                <div className="space-y-2">
+                  <label htmlFor="openingFloat" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Opening Float (KSh)</label>
+                  <Input id="openingFloat" type="number" inputMode="decimal" step="0.01" min="0" value={state.openingFloat} onChange={(e) => update({ openingFloat: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} />
+                  <p className="text-pos-caption text-[var(--textMuted)]">Cash already in the box at the start of the shift.</p>
+                </div>
+              )}
+              {step === 2 && (
+                <div className="space-y-4">
+                  <div className="space-y-2"><label htmlFor="mpesaTotal" className="block text-pos-caption uppercase tracking-wider text-[hsl(var(--pos-payment-mpesa))]">M-Pesa Total (KSh)</label><Input id="mpesaTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.mpesaTotal} onChange={(e) => update({ mpesaTotal: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} /></div>
+                  <div className="space-y-2"><label htmlFor="cashTotal" className="block text-pos-caption uppercase tracking-wider text-[hsl(var(--pos-payment-cash))]">Cash Total (KSh)</label><Input id="cashTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.cashTotal} onChange={(e) => update({ cashTotal: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} /></div>
+                </div>
+              )}
+              {step === 3 && (
+                <div className="space-y-4">
+                  <div className="space-y-2"><label htmlFor="expenses" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Expenses (KSh)</label><Input id="expenses" type="number" inputMode="decimal" step="0.01" min="0" value={state.expenses} onChange={(e) => update({ expenses: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} /></div>
+                  <div className="space-y-2"><label htmlFor="actualTotal" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Actual Cash in Box (KSh)</label><Input id="actualTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.actualTotal} onChange={(e) => update({ actualTotal: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} /></div>
+                  <div className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-4 space-y-2">
+                    <div className="flex items-center justify-between"><span className="text-pos-caption uppercase text-[var(--textMuted)]">Expected</span><span className="font-mono text-pos-body">KSh {(expectedCents / 100).toFixed(2)}</span></div>
+                    <div className="flex items-center justify-between"><span className="text-pos-caption uppercase text-[var(--textMuted)]">Variance</span><span className={`font-mono font-bold text-pos-body ${varianceTone}`}>{varianceLabel}</span></div>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+            <CardFooter className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+              <Button variant="outline" size="lg" onClick={goBack} disabled={step === 1 || busy}>Back</Button>
+              {step < 3 ? <Button variant="primary" size="lg" onClick={goNext} disabled={busy || !loaded}>Next</Button> : <Button variant="primary" size="lg" onClick={() => setConfirming(true)} disabled={busy || !state.actualTotal}>Review & Close</Button>}
+            </CardFooter>
+          </Card>
+
+          {error && <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>}
+          {queued && <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--warning)]">Offline — shift queued. It will sync automatically when the connection returns.</div>}
+        </div>
+
+        {/* Right Sidebar - Fills space */}
+        <aside className="lg:col-span-5 xl:col-span-4 flex flex-col gap-4">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
+            <CardHeader><CardTitle className="text-fluid-lg font-bold">Shift Guide</CardTitle></CardHeader>
+            <CardContent className="space-y-4 text-pos-body text-[var(--textSecondary)]">
+              <p><strong>Step 1:</strong> Confirm the opening float left by the previous shift.</p>
+              <p><strong>Step 2:</strong> Enter the totals collected via M-Pesa and Cash.</p>
+              <p><strong>Step 3:</strong> Record any expenses paid from the cash box, then enter the physical cash remaining.</p>
+              <div className="p-3 bg-[var(--bgTertiary)] rounded border border-[var(--border)] text-pos-caption italic mt-4">
+                Variance calculation matches backend logic exactly: (Opening + M-Pesa + Cash) - Expenses = Expected. Expected - Actual = Variance.
+              </div>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+
+      {confirming && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <Card className="w-full max-w-lg bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardHeader><CardTitle className="text-fluid-lg">Confirm Shift Close</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Opening Float</span><span className="font-mono">KSh {(toCents(state.openingFloat) / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">M-Pesa</span><span className="font-mono">KSh {(toCents(state.mpesaTotal) / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Cash</span><span className="font-mono">KSh {(toCents(state.cashTotal) / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Expenses</span><span className="font-mono">KSh {(toCents(state.expenses) / 100).toFixed(2)}</span></div>
+              <div className="border-t border-[var(--border)] my-2" />
+              <div className="flex justify-between font-bold"><span>Expected</span><span className="font-mono">KSh {(expectedCents / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span>Actual</span><span className="font-mono">KSh {(actualCents / 100).toFixed(2)}</span></div>
+              <div className={`flex justify-between font-bold ${varianceTone}`}><span>Variance</span><span className="font-mono">{varianceLabel}</span></div>
+            </CardContent>
+            <CardFooter className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+              <Button variant="outline" size="lg" onClick={() => setConfirming(false)} disabled={busy}>Cancel</Button>
+              <Button variant="primary" size="lg" onClick={submitShift} loading={busy}>Confirm Close</Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {report && (
+        <div role="dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <Card className={`w-full max-w-lg bg-[var(--bgSecondary)] ${report.variance === 0 ? 'border-[var(--success)]' : 'border-[hsl(var(--pos-variance-negative))]'}`}>
+            <CardHeader><CardTitle className="text-fluid-lg flex justify-between"><span>Shift {report.status}</span><Badge variant={report.variance === 0 ? 'success' : 'danger'}>{report.variance === 0 ? 'Balanced' : 'Variance'}</Badge></CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Expected</span><span className="font-mono">KSh {(report.expectedTotal / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Actual</span><span className="font-mono">KSh {(report.actualTotal / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Variance</span><span className={`font-mono font-bold ${report.variance === 0 ? 'text-[var(--success)]' : 'text-[hsl(var(--pos-variance-negative))]'}`}>KSh {(report.variance / 100).toFixed(2)}</span></div>
+            </CardContent>
+            <CardFooter><Button variant="primary" size="lg" onClick={() => setReport(null)} className="w-full">Close</Button></CardFooter>
+          </Card>
+        </div>
+      )}
+    </TenantLayout>
+  );
+}
+
+=========================================
+FILE: apps/web/app/(dashboard)/offers/page.tsx
+=========================================
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  TenantLayout,
+  TenantNavbar,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardFooter,
+  Button,
+  Input,
+  Badge,
+} from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+import { mutate } from '@/lib/offline/mutate';
+
+interface Preset {
+  id: string;
+  name: string;
+  durationMinutes: number;
+  price: number;
+  description: string | null;
+  active: boolean;
+}
+
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+
+const INITIAL = { name: '', duration: '12', price: '40', description: '' };
+
+export default function OffersPage() {
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [role, setRole] = useState<Role | null>(null);
+  const [form, setForm] = useState(INITIAL);
+  const [error, setError] = useState<string | null>(null);
+  const [queued, setQueued] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const canEdit = role === 'admin' || role === 'superadmin';
+
+  const load = useCallback(async () => {
+    const client = createApiClient();
+    const [meRes, listRes] = await Promise.all([
+      client.POST('/api/v1/iam/me'),
+      client.GET('/api/v1/offers/presets'),
+    ]);
+    if (meRes.data && 'role' in meRes.data) setRole((meRes.data as { role: Role }).role);
+    if (listRes.data) setPresets(listRes.data as Preset[]);
+    if (listRes.error) setError('Failed to load offers');
+  }, []);
+
+  useEffect(() => {
+    queueMicrotask(() => void load());
+  }, [load]);
+
+  const formValid = useMemo(
+    () => form.name.trim().length > 0 && Number(form.duration) > 0 && Number(form.price) >= 0,
+    [form],
+  );
+
+  async function create() {
+    setError(null);
+    setQueued(false);
+    setBusy(true);
+    try {
+      const res = await mutate<Preset>('/api/v1/offers/presets', 'POST', {
+        name: form.name.trim(),
+        durationMinutes: Math.round(Number(form.duration)),
+        price: Math.round(Number(form.price) * 100),
+        description: form.description.trim() || undefined,
+      });
+      if (res.ok) {
+        setForm(INITIAL);
+        await load();
+      } else if ('queued' in res && res.queued) {
+        setQueued(true);
+        setForm(INITIAL);
+      } else if ('error' in res) {
+        setError(res.error);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deactivate(name: string) {
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await mutate<Preset>(
+        `/api/v1/offers/presets/${encodeURIComponent(name)}/deactivate`,
+        'POST',
+        {},
+      );
+      if (!res.ok && 'error' in res) setError(res.error);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+        <div className="lg:col-span-8 xl:col-span-9 space-y-6">
+          <header className="space-y-1">
+            <h1 className="text-pos-display font-bold uppercase tracking-tight">Offers & Pricing</h1>
+            <p className="text-pos-body text-[var(--textSecondary)]">
+              Public price card — shown to players at the shop and in the app.
+            </p>
+          </header>
+
+          {error && (
+            <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">
+              {error}
+            </div>
+          )}
+          {queued && (
+            <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--warning)]">
+              Offline — saved locally, will sync when online.
+            </div>
+          )}
+
+          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            {presets.length === 0 && (
+              <div className="col-span-full rounded border border-[var(--border)] bg-[var(--bgSecondary)] px-4 py-6 text-center text-pos-body text-[var(--textMuted)] italic">
+                No active presets. Add one on the right.
+              </div>
+            )}
+            {presets.map((p) => (
+              <Card key={p.id} className="bg-[var(--bgSecondary)] border-[var(--border)] flex flex-col">
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between text-fluid-lg">
+                    <span className="uppercase tracking-wider">{p.name}</span>
+                    <Badge variant="success">Active</Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 flex-1">
+                  <div className="flex justify-between">
+                    <span className="text-pos-caption uppercase text-[var(--textMuted)]">Duration</span>
+                    <span className="font-mono">{p.durationMinutes} min</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-pos-caption uppercase text-[var(--textMuted)]">Price</span>
+                    <span className="text-pos-body font-bold">KSh {(p.price / 100).toFixed(0)}</span>
+                  </div>
+                  {p.description && (
+                    <div className="text-pos-caption text-[var(--textMuted)] pt-2 border-t border-[var(--border)]">
+                      {p.description}
+                    </div>
+                  )}
+                </CardContent>
+                {canEdit && (
+                  <CardFooter>
+                    <Button
+                      variant="destructive"
+                      size="md"
+                      onClick={() => deactivate(p.name)}
+                      disabled={busy}
+                      className="w-full"
+                    >
+                      Deactivate
+                    </Button>
+                  </CardFooter>
+                )}
+              </Card>
+            ))}
+          </section>
+        </div>
+
+        <aside className="lg:col-span-4 xl:col-span-3 flex flex-col gap-4">
+          {canEdit ? (
+            <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
+              <CardHeader>
+                <CardTitle className="text-fluid-lg">Create / Update Preset</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="space-y-2">
+                  <label htmlFor="p-name" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+                    Name
+                  </label>
+                  <Input
+                    id="p-name"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="EA FC Match"
+                    maxLength={50}
+                    disabled={busy}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <label htmlFor="p-dur" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+                      Minutes
+                    </label>
+                    <Input
+                      id="p-dur"
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      value={form.duration}
+                      onChange={(e) => setForm({ ...form, duration: e.target.value })}
+                      disabled={busy}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label htmlFor="p-price" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+                      Price (KSh)
+                    </label>
+                    <Input
+                      id="p-price"
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="1"
+                      value={form.price}
+                      onChange={(e) => setForm({ ...form, price: e.target.value })}
+                      disabled={busy}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor="p-desc" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+                    Description (optional)
+                  </label>
+                  <Input
+                    id="p-desc"
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    placeholder="Includes 1 round"
+                    maxLength={200}
+                    disabled={busy}
+                  />
+                </div>
+              </CardContent>
+              <CardFooter>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={create}
+                  loading={busy}
+                  disabled={!formValid}
+                  className="w-full"
+                >
+                  Save Preset
+                </Button>
+              </CardFooter>
+            </Card>
+          ) : (
+            <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+              <CardContent className="p-4 text-pos-body text-[var(--textMuted)] italic">
+                View-only. Editing presets is restricted to admin and superadmin.
+              </CardContent>
+            </Card>
+          )}
+        </aside>
+      </div>
+    </TenantLayout>
+  );
+}
+
+=========================================
+FILE: apps/web/app/(dashboard)/operator/page.tsx
+=========================================
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  TenantLayout,
+  TenantNavbar,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardFooter,
+  Button,
+  Badge,
+} from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+import { mutate } from '@/lib/offline/mutate';
+import { useDraft } from '@/lib/hooks/useDraft';
+
+interface Note {
+  id: string;
+  authorId: string;
+  roleScope: string;
+  content: string;
+  tags: string[];
+  createdAt: string;
+}
+interface Handoff {
+  id: string;
+  attendantId: string;
+  content: string;
+  shiftDate: string;
+  createdAt: string;
+}
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+type RoleScope = 'superadmin-private' | 'superadmin-public' | 'admin-private' | 'admin-public';
+
+interface MeResponse {
+  userId: string;
+  role: Role;
+  email?: string;
+  username?: string;
+}
+
+const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+  ['year', 1000 * 60 * 60 * 24 * 365],
+  ['month', 1000 * 60 * 60 * 24 * 30],
+  ['day', 1000 * 60 * 60 * 24],
+  ['hour', 1000 * 60 * 60],
+  ['minute', 1000 * 60],
+  ['second', 1000],
+];
+const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+function relativeTime(iso: string): string {
+  const deltaMs = new Date(iso).getTime() - Date.now();
+  for (const [unit, ms] of RELATIVE_UNITS) {
+    if (Math.abs(deltaMs) >= ms || unit === 'second') {
+      return rtf.format(Math.round(deltaMs / ms), unit);
+    }
+  }
+  return 'just now';
+}
+
+const SCOPES: Array<{ value: RoleScope; label: string; superadminOnly: boolean }> = [
+  { value: 'superadmin-private', label: 'Superadmin Private', superadminOnly: true },
+  { value: 'superadmin-public', label: 'Superadmin Public', superadminOnly: true },
+  { value: 'admin-private', label: 'Admin Private', superadminOnly: false },
+  { value: 'admin-public', label: 'Admin Public', superadminOnly: false },
+];
+
+const HANDOFF_DRAFT_INIT = { content: '' };
+
+export default function OperatorPage() {
+  const [me, setMe] = useState<MeResponse | null>(null);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [handoffs, setHandoffs] = useState<Handoff[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [queued, setQueued] = useState(false);
+  const [busyHandoff, setBusyHandoff] = useState(false);
+  const [busyNote, setBusyNote] = useState(false);
+  const [activeScope, setActiveScope] = useState<RoleScope>('admin-private');
+
+  const handoffDraft = useDraft('operator-handoff', HANDOFF_DRAFT_INIT);
+  const noteDraft = useDraft(`operator-note-${activeScope}`, { content: '' });
+
+  const canWriteNotes = me?.role === 'admin' || me?.role === 'superadmin';
+  const availableScopes = useMemo(() => {
+    if (me?.role === 'superadmin') return SCOPES;
+    if (me?.role === 'admin') return SCOPES.filter((s) => !s.superadminOnly);
+    return [];
+  }, [me]);
+
+  // Derive the "effective" active scope — if a role loses access, fall back
+  const effectiveScope: RoleScope =
+    availableScopes.find((s) => s.value === activeScope)?.value ??
+    availableScopes[0]?.value ??
+    'admin-private';
+
+  const visibleNotes = useMemo(
+    () => notes.filter((n) => n.roleScope === effectiveScope),
+    [notes, effectiveScope],
+  );
+
+  const load = useCallback(async () => {
+    const client = createApiClient();
+    const [meRes, nRes, hRes] = await Promise.all([
+      client.POST('/api/v1/iam/admin/me'),
+      client.GET('/api/v1/notes'),
+      client.GET('/api/v1/handoff/recent'),
+    ]);
+    if (meRes.data && 'role' in meRes.data) setMe(meRes.data as unknown as MeResponse);
+    if (nRes.data) setNotes(nRes.data as Note[]);
+    if (hRes.data) setHandoffs(hRes.data as Handoff[]);
+    if (meRes.error || nRes.error || hRes.error) setError('Some data failed to load.');
+    else setError(null);
+  }, []);
+
+  useEffect(() => {
+    queueMicrotask(() => void load());
+  }, [load]);
+
+  async function addNote() {
+    if (!canWriteNotes) return;
+    const content = noteDraft.state.content.trim();
+    if (!content) return;
+    setError(null);
+    setQueued(false);
+    setBusyNote(true);
+    try {
+      const res = await mutate<Note>('/api/v1/notes', 'POST', {
+        roleScope: effectiveScope,
+        content,
+        tags: [],
+      });
+      if (res.ok) {
+        await noteDraft.clear();
+        await load();
+      } else if ('queued' in res && res.queued) {
+        setQueued(true);
+        await noteDraft.clear();
+      } else if ('error' in res) {
+        setError(res.error);
+      }
+    } finally {
+      setBusyNote(false);
+    }
+  }
+
+  async function deleteNote(id: string) {
+    if (!canWriteNotes) return;
+    setError(null);
+    setBusyNote(true);
+    try {
+      const client = createApiClient();
+      const { error: err } = await client.DELETE('/api/v1/notes/{id}', {
+        params: { path: { id } },
+      });
+      if (err) {
+        setError('Failed to delete note');
+        return;
+      }
+      await load();
+    } finally {
+      setBusyNote(false);
+    }
+  }
+
+  async function addHandoff() {
+    const content = handoffDraft.state.content.trim();
+    if (!content) return;
+    setError(null);
+    setQueued(false);
+    setBusyHandoff(true);
+    try {
+      const res = await mutate<Handoff>('/api/v1/handoff', 'POST', {
+        content,
+        shiftDate: new Date().toISOString(),
+      });
+      if (res.ok) {
+        await handoffDraft.clear();
+        await load();
+      } else if ('queued' in res && res.queued) {
+        setQueued(true);
+        await handoffDraft.clear();
+      } else if ('error' in res) {
+        setError(res.error);
+      }
+    } finally {
+      setBusyHandoff(false);
+    }
+  }
+
+  async function copyToClipboard(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      setError('Clipboard not available on this device.');
+    }
+  }
+
+  const lastHandoff = handoffs[0] ?? null;
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="space-y-6 h-full flex flex-col">
+        <header className="space-y-1">
+          <h1 className="text-pos-display font-bold uppercase tracking-tight">Operator</h1>
+          <p className="text-pos-body text-[var(--textSecondary)]">
+            Shift handoff and role-scoped notes.
+          </p>
+        </header>
+
+        <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+          <CardContent className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between p-4">
+            <div className="space-y-1">
+              <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+                On Duty
+              </div>
+              <div className="text-pos-body font-semibold">
+                {me ? (
+                  <span className="flex items-center gap-2">
+                    {me.username ?? me.email ?? me.userId}
+                    <Badge variant="default">{me.role}</Badge>
+                  </span>
+                ) : (
+                  'Loading…'
+                )}
+              </div>
+            </div>
+            <div className="space-y-1 sm:text-right">
+              <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+                Last Handoff
+              </div>
+              <div className="text-pos-body">
+                {lastHandoff ? (
+                  <>
+                    <span className="font-mono">
+                      {new Date(lastHandoff.shiftDate).toLocaleString()}
+                    </span>
+                    <span className="ml-2 text-[var(--textMuted)]">
+                      ({relativeTime(lastHandoff.shiftDate)})
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[var(--textMuted)] italic">None yet</span>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]"
+          >
+            {error}
+          </div>
+        )}
+        {queued && (
+          <div
+            role="status"
+            className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--warning)]"
+          >
+            Offline — saved locally. Will sync when online.
+          </div>
+        )}
+
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex flex-col">
+            <CardHeader>
+              <CardTitle className="text-fluid-lg">Shift Handoff</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 flex-1">
+              <label htmlFor="handoff-content" className="sr-only">
+                Handoff note
+              </label>
+              <textarea
+                id="handoff-content"
+                value={handoffDraft.state.content}
+                onChange={(e) => handoffDraft.update({ content: e.target.value })}
+                rows={4}
+                autoCapitalize="sentences"
+                placeholder="Rain 4–6 PM, slow traffic. Customer Brian owes KSh 50."
+                className="w-full min-h-[120px] rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body text-[var(--textPrimary)] placeholder:text-[var(--textMuted)] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2"
+                disabled={busyHandoff || !handoffDraft.loaded}
+              />
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={addHandoff}
+                loading={busyHandoff}
+                disabled={!handoffDraft.state.content.trim() || !handoffDraft.loaded}
+                className="w-full"
+              >
+                Save Handoff
+              </Button>
+              <div>
+                <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)] mb-2">
+                  Recent Handoffs
+                </div>
+                <ul className="space-y-2 flex-1 overflow-y-auto">
+                  {handoffs.length === 0 && (
+                    <li className="text-pos-caption text-[var(--textMuted)] italic">
+                      No handoffs yet.
+                    </li>
+                  )}
+                  {handoffs.map((h) => {
+                    const isMine = me?.userId === h.attendantId;
+                    return (
+                      <li
+                        key={h.id}
+                        className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-pos-caption text-[var(--textMuted)]">
+                            {new Date(h.shiftDate).toLocaleString()}
+                          </div>
+                          <Badge variant={isMine ? 'mpesa' : 'muted'}>
+                            {isMine ? 'You' : 'Attendant'}
+                          </Badge>
+                        </div>
+                        <div className="text-pos-body whitespace-pre-wrap">{h.content}</div>
+                        <div className="flex justify-end">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => void copyToClipboard(h.content)}
+                            aria-label="Copy handoff to clipboard"
+                          >
+                            Copy
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex flex-col">
+            <CardHeader>
+              <CardTitle className="text-fluid-lg">Role-Scoped Notes</CardTitle>
+            </CardHeader>
+
+            {/* Tabs (role-aware) */}
+            {canWriteNotes && (
+              <div
+                role="tablist"
+                aria-label="Note scope"
+                className="flex flex-wrap gap-2 px-4 pb-3 border-b border-[var(--border)]"
+              >
+                {availableScopes.map((s) => (
+                  <Button
+                    key={s.value}
+                    role="tab"
+                    aria-selected={effectiveScope === s.value}
+                    variant={effectiveScope === s.value ? 'primary' : 'outline'}
+                    size="sm"
+                    onClick={() => setActiveScope(s.value)}
+                  >
+                    {s.label}
+                  </Button>
+                ))}
+              </div>
+            )}
+
+            <CardContent className="space-y-3 flex-1">
+              {!canWriteNotes && (
+                <div className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-caption text-[var(--textMuted)]">
+                  Notes are restricted to admin and superadmin roles.
+                </div>
+              )}
+
+              {canWriteNotes && (
+                <>
+                  <label htmlFor="note-content" className="sr-only">
+                    Note for {effectiveScope}
+                  </label>
+                  <textarea
+                    id="note-content"
+                    value={noteDraft.state.content}
+                    onChange={(e) => noteDraft.update({ content: e.target.value })}
+                    rows={4}
+                    autoCapitalize="sentences"
+                    placeholder={
+                      effectiveScope === 'superadmin-private'
+                        ? 'Your eyes only: supplier contacts, payback targets, savings goals…'
+                        : effectiveScope === 'admin-private'
+                          ? 'Your eyes only: shift plans, targets, reminders…'
+                          : 'Visible to admins and superadmins…'
+                    }
+                    className="w-full min-h-[120px] rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body text-[var(--textPrimary)] placeholder:text-[var(--textMuted)] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2"
+                    disabled={busyNote || !noteDraft.loaded}
+                  />
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    onClick={addNote}
+                    loading={busyNote}
+                    disabled={!noteDraft.state.content.trim() || !noteDraft.loaded}
+                    className="w-full"
+                  >
+                    Save to {effectiveScope}
+                  </Button>
+                </>
+              )}
+
+              <div>
+                <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)] mb-2">
+                  {effectiveScope} · {visibleNotes.length} note{visibleNotes.length === 1 ? '' : 's'}
+                </div>
+                <ul className="space-y-2 flex-1 overflow-y-auto">
+                  {visibleNotes.length === 0 && (
+                    <li className="text-pos-caption text-[var(--textMuted)] italic">
+                      No notes in this scope yet.
+                    </li>
+                  )}
+                  {visibleNotes.map((n) => {
+                    const isMine = n.authorId === me?.userId;
+                    return (
+                      <li
+                        key={n.id}
+                        className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-pos-caption text-[var(--textMuted)]">
+                            {new Date(n.createdAt).toLocaleString()}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="default">{n.roleScope}</Badge>
+                            {isMine && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => void deleteNote(n.id)}
+                                aria-label="Delete note"
+                                disabled={busyNote}
+                              >
+                                Delete
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-pos-body whitespace-pre-wrap">{n.content}</div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </CardContent>
+            <CardFooter className="pt-0">
+              <div className="text-pos-caption text-[var(--textMuted)]">
+                Private notes are visible only to you. Public notes are visible to admins and superadmins.
+              </div>
+            </CardFooter>
+          </Card>
+        </section>
+      </div>
+    </TenantLayout>
+  );
+}
+
+=========================================
+FILE: apps/web/app/(dashboard)/messages/page.tsx
+=========================================
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Input, Badge } from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+import { mutate } from '@/lib/offline/mutate';
+import { offlineDb, type LocalMessage } from '@/lib/offline/db';
+
+interface Thread {
+  id: string;
+  type: string;
+  lastMessageAt: string | null;
+  participants: { player: { id: string; username: string } }[];
+}
+
+interface Message {
+  id: string;
+  threadId: string;
+  senderId: string;
+  content: string;
+  createdAt: string;
+}
+
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+
+export default function MessagesPage() {
+  const [me, setMe] = useState<{ userId: string; role: Role } | null>(null);
+  const [threads, setThreads] = useState<Thread[]>([]);
+  const [activeThread, setActiveThread] = useState<Thread | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  // Load role & threads
+  const load = useCallback(async () => {
+    const client = createApiClient();
+    const meRes = await client.POST('/api/v1/iam/me');
+    if (!meRes.data) return;
+    const meData = meRes.data as { userId: string; role: Role };
+    setMe(meData);
+
+    // If player, load threads. If staff, we can't load threads yet due to backend restriction.
+    if (meData.role === 'player') {
+      const tRes = await client.GET('/api/v1/messaging/threads/{playerId}', {
+        params: { path: { playerId: meData.userId } },
+      });
+      if (tRes.data) setThreads(tRes.data as Thread[]);
+    }
+  }, []);
+
+  useEffect(() => { queueMicrotask(() => void load()); }, [load]);
+
+  // Load messages & connect SSE when thread changes
+  useEffect(() => {
+    if (!activeThread || !me) return;
+
+    // 1. Load initial from IndexedDB for instant render
+    offlineDb.messages.where('threadId').equals(activeThread.id).toArray().then((local) => {
+      if (local.length > 0) setMessages(local.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
+    });
+
+    // 2. Fetch from API to ensure fresh
+    const client = createApiClient();
+    client.GET('/api/v1/messaging/threads/{id}/messages', {
+      params: { path: { id: activeThread.id }, query: { playerId: me.userId } },
+    }).then(({ data }) => {
+      if (data) {
+        const msgs = data as Message[];
+        setMessages(msgs);
+        // Cache to IDB
+        const toSave: LocalMessage[] = msgs.map(m => ({ ...m, _syncedAt: Date.now() }));
+        offlineDb.messages.bulkPut(toSave);
+      }
+    });
+
+    // 3. Connect SSE for live updates
+    const evtSource = new EventSource(`/api/proxy/messaging/threads/${activeThread.id}/stream?playerId=${me.userId}`);
+    evtSource.onmessage = (event) => {
+      try {
+        const payload = JSON.parse(event.data);
+        if (payload.messages) {
+          setMessages(payload.messages);
+          offlineDb.messages.bulkPut(payload.messages.map((m: Message) => ({ ...m, _syncedAt: Date.now() })));
+        }
+      } catch { /* ignore parse errors from heartbeats */ }
+    };
+    evtSource.onerror = () => { /* silent reconnect handled by EventSource */ };
+
+    return () => evtSource.close();
+  }, [activeThread, me]);
+
+  // Scroll to bottom
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+
+  async function send() {
+    if (!activeThread || !me || !draft.trim()) return;
+    setBusy(true);
+    try {
+      const res = await mutate<Message>(`/api/v1/messaging/threads/${activeThread.id}/messages`, 'POST', {
+        senderId: me.userId,
+        plaintext: draft.trim(),
+      });
+      if (res.ok) setDraft('');
+      else if ('error' in res) alert(res.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!me) return <TenantLayout navbar={<TenantNavbar />}><div className="p-8 text-center text-[var(--textMuted)]">Loading...</div></TenantLayout>;
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 h-[calc(100dvh-6rem)]">
+        {/* Sidebar - Thread List */}
+        <div className="md:col-span-4 lg:col-span-3 flex flex-col gap-3 h-full">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1 flex flex-col overflow-hidden">
+            <CardHeader className="border-b border-[var(--border)] pb-3">
+              <CardTitle className="text-fluid-lg flex justify-between items-center">
+                <span>Messages</span>
+                <Badge variant="muted">Encrypted at rest</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0 overflow-y-auto flex-1">
+              {me.role !== 'player' && (
+                <div className="p-4 text-pos-caption text-[var(--textMuted)] italic">
+                  Messaging is currently restricted to player accounts. Admin moderation is coming in a future update.
+                </div>
+              )}
+              {me.role === 'player' && threads.length === 0 && (
+                <div className="p-4 text-pos-caption text-[var(--textMuted)] italic">No active conversations.</div>
+              )}
+              {threads.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setActiveThread(t)}
+                  className={`w-full text-left p-3 border-b border-[var(--border)] transition-colors hover:bg-[var(--bgTertiary)] ${activeThread?.id === t.id ? 'bg-[var(--bgTertiary)]' : ''}`}
+                >
+                  <div className="font-semibold text-pos-body">{t.type === 'group-public' ? 'Public Group' : 'Private Chat'}</div>
+                  <div className="text-pos-caption text-[var(--textMuted)] truncate">
+                    {t.participants.filter(p => p.player.id !== me.userId).map(p => p.player.username).join(', ') || 'Just you'}
+                  </div>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Main Chat Area */}
+        <div className="md:col-span-8 lg:col-span-9 h-full flex flex-col">
+          {activeThread ? (
+            <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1 flex flex-col overflow-hidden">
+              <CardHeader className="border-b border-[var(--border)] pb-3 flex-row justify-between items-center">
+                <CardTitle className="text-fluid-lg">
+                  {activeThread.type === 'group-public' ? 'Public Group' : 'Private Chat'}
+                </CardTitle>
+                <Badge variant="success">Live</Badge>
+              </CardHeader>
+              
+              <CardContent className="flex-1 overflow-y-auto p-4 space-y-4">
+                {messages.map((m) => {
+                  const isMine = m.senderId === me.userId;
+                  return (
+                    <div key={m.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
+                      <div className={`max-w-[75%] rounded-lg p-3 ${isMine ? 'bg-[var(--accentPrimary)] text-[var(--bgPrimary)]' : 'bg-[var(--bgTertiary)] text-[var(--textPrimary)]'}`}>
+                        <div className="text-pos-body whitespace-pre-wrap">{m.content}</div>
+                        <div className={`text-pos-caption mt-1 ${isMine ? 'text-[var(--bgPrimary)]/70 text-right' : 'text-[var(--textMuted)]'}`}>
+                          {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div ref={endRef} />
+              </CardContent>
+
+              <CardFooter className="border-t border-[var(--border)] p-3">
+                <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="flex gap-2 w-full">
+                  <Input
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder="Type a message..."
+                    className="flex-1"
+                    disabled={busy}
+                  />
+                  <Button type="submit" variant="primary" disabled={!draft.trim() || busy} loading={busy}>
+                    Send
+                  </Button>
+                </form>
+              </CardFooter>
+            </Card>
+          ) : (
+            <div className="flex-1 flex items-center justify-center border border-[var(--border)] rounded-lg bg-[var(--bgSecondary)] border-dashed">
+              <p className="text-[var(--textMuted)]">Select a conversation to start messaging</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </TenantLayout>
+  );
+}
+
+=========================================
+FILE: apps/web/app/(dashboard)/helpdesk/page.tsx
+=========================================
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, Button, Input, Badge } from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+import { mutate } from '@/lib/offline/mutate';
+import { useDraft } from '@/lib/hooks/useDraft';
+
+interface Ticket {
+  id: string;
+  reporterId: string;
+  category: string;
+  subject: string;
+  body: string;
+  status: string;
+  createdAt: string;
+}
+
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+
+const INITIAL_DRAFT = { subject: '', body: '', category: 'bug' };
+const STATUSES = ['open', 'in-progress', 'resolved', 'closed'];
+
+export default function HelpdeskPage() {
+  const [me, setMe] = useState<{ userId: string; role: Role } | null>(null);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [busy, setBusy] = useState(false);
+  const { state, update, clear, loaded } = useDraft('helpdesk-draft', INITIAL_DRAFT);
+
+  const canManage = me?.role === 'admin' || me?.role === 'superadmin';
+
+  const load = useCallback(async () => {
+    const client = createApiClient();
+    const meRes = await client.POST('/api/v1/iam/me');
+    if (meRes.data) setMe(meRes.data as { userId: string; role: Role });
+
+    // Only staff can list tickets (backend restriction)
+    if (meRes.data && (meRes.data as { role: Role }).role !== 'player') {
+      const tRes = await client.GET('/api/v1/helpdesk/tickets');
+      if (tRes.data) setTickets(tRes.data as Ticket[]);
+    }
+  }, []);
+
+  useEffect(() => { queueMicrotask(() => void load()); }, [load]);
+
+  async function submitTicket() {
+    setBusy(true);
+    try {
+      const res = await mutate<Ticket>('/api/v1/helpdesk/tickets', 'POST', {
+        category: state.category,
+        subject: state.subject.trim(),
+        body: state.body.trim(),
+      });
+      if (res.ok) { await clear(); alert('Ticket submitted. Our team will review it shortly.'); }
+      else if ('error' in res) alert(res.error);
+    } finally { setBusy(false); }
+  }
+
+  async function updateStatus(id: string, status: 'open' | 'in-progress' | 'resolved' | 'closed') {
+    setBusy(true);
+    try {
+      const client = createApiClient();
+      const { error: err } = await client.PATCH('/api/v1/helpdesk/tickets/{id}', {
+        params: { path: { id } },
+        body: { status },
+      });
+      if (err) alert('Failed to update status');
+      else await load();
+    } finally { setBusy(false); }
+  }
+
+  const grouped = useMemo(() => {
+    const g: Record<string, Ticket[]> = { open: [], 'in-progress': [], resolved: [], closed: [] };
+    tickets.forEach(t => { if (g[t.status]) g[t.status].push(t); });
+    return g;
+  }, [tickets]);
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+        
+        {/* Left: Create Ticket */}
+        <div className="lg:col-span-4 xl:col-span-3 space-y-4">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardHeader><CardTitle className="text-fluid-lg">Raise a Ticket</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <div className="space-y-1">
+                <label className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Category</label>
+                <select 
+                  value={state.category} 
+                  onChange={e => update({ category: e.target.value })}
+                  className="w-full rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body"
+                >
+                  <option value="bug">Bug / Error</option>
+                  <option value="misconduct">Misconduct</option>
+                  <option value="abuse">Abuse</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Subject</label>
+                <Input value={state.subject} onChange={e => update({ subject: e.target.value })} placeholder="Brief summary" disabled={busy || !loaded} />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Details</label>
+                <textarea 
+                  value={state.body} 
+                  onChange={e => update({ body: e.target.value })} 
+                  rows={5}
+                  className="w-full rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                  disabled={busy || !loaded}
+                />
+              </div>
+              <Button variant="primary" size="lg" className="w-full" onClick={submitTicket} disabled={!state.subject || !state.body || busy} loading={busy}>
+                Submit Ticket
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right: Ticket Board (Admin/Attendant view) */}
+        <div className="lg:col-span-8 xl:col-span-9">
+          {me?.role === 'player' ? (
+            <div className="flex items-center justify-center h-full border border-[var(--border)] rounded-lg bg-[var(--bgSecondary)] border-dashed">
+              <p className="text-[var(--textMuted)] text-center max-w-sm">
+                As a player, your tickets are sent directly to the team. You will be notified when they are addressed.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 h-full">
+              {STATUSES.map(status => (
+                <div key={status} className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between px-1">
+                    <h3 className="text-pos-body font-bold uppercase tracking-wider">{status.replace('-', ' ')}</h3>
+                    <Badge variant={status === 'open' ? 'warning' : status === 'resolved' || status === 'closed' ? 'success' : 'default'}>
+                      {grouped[status].length}
+                    </Badge>
+                  </div>
+                  <div className="flex-1 space-y-2 overflow-y-auto pr-1">
+                    {grouped[status].map(t => (
+                      <Card key={t.id} className="bg-[var(--bgSecondary)] border-[var(--border)] shadow-sm">
+                        <CardContent className="p-3 space-y-2">
+                          <div className="flex justify-between items-start gap-2">
+                            <span className="font-semibold text-pos-body leading-tight">{t.subject}</span>
+                            <Badge variant="muted">{t.category}</Badge>
+                          </div>
+                          <p className="text-pos-caption text-[var(--textSecondary)] line-clamp-3">{t.body}</p>
+                          <div className="text-pos-caption text-[var(--textMuted)] pt-1 border-t border-[var(--border)] flex justify-between">
+                            <span>{new Date(t.createdAt).toLocaleDateString()}</span>
+                          </div>
+                          {canManage && status !== 'resolved' && status !== 'closed' && (
+                            <select 
+                              className="w-full mt-2 text-pos-caption bg-[var(--bgTertiary)] border border-[var(--border)] rounded p-1"
+                              value={t.status}
+                              onChange={(e) => updateStatus(t.id, e.target.value as 'open' | 'in-progress' | 'resolved' | 'closed')}
+                              disabled={busy}
+                            >
+                              {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                            </select>
+                          )}
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </TenantLayout>
+  );
+}
+
+=========================================
+FILE: apps/web/app/(dashboard)/leaderboard/page.tsx
+=========================================
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  TenantLayout,
+  TenantNavbar,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  Badge,
+} from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+
+interface LeaderboardEntry {
+  id: string;
+  username: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  total: number;
+}
+
+export default function LeaderboardPage() {
+  const [rows, setRows] = useState<LeaderboardEntry[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const client = createApiClient();
+    const { data, error: err } = await client.GET('/api/v1/players/leaderboard');
+    if (err || !data) {
+      setError('Failed to load leaderboard');
+      return;
+    }
+    setRows(data as LeaderboardEntry[]);
+    setError(null);
+  }, []);
+
+  useEffect(() => {
+    queueMicrotask(() => void load());
+  }, [load]);
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="space-y-6 h-full flex flex-col">
+        <header className="space-y-1">
+          <h1 className="text-pos-display font-bold uppercase tracking-tight">Leaderboard</h1>
+          <p className="text-pos-body text-[var(--textSecondary)]">
+            Top 5 players by match wins across the lounge.
+          </p>
+        </header>
+
+        {error && (
+          <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">
+            {error}
+          </div>
+        )}
+
+        {/* Desktop table */}
+        <Card className="hidden md:block bg-[var(--bgSecondary)] border-[var(--border)]">
+          <CardContent className="p-0">
+            <table className="w-full text-pos-body">
+              <thead className="border-b border-[var(--border)]">
+                <tr className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+                  <th className="text-left px-4 py-3 w-16">Rank</th>
+                  <th className="text-left px-4 py-3">Player</th>
+                  <th className="text-right px-4 py-3">W</th>
+                  <th className="text-right px-4 py-3">L</th>
+                  <th className="text-right px-4 py-3">D</th>
+                  <th className="text-right px-4 py-3">Played</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-6 text-center text-[var(--textMuted)] italic">
+                      No matches recorded yet.
+                    </td>
+                  </tr>
+                )}
+                {rows.map((r, i) => (
+                  <tr key={r.id} className="border-b border-[var(--border)] last:border-b-0">
+                    <td className="px-4 py-3">
+                      <Badge variant={i === 0 ? 'success' : i < 3 ? 'default' : 'muted'}>
+                        #{i + 1}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 font-semibold">{r.username}</td>
+                    <td className="px-4 py-3 text-right font-mono">{r.wins}</td>
+                    <td className="px-4 py-3 text-right font-mono">{r.losses}</td>
+                    <td className="px-4 py-3 text-right font-mono">{r.draws}</td>
+                    <td className="px-4 py-3 text-right font-mono">{r.total}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+
+        {/* Mobile cards */}
+        <section className="md:hidden space-y-3">
+          {rows.length === 0 && (
+            <div className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] px-4 py-6 text-center text-[var(--textMuted)] italic">
+              No matches recorded yet.
+            </div>
+          )}
+          {rows.map((r, i) => (
+            <Card key={r.id} className="bg-[var(--bgSecondary)] border-[var(--border)]">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between text-fluid-lg">
+                  <span className="font-semibold">{r.username}</span>
+                  <Badge variant={i === 0 ? 'success' : i < 3 ? 'default' : 'muted'}>
+                    #{i + 1}
+                  </Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-4 gap-2 text-pos-body">
+                <div className="text-center">
+                  <div className="text-pos-caption uppercase text-[var(--textMuted)]">W</div>
+                  <div className="font-mono font-bold">{r.wins}</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-pos-caption uppercase text-[var(--textMuted)]">L</div>
+                  <div className="font-mono font-bold">{r.losses}</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-pos-caption uppercase text-[var(--textMuted)]">D</div>
+                  <div className="font-mono font-bold">{r.draws}</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-pos-caption uppercase text-[var(--textMuted)]">Played</div>
+                  <div className="font-mono font-bold">{r.total}</div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </section>
+      </div>
+    </TenantLayout>
+  );
+}
+
+=========================================
+FILE: apps/web/app/(dashboard)/status/page.tsx
+=========================================
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  TenantLayout,
+  TenantNavbar,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  Badge,
+} from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+
+interface StatusIssue {
+  id: string;
+  description: string;
+  status: string;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+interface StatusSummary {
+  addressed: StatusIssue[];
+  pending: StatusIssue[];
+  addressedCount: number;
+  pendingCount: number;
+}
+
+export default function StatusPage() {
+  const [data, setData] = useState<StatusSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const client = createApiClient();
+    const { data: res, error: err } = await client.GET('/api/v1/status/issues');
+    if (err || !res) {
+      setError('Failed to load status');
+      return;
+    }
+    setData(res as StatusSummary);
+    setError(null);
+  }, []);
+
+  useEffect(() => {
+    queueMicrotask(() => void load());
+    const t = setInterval(() => void load(), 60000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="space-y-6 h-full flex flex-col">
+        <header className="space-y-1">
+          <h1 className="text-pos-display font-bold uppercase tracking-tight">Lounge Status</h1>
+          <p className="text-pos-body text-[var(--textSecondary)]">
+            Known issues and resolutions. Refreshes every 60 seconds.
+          </p>
+        </header>
+
+        {error && (
+          <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">
+            {error}
+          </div>
+        )}
+
+        {data && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body"
+          >
+            <strong>{data.pendingCount}</strong> pending ·{' '}
+            <strong>{data.addressedCount}</strong> addressed
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <Card className="bg-[var(--bgSecondary)] border-[hsl(var(--pos-station-maintenance))]/40">
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between text-fluid-lg">
+                <span>Pending</span>
+                <Badge variant="warning">{data?.pendingCount ?? 0}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-2">
+                {(!data || data.pending.length === 0) && (
+                  <li className="text-pos-caption text-[var(--textMuted)] italic">
+                    No pending issues.
+                  </li>
+                )}
+                {data?.pending.map((issue) => (
+                  <li
+                    key={issue.id}
+                    className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="warning">{issue.status}</Badge>
+                      <span className="text-pos-caption text-[var(--textMuted)]">
+                        {new Date(issue.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="text-pos-body">{issue.description}</p>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between text-fluid-lg">
+                <span>Addressed</span>
+                <Badge variant="success">{data?.addressedCount ?? 0}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-2">
+                {(!data || data.addressed.length === 0) && (
+                  <li className="text-pos-caption text-[var(--textMuted)] italic">
+                    No addressed issues yet.
+                  </li>
+                )}
+                {data?.addressed.map((issue) => (
+                  <li
+                    key={issue.id}
+                    className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="success">{issue.status}</Badge>
+                      <span className="text-pos-caption text-[var(--textMuted)]">
+                        {issue.resolvedAt
+                          ? new Date(issue.resolvedAt).toLocaleString()
+                          : new Date(issue.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="text-pos-body">{issue.description}</p>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </TenantLayout>
+  );
+}

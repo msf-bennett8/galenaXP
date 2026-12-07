@@ -1,0 +1,261 @@
+
+=========================================
+FILE: apps/web/app/(auth)/login/page.tsx
+=========================================
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      if (!res.ok) {
+        setError('Invalid credentials');
+        return;
+      }
+      router.push('/ledger');
+      router.refresh();
+    } catch {
+      setError('Network error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-dvh flex items-center justify-center bg-[var(--bgPrimary)] px-4">
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-sm space-y-4 rounded border border-[var(--border)] bg-[var(--bgSecondary)] p-6"
+      >
+        <div className="space-y-1">
+          <h1 className="text-fluid-2xl font-bold">Galena XP</h1>
+          <p className="text-fluid-xs text-[var(--textMuted)]">Pilot Lounge — operator sign in</p>
+        </div>
+
+        <div className="space-y-2">
+          <label htmlFor="email" className="block text-fluid-xs uppercase tracking-wider text-[var(--textMuted)]">
+            Email
+          </label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label htmlFor="password" className="block text-fluid-xs uppercase tracking-wider text-[var(--textMuted)]">
+            Password
+          </label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+          />
+        </div>
+
+        {error && (
+          <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgTertiary)] px-3 py-2 text-fluid-xs text-[var(--danger)]">
+            {error}
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full rounded bg-[var(--accentPrimary)] px-4 py-2 text-fluid-sm font-semibold text-[var(--bgPrimary)] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
+        >
+          {loading ? 'Signing in...' : 'Sign in'}
+        </button>
+      </form>
+    </div>
+  );
+}
+=========================================
+FILE: apps/web/app/api/auth/login/route.ts
+=========================================
+import { cookies } from 'next/headers';
+import { NextRequest, NextResponse } from 'next/server';
+
+const API_BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
+
+export async function POST(request: NextRequest) {
+  const body = await request.json();
+
+  const upstream = await fetch(`${API_BASE}/api/v1/iam/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  if (!upstream.ok) {
+    return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+  }
+
+  const data = (await upstream.json()) as { accessToken: string; expiresIn: string };
+  const maxAge = parseExpiresIn(data.expiresIn);
+
+  const cookieStore = await cookies();
+  cookieStore.set('gxp_token', data.accessToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge,
+  });
+
+  return NextResponse.json({ ok: true });
+}
+
+function parseExpiresIn(expiresIn: string): number {
+  const match = expiresIn.match(/^(\d+)([smh])$/);
+  if (!match) return 3600;
+  const value = Number(match[1]);
+  const unit = match[2];
+  if (unit === 's') return value;
+  if (unit === 'm') return value * 60;
+  return value * 3600;
+}
+=========================================
+FILE: apps/web/middleware.ts
+=========================================
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+
+export function middleware(request: NextRequest) {
+  const token = request.cookies.get('gxp_token')?.value;
+  const isAuthRoute = request.nextUrl.pathname.startsWith('/login');
+  const isPublicFile = request.nextUrl.pathname.match(/\.(.*)$/);
+
+  // Allow public files and the login page
+  if (isPublicFile) return NextResponse.next();
+
+  if (!token && !isAuthRoute) {
+    // Redirect to login if no token
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+
+  if (token && isAuthRoute) {
+    // Redirect to ledger if already logged in
+    return NextResponse.redirect(new URL('/ledger', request.url));
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js).*)'],
+};
+
+=========================================
+FILE: apps/api/src/modules/iam/iam.service.ts
+=========================================
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import type { AuthUser, Role } from './roles';
+
+/**
+ * Phase 3 IAM service. Admin/superadmin credentials live in env for the pilot.
+ * Player auth is delegated to Clerk (see Players module).
+ * Attendant PIN sessions are minted here and short-lived.
+ */
+@Injectable()
+export class IamService {
+  constructor(private readonly jwt: JwtService) {}
+
+  async issueAdminToken(input: {
+    userId: string;
+    tenantId: string;
+    role: Role;
+    email?: string;
+  }): Promise<{ accessToken: string; expiresIn: string }> {
+    const payload = { sub: input.userId, tenantId: input.tenantId, role: input.role, email: input.email };
+    const accessToken = await this.jwt.signAsync(payload);
+    return { accessToken, expiresIn: process.env.JWT_EXPIRES_IN ?? '1h' };
+  }
+
+  async issueAttendantPinSession(input: { attendantId: string; tenantId: string; pin: string }): Promise<{ accessToken: string }> {
+    const expectedPin = process.env.ATTENDANT_DEFAULT_PIN ?? '0000';
+    if (input.pin !== expectedPin) throw new UnauthorizedException('Invalid PIN');
+    const payload = { sub: input.attendantId, tenantId: input.tenantId, role: 'attendant' as Role };
+    const accessToken = await this.jwt.signAsync(payload, { expiresIn: '8h' });
+    return { accessToken };
+  }
+
+  verifyAnyToken(token: string): Promise<AuthUser> {
+    return this.jwt.verifyAsync<AuthUser>(token);
+  }
+}
+=========================================
+FILE: apps/api/src/modules/iam/iam.module.ts
+=========================================
+import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { IamService } from './iam.service';
+import { IamController } from './iam.controller';
+import { AdminJwtGuard } from './admin-jwt.guard';
+import { RolesGuard } from './roles.guard';
+
+@Module({
+  imports: [
+    JwtModule.registerAsync({
+      useFactory: () => ({
+        secret: process.env.JWT_SECRET!,
+        signOptions: { expiresIn: process.env.JWT_EXPIRES_IN ?? '1h' },
+      }),
+    }),
+  ],
+  controllers: [IamController],
+  providers: [IamService, AdminJwtGuard, RolesGuard],
+  exports: [IamService, JwtModule, AdminJwtGuard, RolesGuard],
+})
+export class IamModule {}
+=========================================
+FILE: apps/web/components/layout.tsx
+=========================================
+
+=========================================
+PACKAGE: clerk versions
+=========================================
+cat << 'EOF' >> promptfiles/phase_e12_auth_context.txt
+
+=========================================
+PACKAGE: clerk versions
+=========================================
+EOF
+! @clerk not in dependencies cat << 'EOF' >> promptfiles/phase_e12_auth_context.txt
+
+=========================================
+PACKAGE: clerk versions
+=========================================
+EOF
+!
+---
+=== middleware route matchers ===
+export const config = {
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js).*)'],
+};

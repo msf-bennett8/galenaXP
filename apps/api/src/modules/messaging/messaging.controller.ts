@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, MessageEvent, Param, Post, Query, Sse, UseGuards } from '@nestjs/common';
+import { Observable, interval, switchMap } from 'rxjs';
 import { z } from 'zod';
 import { MessagingService } from './messaging.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
@@ -36,5 +37,18 @@ export class MessagingController {
   @Get('threads/:id/messages')
   list(@Param('id') id: string, @Query('playerId') playerId: string) {
     return this.messaging.listMessages({ threadId: id, playerId });
+  }
+
+  @Sse('threads/:id/stream')
+  stream(
+    @Param('id') id: string,
+    @Query('playerId') playerId: string,
+  ): Observable<MessageEvent> {
+    return interval(5000).pipe(
+      switchMap(async () => {
+        const messages = await this.messaging.listMessages({ threadId: id, playerId, limit: 100 });
+        return { data: { messages } } as MessageEvent;
+      }),
+    );
   }
 }

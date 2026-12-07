@@ -45,10 +45,10 @@ export interface LocalShiftReport {
 export type SyncStatus = 'pending' | 'syncing' | 'synced' | 'failed';
 
 export interface QueuedMutation {
-  id: string;              // idempotency key sent to API
+  id: string;
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  path: string;            // e.g. '/sessions/start'
-  body: string;            // JSON string
+  path: string;
+  body: string;
   status: SyncStatus;
   createdAt: number;
   attempts: number;
@@ -56,9 +56,29 @@ export interface QueuedMutation {
 }
 
 export interface Draft {
-  key: string;             // e.g. 'reconcile', 'offers', 'operator-note'
+  key: string;
   data: Record<string, string>;
   updatedAt: number;
+}
+
+export interface LocalMessage {
+  id: string;
+  threadId: string;
+  senderId: string;
+  content: string;
+  createdAt: string;
+  _syncedAt: number;
+}
+
+export interface LocalTicket {
+  id: string;
+  reporterId: string;
+  category: string;
+  subject: string;
+  body: string;
+  status: string;
+  createdAt: string;
+  _syncedAt: number;
 }
 
 class GalenaXPOfflineDB extends Dexie {
@@ -67,6 +87,8 @@ class GalenaXPOfflineDB extends Dexie {
   shiftReports!: Table<LocalShiftReport, string>;
   syncQueue!: Table<QueuedMutation, string>;
   drafts!: Table<Draft, string>;
+  messages!: Table<LocalMessage, string>;
+  tickets!: Table<LocalTicket, string>;
 
   constructor() {
     super('galena-xp-offline');
@@ -77,17 +99,29 @@ class GalenaXPOfflineDB extends Dexie {
       syncQueue: 'id, status, createdAt',
       drafts: 'key, updatedAt',
     });
+    this.version(2).stores({
+      messages: 'id, threadId, createdAt, _syncedAt',
+      tickets: 'id, reporterId, status, createdAt, _syncedAt',
+    });
   }
 }
 
 export const offlineDb = new GalenaXPOfflineDB();
 
 export async function clearAllLocalData() {
-  await offlineDb.transaction('rw', offlineDb.sessions, offlineDb.payments, offlineDb.shiftReports, offlineDb.syncQueue, offlineDb.drafts, async () => {
-    await offlineDb.sessions.clear();
-    await offlineDb.payments.clear();
-    await offlineDb.shiftReports.clear();
-    await offlineDb.syncQueue.clear();
-    await offlineDb.drafts.clear();
+  await offlineDb.transaction('rw', 
+    offlineDb.sessions, offlineDb.payments, offlineDb.shiftReports, 
+    offlineDb.syncQueue, offlineDb.drafts, 
+    async () => {
+      await offlineDb.sessions.clear();
+      await offlineDb.payments.clear();
+      await offlineDb.shiftReports.clear();
+      await offlineDb.syncQueue.clear();
+      await offlineDb.drafts.clear();
+    }
+  );
+  await offlineDb.transaction('rw', offlineDb.messages, offlineDb.tickets, async () => {
+    await offlineDb.messages.clear();
+    await offlineDb.tickets.clear();
   });
 }

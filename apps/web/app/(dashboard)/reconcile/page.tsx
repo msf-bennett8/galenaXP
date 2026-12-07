@@ -1,123 +1,209 @@
 'use client';
 
-import { useState } from 'react';
-import { TenantLayout, TenantNavbar } from '@galena-xp/ui';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Input, Badge } from '@galena-xp/ui';
 import { useDraft } from '@/lib/hooks/useDraft';
 import { mutate } from '@/lib/offline/mutate';
+import { createApiClient } from '@/lib/api/client';
+import { toCsv, downloadCsv, type CsvColumn } from '@/lib/csv';
 
-interface ShiftReport {
-  id: string;
-  openingFloat: number;
-  mpesaTotal: number;
-  cashTotal: number;
-  expenses: number;
-  expectedTotal: number;
-  actualTotal: number;
-  variance: number;
-  status: string;
-}
+interface ShiftReport { id: string; openingFloat: number; mpesaTotal: number; cashTotal: number; expenses: number; expectedTotal: number; actualTotal: number; variance: number; status: string; }
+interface GhostSession { sessionId: string; stationId: string; startTime: string | null; endTime: string | null; paymentMethod: string; }
+type Step = 1 | 2 | 3;
 
 const toCents = (ksh: string) => Math.round(Number(ksh || '0') * 100);
 const INITIAL = { openingFloat: '1000', mpesaTotal: '0', cashTotal: '0', expenses: '0', actualTotal: '' };
 
+function computeExpectedTotal(of: number, mt: number, ct: number, ex: number) { return of + mt + ct - ex; }
+function computeVariance(exp: number, act: number) { return exp - act; }
+
 export default function ReconcilePage() {
-  const { state, update, clear } = useDraft('reconcile', INITIAL);
+  const { state, update, clear, loaded } = useDraft('reconcile', INITIAL);
+  const [step, setStep] = useState<Step>(1);
   const [report, setReport] = useState<ShiftReport | null>(null);
+  const [ghosts, setGhosts] = useState<GhostSession[]>([]);
   const [queued, setQueued] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [role, setRole] = useState<'admin' | 'superadmin' | null>(null);
+  const [exporting, setExporting] = useState(false);
 
-  async function closeShift() {
-    setError(null);
-    setReport(null);
-    setQueued(false);
-    setBusy(true);
-    try {
-      const result = await mutate<ShiftReport>('/api/v1/reconciliation/close-shift', 'POST', {
-        openingFloat: toCents(state.openingFloat),
-        mpesaTotal: toCents(state.mpesaTotal),
-        cashTotal: toCents(state.cashTotal),
-        expenses: toCents(state.expenses),
-        actualTotal: toCents(state.actualTotal || '0'),
-      });
-      if ('error' in result) {
-        setError(result.error);
-      } else if ('queued' in result) {
-        setQueued(true);
-        await clear();
-      } else {
-        setReport(result.data);
-        await clear();
+  const expectedCents = useMemo(() => computeExpectedTotal(toCents(state.openingFloat), toCents(state.mpesaTotal), toCents(state.cashTotal), toCents(state.expenses)), [state]);
+  const actualCents = useMemo(() => toCents(state.actualTotal), [state.actualTotal]);
+  const varianceCents = useMemo(() => (state.actualTotal ? computeVariance(expectedCents, actualCents) : 0), [expectedCents, actualCents, state.actualTotal]);
+
+  const loadGhosts = useCallback(async () => {
+    const client = createApiClient();
+    const { data } = await client.GET('/api/v1/reconciliation/ghost-sessions');
+    if (data) setGhosts(data as GhostSession[]);
+  }, []);
+
+  useEffect(() => { if (step === 3) queueMicrotask(() => void loadGhosts()); }, [step, loadGhosts]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const client = createApiClient();
+      const { data } = await client.POST('/api/v1/iam/admin/me');
+      if (active && data && 'role' in data) {
+        const r = (data as { role: string }).role;
+        if (r === 'admin' || r === 'superadmin') setRole(r);
       }
-    } finally {
-      setBusy(false);
-    }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  async function exportRecentShifts() {
+    try {
+      const client = createApiClient();
+      const { data, error: err } = await client.GET('/api/v1/reconciliation/recent');
+      if (err || !data) { setError('Failed to load shift history.'); return; }
+      const rows = data as ShiftReport[];
+      const columns: CsvColumn<ShiftReport>[] = [
+        { header: 'Shift ID', accessor: (r) => r.id }, { header: 'Status', accessor: (r) => r.status },
+        { header: 'Opening Float (KSh)', accessor: (r) => (r.openingFloat / 100).toFixed(2) }, { header: 'M-Pesa (KSh)', accessor: (r) => (r.mpesaTotal / 100).toFixed(2) },
+        { header: 'Cash (KSh)', accessor: (r) => (r.cashTotal / 100).toFixed(2) }, { header: 'Expenses (KSh)', accessor: (r) => (r.expenses / 100).toFixed(2) },
+        { header: 'Expected (KSh)', accessor: (r) => (r.expectedTotal / 100).toFixed(2) }, { header: 'Actual (KSh)', accessor: (r) => (r.actualTotal / 100).toFixed(2) },
+        { header: 'Variance (KSh)', accessor: (r) => (r.variance / 100).toFixed(2) },
+      ];
+      downloadCsv(`galena-xp-shift-reports-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows, columns));
+    } finally { setExporting(false); }
   }
 
-  return (
-    <TenantLayout navbar={<TenantNavbar />}>
-      <div className="space-y-6 max-w-2xl">
-        <header className="space-y-1">
-          <h1 className="text-fluid-3xl font-bold">Close shift</h1>
-          <p className="text-fluid-sm text-[var(--textSecondary)]">
-            Enter end-of-shift totals. Drafts are saved automatically and survive restart.
-          </p>
-        </header>
+  function goNext() {
+    setError(null);
+    if (step === 1) { if (!state.openingFloat || toCents(state.openingFloat) < 0) { setError('Opening float must be non-negative.'); return; } setStep(2); }
+    else if (step === 2) { if (toCents(state.mpesaTotal) < 0 || toCents(state.cashTotal) < 0) { setError('Totals must be non-negative.'); return; } setStep(3); }
+  }
+  function goBack() { setError(null); if (step === 2) setStep(1); else if (step === 3) setStep(2); }
 
-        <div className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] p-4 space-y-3">
-          {[
-            { key: 'openingFloat' as const, label: 'Opening float (KSh)' },
-            { key: 'mpesaTotal' as const, label: 'M-Pesa total (KSh)' },
-            { key: 'cashTotal' as const, label: 'Cash total (KSh)' },
-            { key: 'expenses' as const, label: 'Expenses (KSh)' },
-            { key: 'actualTotal' as const, label: 'Actual in box (KSh)' },
-          ].map(({ key, label }) => (
-            <div key={key} className="space-y-1">
-              <label className="block text-fluid-xs uppercase tracking-wider text-[var(--textMuted)]">{label}</label>
-              <input
-                type="number"
-                step="0.01"
-                value={state[key]}
-                onChange={(e) => update({ [key]: e.target.value })}
-                className="w-full rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 font-mono text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
-              />
+  async function submitShift() {
+    setError(null); setBusy(true);
+    try {
+      const result = await mutate<ShiftReport>('/api/v1/reconciliation/close-shift', 'POST', {
+        openingFloat: toCents(state.openingFloat), mpesaTotal: toCents(state.mpesaTotal), cashTotal: toCents(state.cashTotal), expenses: toCents(state.expenses), actualTotal: toCents(state.actualTotal || '0'),
+      });
+      if (result.ok) { setReport(result.data); setQueued(false); setConfirming(false); await clear(); setStep(1); }
+      else if ('queued' in result && result.queued) { setQueued(true); setConfirming(false); await clear(); setStep(1); }
+      else if ('error' in result) { setError(result.error); setConfirming(false); }
+    } finally { setBusy(false); }
+  }
+
+  const varianceLabel = !state.actualTotal ? '—' : varianceCents === 0 ? 'Balanced' : varianceCents > 0 ? `Short by KSh ${(varianceCents / 100).toFixed(2)}` : `Over by KSh ${(Math.abs(varianceCents) / 100).toFixed(2)}`;
+  const varianceTone = !state.actualTotal || varianceCents === 0 ? 'text-[var(--textMuted)]' : 'text-[hsl(var(--pos-variance-negative))]';
+
+  return (
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+        <div className="lg:col-span-7 xl:col-span-8 3xl:col-span-9 4xl:col-span-9 space-y-6">
+          <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-1">
+              <h1 className="text-pos-display font-bold uppercase tracking-tight">Close Shift</h1>
+              <p className="text-pos-body text-[var(--textSecondary)]">Enter end-of-shift totals. Drafts are saved automatically.</p>
             </div>
-          ))}
-          <button
-            type="button"
-            onClick={closeShift}
-            disabled={busy || !state.actualTotal}
-            className="rounded bg-[var(--accentPrimary)] px-4 py-2 text-fluid-sm font-semibold text-[var(--bgPrimary)] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
-          >
-            {busy ? 'Closing...' : 'Close shift'}
-          </button>
+            {role && <Button variant="outline" size="lg" onClick={exportRecentShifts} loading={exporting} aria-label="Export shift history as CSV">Export CSV</Button>}
+          </header>
+
+          {ghosts.length > 0 && (
+            <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--warning)]">
+              <strong>{ghosts.length}</strong> unlogged session{ghosts.length > 1 ? 's' : ''} detected. <a href="/sessions" className="underline">Review sessions</a> before closing.
+            </div>
+          )}
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between text-fluid-lg">
+                <span>Step {step} of 3</span>
+                <Badge variant="default">{step === 1 ? 'Opening' : step === 2 ? 'Totals' : 'Close'}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {step === 1 && (
+                <div className="space-y-2">
+                  <label htmlFor="openingFloat" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Opening Float (KSh)</label>
+                  <Input id="openingFloat" type="number" inputMode="decimal" step="0.01" min="0" value={state.openingFloat} onChange={(e) => update({ openingFloat: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} />
+                  <p className="text-pos-caption text-[var(--textMuted)]">Cash already in the box at the start of the shift.</p>
+                </div>
+              )}
+              {step === 2 && (
+                <div className="space-y-4">
+                  <div className="space-y-2"><label htmlFor="mpesaTotal" className="block text-pos-caption uppercase tracking-wider text-[hsl(var(--pos-payment-mpesa))]">M-Pesa Total (KSh)</label><Input id="mpesaTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.mpesaTotal} onChange={(e) => update({ mpesaTotal: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} /></div>
+                  <div className="space-y-2"><label htmlFor="cashTotal" className="block text-pos-caption uppercase tracking-wider text-[hsl(var(--pos-payment-cash))]">Cash Total (KSh)</label><Input id="cashTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.cashTotal} onChange={(e) => update({ cashTotal: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} /></div>
+                </div>
+              )}
+              {step === 3 && (
+                <div className="space-y-4">
+                  <div className="space-y-2"><label htmlFor="expenses" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Expenses (KSh)</label><Input id="expenses" type="number" inputMode="decimal" step="0.01" min="0" value={state.expenses} onChange={(e) => update({ expenses: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} /></div>
+                  <div className="space-y-2"><label htmlFor="actualTotal" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Actual Cash in Box (KSh)</label><Input id="actualTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.actualTotal} onChange={(e) => update({ actualTotal: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} /></div>
+                  <div className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-4 space-y-2">
+                    <div className="flex items-center justify-between"><span className="text-pos-caption uppercase text-[var(--textMuted)]">Expected</span><span className="font-mono text-pos-body">KSh {(expectedCents / 100).toFixed(2)}</span></div>
+                    <div className="flex items-center justify-between"><span className="text-pos-caption uppercase text-[var(--textMuted)]">Variance</span><span className={`font-mono font-bold text-pos-body ${varianceTone}`}>{varianceLabel}</span></div>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+            <CardFooter className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+              <Button variant="outline" size="lg" onClick={goBack} disabled={step === 1 || busy}>Back</Button>
+              {step < 3 ? <Button variant="primary" size="lg" onClick={goNext} disabled={busy || !loaded}>Next</Button> : <Button variant="primary" size="lg" onClick={() => setConfirming(true)} disabled={busy || !state.actualTotal}>Review & Close</Button>}
+            </CardFooter>
+          </Card>
+
+          {error && <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>}
+          {queued && <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--warning)]">Offline — shift queued. It will sync automatically when the connection returns.</div>}
         </div>
 
-        {error && (
-          <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-2 text-fluid-sm text-[var(--danger)]">{error}</div>
-        )}
-        {queued && (
-          <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-2 text-fluid-sm text-[var(--warning)]">
-            Offline - shift queued. It will sync automatically when the connection returns.
-          </div>
-        )}
-
-        {report && (
-          <div className={`rounded border p-4 space-y-2 ${report.variance === 0 ? 'border-[var(--success)]' : 'border-[var(--warning)]'}`}>
-            <h2 className="text-fluid-lg font-bold">Shift {report.status}</h2>
-            <dl className="grid grid-cols-2 gap-2 text-fluid-sm">
-              <dt className="text-[var(--textMuted)]">Expected</dt>
-              <dd className="font-mono">KSh {(report.expectedTotal / 100).toFixed(2)}</dd>
-              <dt className="text-[var(--textMuted)]">Actual</dt>
-              <dd className="font-mono">KSh {(report.actualTotal / 100).toFixed(2)}</dd>
-              <dt className="text-[var(--textMuted)]">Variance</dt>
-              <dd className={`font-mono font-bold ${report.variance === 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
-                KSh {(report.variance / 100).toFixed(2)}
-              </dd>
-            </dl>
-          </div>
-        )}
+        {/* Right Sidebar - Fills space */}
+        <aside className="lg:col-span-5 xl:col-span-4 3xl:col-span-3 4xl:col-span-3 flex flex-col gap-4 3xl:max-w-[360px]">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
+            <CardHeader><CardTitle className="text-fluid-lg font-bold">Shift Guide</CardTitle></CardHeader>
+            <CardContent className="space-y-4 text-pos-body text-[var(--textSecondary)]">
+              <p><strong>Step 1:</strong> Confirm the opening float left by the previous shift.</p>
+              <p><strong>Step 2:</strong> Enter the totals collected via M-Pesa and Cash.</p>
+              <p><strong>Step 3:</strong> Record any expenses paid from the cash box, then enter the physical cash remaining.</p>
+              <div className="p-3 bg-[var(--bgTertiary)] rounded border border-[var(--border)] text-pos-caption italic mt-4">
+                Variance calculation matches backend logic exactly: (Opening + M-Pesa + Cash) - Expenses = Expected. Expected - Actual = Variance.
+              </div>
+            </CardContent>
+          </Card>
+        </aside>
       </div>
+
+      {confirming && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <Card className="w-full max-w-lg bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardHeader><CardTitle className="text-fluid-lg">Confirm Shift Close</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Opening Float</span><span className="font-mono">KSh {(toCents(state.openingFloat) / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">M-Pesa</span><span className="font-mono">KSh {(toCents(state.mpesaTotal) / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Cash</span><span className="font-mono">KSh {(toCents(state.cashTotal) / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Expenses</span><span className="font-mono">KSh {(toCents(state.expenses) / 100).toFixed(2)}</span></div>
+              <div className="border-t border-[var(--border)] my-2" />
+              <div className="flex justify-between font-bold"><span>Expected</span><span className="font-mono">KSh {(expectedCents / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span>Actual</span><span className="font-mono">KSh {(actualCents / 100).toFixed(2)}</span></div>
+              <div className={`flex justify-between font-bold ${varianceTone}`}><span>Variance</span><span className="font-mono">{varianceLabel}</span></div>
+            </CardContent>
+            <CardFooter className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+              <Button variant="outline" size="lg" onClick={() => setConfirming(false)} disabled={busy}>Cancel</Button>
+              <Button variant="primary" size="lg" onClick={submitShift} loading={busy}>Confirm Close</Button>
+            </CardFooter>
+          </Card>
+        </div>
+      )}
+
+      {report && (
+        <div role="dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <Card className={`w-full max-w-lg bg-[var(--bgSecondary)] ${report.variance === 0 ? 'border-[var(--success)]' : 'border-[hsl(var(--pos-variance-negative))]'}`}>
+            <CardHeader><CardTitle className="text-fluid-lg flex justify-between"><span>Shift {report.status}</span><Badge variant={report.variance === 0 ? 'success' : 'danger'}>{report.variance === 0 ? 'Balanced' : 'Variance'}</Badge></CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Expected</span><span className="font-mono">KSh {(report.expectedTotal / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Actual</span><span className="font-mono">KSh {(report.actualTotal / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Variance</span><span className={`font-mono font-bold ${report.variance === 0 ? 'text-[var(--success)]' : 'text-[hsl(var(--pos-variance-negative))]'}`}>KSh {(report.variance / 100).toFixed(2)}</span></div>
+            </CardContent>
+            <CardFooter><Button variant="primary" size="lg" onClick={() => setReport(null)} className="w-full">Close</Button></CardFooter>
+          </Card>
+        </div>
+      )}
     </TenantLayout>
   );
 }

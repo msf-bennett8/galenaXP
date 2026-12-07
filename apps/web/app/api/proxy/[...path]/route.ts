@@ -26,16 +26,24 @@ async function handler(
   const contentType = request.headers.get('content-type');
   if (contentType) headers['Content-Type'] = contentType;
 
+  const idempotencyKey = request.headers.get('idempotency-key');
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+
   const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.text();
 
   const upstream = await fetch(url, {
     method: request.method,
     headers,
     body,
+    cache: 'no-store', // Prevent caching of sensitive tenant data
+    // @ts-expect-error duplex is required for streaming but missing from TS types
+    duplex: 'half',
   });
 
   const responseData = await upstream.text();
   const responseHeaders: Record<string, string> = {};
+  
+  // Forward essential headers
   const upstreamContentType = upstream.headers.get('content-type');
   if (upstreamContentType) responseHeaders['Content-Type'] = upstreamContentType;
 

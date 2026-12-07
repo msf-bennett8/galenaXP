@@ -49,12 +49,25 @@ export interface ShadcnColors {
   radius: string;
 }
 
+export interface PosSemanticTokens {
+  // POS / operational semantic tokens (HSL triplets)
+  stationActive: string;
+  stationIdle: string;
+  stationMaintenance: string;
+  paymentMpesa: string;
+  paymentCash: string;
+  paymentSplit: string;
+  varianceNegative: string;
+  variancePositive: string;
+}
+
 export interface ThemeDefinition {
   name: ThemeName;
   label: string;
   isDark: boolean;
   colors: ThemeColors;
   shadcnColors: ShadcnColors;
+  posTokens: PosSemanticTokens;
 }
 
 export const THEMES: Record<ThemeName, ThemeDefinition> = {
@@ -95,6 +108,16 @@ export const THEMES: Record<ThemeName, ThemeDefinition> = {
       ring: '263 70% 50%',
       radius: '0.5rem',
     },
+    posTokens: {
+      stationActive: '263 70% 50%',
+      stationIdle: '142 71% 45%',
+      stationMaintenance: '48 96% 53%',
+      paymentMpesa: '142 71% 45%',
+      paymentCash: '38 92% 50%',
+      paymentSplit: '217 91% 60%',
+      varianceNegative: '0 84% 60%',
+      variancePositive: '142 71% 45%',
+    },
   },
   'galena-light': {
     name: 'galena-light',
@@ -132,6 +155,16 @@ export const THEMES: Record<ThemeName, ThemeDefinition> = {
       input: '240 6% 90%',
       ring: '263 70% 50%',
       radius: '0.5rem',
+    },
+    posTokens: {
+      stationActive: '263 70% 50%',
+      stationIdle: '142 71% 35%',
+      stationMaintenance: '38 92% 45%',
+      paymentMpesa: '142 71% 35%',
+      paymentCash: '38 92% 45%',
+      paymentSplit: '217 91% 50%',
+      varianceNegative: '0 84% 50%',
+      variancePositive: '142 71% 35%',
     },
   },
   'galena-terminal': {
@@ -171,6 +204,16 @@ export const THEMES: Record<ThemeName, ThemeDefinition> = {
       ring: '150 100% 50%',
       radius: '0rem',
     },
+    posTokens: {
+      stationActive: '150 100% 50%',
+      stationIdle: '150 100% 30%',
+      stationMaintenance: '45 93% 47%',
+      paymentMpesa: '150 100% 50%',
+      paymentCash: '45 93% 47%',
+      paymentSplit: '200 100% 60%',
+      varianceNegative: '345 100% 60%',
+      variancePositive: '150 100% 50%',
+    },
   },
   'galena-midnight': {
     name: 'galena-midnight',
@@ -208,6 +251,16 @@ export const THEMES: Record<ThemeName, ThemeDefinition> = {
       input: '222 47% 15%',
       ring: '217 91% 60%',
       radius: '0.5rem',
+    },
+    posTokens: {
+      stationActive: '217 91% 60%',
+      stationIdle: '142 71% 45%',
+      stationMaintenance: '38 92% 50%',
+      paymentMpesa: '142 71% 45%',
+      paymentCash: '38 92% 50%',
+      paymentSplit: '189 94% 43%',
+      varianceNegative: '0 84% 60%',
+      variancePositive: '142 71% 45%',
     },
   },
   'galena-ocean': {
@@ -247,6 +300,16 @@ export const THEMES: Record<ThemeName, ThemeDefinition> = {
       ring: '189 94% 43%',
       radius: '0.5rem',
     },
+    posTokens: {
+      stationActive: '189 94% 43%',
+      stationIdle: '142 71% 45%',
+      stationMaintenance: '38 92% 50%',
+      paymentMpesa: '142 71% 45%',
+      paymentCash: '38 92% 50%',
+      paymentSplit: '217 91% 60%',
+      varianceNegative: '0 84% 60%',
+      variancePositive: '142 71% 45%',
+    },
   },
   'galena-neon': {
     name: 'galena-neon',
@@ -284,6 +347,16 @@ export const THEMES: Record<ThemeName, ThemeDefinition> = {
       input: '270 80% 10%',
       ring: '300 100% 50%',
       radius: '0.5rem',
+    },
+    posTokens: {
+      stationActive: '300 100% 50%',
+      stationIdle: '142 71% 45%',
+      stationMaintenance: '48 96% 53%',
+      paymentMpesa: '142 71% 45%',
+      paymentCash: '48 96% 53%',
+      paymentSplit: '180 100% 50%',
+      varianceNegative: '345 100% 60%',
+      variancePositive: '142 71% 45%',
     },
   },
   'galena-rose': {
@@ -323,6 +396,16 @@ export const THEMES: Record<ThemeName, ThemeDefinition> = {
       ring: '347 77% 50%',
       radius: '0.5rem',
     },
+    posTokens: {
+      stationActive: '347 77% 50%',
+      stationIdle: '142 71% 35%',
+      stationMaintenance: '38 92% 45%',
+      paymentMpesa: '142 71% 35%',
+      paymentCash: '38 92% 45%',
+      paymentSplit: '217 91% 50%',
+      varianceNegative: '0 84% 50%',
+      variancePositive: '142 71% 35%',
+    },
   },
   'galena-sunset': {
     name: 'galena-sunset',
@@ -360,6 +443,16 @@ export const THEMES: Record<ThemeName, ThemeDefinition> = {
       input: '24 45% 15%',
       ring: '25 95% 53%',
       radius: '0.5rem',
+    },
+    posTokens: {
+      stationActive: '25 95% 53%',
+      stationIdle: '142 71% 45%',
+      stationMaintenance: '48 96% 53%',
+      paymentMpesa: '142 71% 45%',
+      paymentCash: '48 96% 53%',
+      paymentSplit: '217 91% 60%',
+      varianceNegative: '0 84% 60%',
+      variancePositive: '142 71% 45%',
     },
   },
   'galena-mono': {
@@ -399,6 +492,16 @@ export const THEMES: Record<ThemeName, ThemeDefinition> = {
       ring: '0 0% 98%',
       radius: '0rem',
     },
+    posTokens: {
+      stationActive: '0 0% 98%',
+      stationIdle: '240 5% 65%',
+      stationMaintenance: '240 5% 50%',
+      paymentMpesa: '240 5% 65%',
+      paymentCash: '240 5% 50%',
+      paymentSplit: '240 5% 80%',
+      varianceNegative: '0 0% 90%',
+      variancePositive: '0 0% 98%',
+    },
   },
   'galena-inferno': {
     name: 'galena-inferno',
@@ -436,6 +539,16 @@ export const THEMES: Record<ThemeName, ThemeDefinition> = {
       input: '0 60% 12%',
       ring: '0 72% 51%',
       radius: '0.25rem',
+    },
+    posTokens: {
+      stationActive: '0 72% 51%',
+      stationIdle: '142 71% 45%',
+      stationMaintenance: '45 93% 47%',
+      paymentMpesa: '142 71% 45%',
+      paymentCash: '45 93% 47%',
+      paymentSplit: '200 100% 60%',
+      varianceNegative: '45 93% 47%',
+      variancePositive: '142 71% 45%',
     },
   },
 };

@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1.7
+# Multi-stage build for the Galena XP API (NestJS + Fastify).
+# Non-root user, prisma client baked in, SIGTERM forwarding via exec form.
+
+FROM node:20-alpine AS base
+RUN apk add --no-cache libc6-compat openssl
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+WORKDIR /repo
+
+# --- deps stage ---
+FROM base AS deps
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY apps/api/package.json apps/api/
+COPY packages/config/package.json packages/config/
+COPY packages/database/package.json packages/database/
+COPY packages/shared/package.json packages/shared/
+COPY packages/ui/package.json packages/ui/
+RUN pnpm install --frozen-lockfile --filter @galena-xp/api... --filter @galena-xp/database...
+
+# --- build stage ---
+FROM base AS build
+COPY --from=deps /repo /repo
+COPY . .
+RUN pnpm --filter @galena-xp/database db:generate
+RUN pnpm --filter @galena-xp/api build
+
+# --- runtime stage ---
+FROM node:20-alpine AS runtime
+RUN apk add --no-cache libc6-compat openssl dumb-init
+RUN addgroup -S app && adduser -S app -G app
+WORKDIR /app
+
+# Copy only what runtime needs
+COPY --from=build /repo/node_modules /app/node_modules
+COPY --from=build /repo/packages/database/prisma /app/prisma
+COPY --from=build /repo/packages/database/generated /app/generated
+COPY --from=build /repo/apps/api/dist /app/dist
+COPY --from=build /repo/apps/api/package.json /app/package.json
+
+ENV NODE_ENV=production
+ENV PORT=10000
+EXPOSE 10000
+
+USER app
+
+# dumb-init ensures SIGTERM is forwarded to node — required for graceful shutdown
+ENTRYPOINT ["/usr/bin/dumb-init", "--"]
+CMD ["node", "/app/dist/main.js"]

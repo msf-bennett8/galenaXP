@@ -1,17 +1,38 @@
 /** @type {import('next').NextConfig} */
 
-// CSP: allow only what the app actually needs.
-// - script/style 'unsafe-inline' is required by Next.js App Router hydration in v15.
-// - connect-src includes the Render API, Sentry ingest, and PostHog ingest.
-// - frame-ancestors 'none' prevents clickjacking.
+const isDev = process.env.NODE_ENV !== 'production';
+const apiUrl = process.env.API_PUBLIC_URL || process.env.NEXT_PUBLIC_API_URL || '';
+const sentryHost = 'https://*.ingest.sentry.io';
+const posthogHost = 'https://us.i.posthog.com';
+
+const clerkScript = 'https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://js.clerk.com';
+const scriptSrc = isDev
+  ? `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${clerkScript}`
+  : `script-src 'self' 'unsafe-inline' ${clerkScript}`;
+
+const connectSrc = [
+  "'self'",
+  apiUrl,
+  sentryHost,
+  posthogHost,
+  'https://*.posthog.com',
+  'https://clerk.accounts.dev',
+  'https://*.clerk.accounts.dev',
+  'https://*.clerk.com',
+  'https://api.clerk.com',
+]
+  .filter(Boolean)
+  .join(' ');
+
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  scriptSrc,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
+  "img-src 'self' data: blob: https: https://img.clerk.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://galena-xp-api.onrender.com https://*.sentry.io https://*.ingest.sentry.io https://us.i.posthog.com https://*.posthog.com",
+  `connect-src ${connectSrc}`,
   "frame-ancestors 'none'",
+  "frame-src 'self' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
@@ -26,15 +47,21 @@ const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
 ];
 
-/** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@galena-xp/ui', '@galena-xp/shared', '@galena-xp/database'],
   async headers() {
     return [
       {
-        source: '/:path*',
+        source: '/(.*)',
         headers: securityHeaders,
+      },
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+        ],
       },
     ];
   },

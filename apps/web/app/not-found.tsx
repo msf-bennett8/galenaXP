@@ -1,20 +1,26 @@
-import Link from "next/link";
-import type { JSX } from "react";
+import Link from 'next/link';
+import { Card, CardHeader, CardTitle, CardContent, CardFooter, Button } from '@galena-xp/ui';
 
-export default function NotFound(): JSX.Element {
+export default function NotFound() {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="text-4xl font-bold tracking-tight">404</h1>
-      <h2 className="text-fluid-lg font-semibold">Page not found</h2>
-      <p className="max-w-prose text-sm text-muted-foreground">
-        The page you are looking for does not exist or has been moved.
-      </p>
-      <Link
-        href="/"
-        className="rounded-md bg-primary px-4 py-2 text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        Back to home
-      </Link>
+    <div className="min-h-dvh flex items-center justify-center bg-[var(--bgPrimary)] text-[var(--textPrimary)] p-6">
+      <Card className="w-full max-w-lg bg-[var(--bgSecondary)] border-[var(--border)]">
+        <CardHeader>
+          <CardTitle className="text-pos-display font-bold">404</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-pos-body text-[var(--textSecondary)]">
+            The page you are looking for does not exist or has been moved.
+          </p>
+        </CardContent>
+        <CardFooter>
+          <Link href="/ledger" className="w-full">
+            <Button variant="primary" size="lg" className="w-full">
+              Back to Ledger
+            </Button>
+          </Link>
+        </CardFooter>
+      </Card>
     </div>
   );
 }

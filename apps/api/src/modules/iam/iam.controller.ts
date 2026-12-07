@@ -56,4 +56,10 @@ export class IamController {
   me(@CurrentUser() user: AuthUser) {
     return user;
   }
+
+  @Post('me')
+  @UseGuards(AdminJwtGuard)
+  anyAuthenticated(@CurrentUser() user: AuthUser) {
+    return user;
+  }
 }

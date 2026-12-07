@@ -1,140 +1,111 @@
 'use client';
 
 import { useState } from 'react';
-import { TenantLayout, TenantNavbar } from '@galena-xp/ui';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, Button, Input, Badge } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
+import { useDraft } from '@/lib/hooks/useDraft';
 
-interface VerifiedBooking {
-  bookingId: string;
-  playerId: string;
-  stationId: string;
-  scheduledStart: string;
-  status: string;
-  ticketIssuedAt: string;
-}
+interface VerifiedBooking { bookingId: string; playerId: string; stationId: string; scheduledStart: string; status: string; ticketIssuedAt: string; }
+const INITIAL_DRAFT = { uuidV7: '', signature: '' };
 
 export default function BookingsPage() {
-  const [uuidV7, setUuidV7] = useState('');
-  const [signature, setSignature] = useState('');
+  const { state, update, clear, loaded } = useDraft('booking-verify', INITIAL_DRAFT);
   const [verified, setVerified] = useState<VerifiedBooking | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmingPayment, setConfirmingPayment] = useState(false);
 
   async function verify() {
-    setError(null);
-    setVerified(null);
-    setBusy(true);
+    setError(null); setVerified(null); setBusy(true);
     try {
       const client = createApiClient();
-      const { data, error: err } = await client.POST('/api/v1/bookings/verify', {
-        body: { uuidV7, hmacSignature: signature },
-      });
-      if (err || !data) {
-        setError('Invalid ticket');
-        return;
-      }
+      const { data, error: err } = await client.POST('/api/v1/bookings/verify', { body: { uuidV7: state.uuidV7.trim(), hmacSignature: state.signature.trim() } });
+      if (err || !data) { setError('Invalid ticket or signature mismatch.'); return; }
       setVerified(data);
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   }
 
-  async function startSession() {
+  async function handleConfirmPaymentAndStart() {
     if (!verified) return;
-    setBusy(true);
-    setError(null);
+    setBusy(true); setError(null);
     try {
       const client = createApiClient();
-      const { error: err } = await client.POST('/api/v1/sessions/start', {
-        body: { bookingId: verified.bookingId },
-      });
-      if (err) {
-        setError('Failed to start session');
-        return;
-      }
-      setVerified(null);
-      setUuidV7('');
-      setSignature('');
-      alert('Session started. Station is now in session.');
-    } finally {
-      setBusy(false);
-    }
+      const { data: sessionData, error: err } = await client.POST('/api/v1/sessions/start', { body: { bookingId: verified.bookingId } });
+      if (err || !sessionData) { setError('Failed to start session.'); return; }
+      const { error: payErr } = await client.POST('/api/v1/payments/cash', { body: { sessionId: sessionData.id, amountCents: 4000, idempotencyKey: crypto.randomUUID() } });
+      if (payErr) { setError('Session started, but payment marking failed.'); return; }
+      await clear(); setVerified(null); setConfirmingPayment(false);
+    } finally { setBusy(false); }
   }
 
   return (
-    <TenantLayout navbar={<TenantNavbar />}>
-      <div className="space-y-6 max-w-2xl">
-        <header className="space-y-1">
-          <h1 className="text-fluid-3xl font-bold">Verify booking</h1>
-          <p className="text-fluid-sm text-[var(--textSecondary)]">
-            Paste the UUID and signature from the player ticket
-          </p>
-        </header>
+    <TenantLayout navbar={<TenantNavbar />} dense>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+        <div className="lg:col-span-7 xl:col-span-8 3xl:col-span-9 4xl:col-span-9 space-y-6">
+          <header className="space-y-1">
+            <h1 className="text-pos-display font-bold uppercase tracking-tight">Verify Booking</h1>
+            <p className="text-pos-body text-[var(--textSecondary)]">Scan or manually enter the UUID and HMAC signature from the player&apos;s ticket.</p>
+          </header>
 
-        <div className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] p-4 space-y-3">
-          <div className="space-y-2">
-            <label htmlFor="uuid" className="block text-fluid-xs uppercase tracking-wider text-[var(--textMuted)]">UUID v7</label>
-            <input
-              id="uuid"
-              value={uuidV7}
-              onChange={(e) => setUuidV7(e.target.value)}
-              placeholder="01a23bb7-cf4d-75e9-ad9b-880df965104f"
-              className="w-full rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 font-mono text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
-            />
-          </div>
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardContent className="p-6 space-y-4">
+              <div className="space-y-2">
+                <label htmlFor="uuid" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">UUID v7</label>
+                <Input id="uuid" value={state.uuidV7} onChange={(e) => update({ uuidV7: e.target.value })} placeholder="01a23bb7-cf4d-75e9-ad9b-880df965104f" className="font-mono text-lg" disabled={busy || !loaded || !!verified} autoComplete="off" spellCheck={false} />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="sig" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">HMAC Signature</label>
+                <Input id="sig" value={state.signature} onChange={(e) => update({ signature: e.target.value })} placeholder="64-character hex" className="font-mono text-lg" disabled={busy || !loaded || !!verified} autoComplete="off" spellCheck={false} />
+              </div>
+              {!verified && <Button size="lg" onClick={verify} disabled={busy || !state.uuidV7 || !state.signature} loading={busy} className="w-full">Verify Ticket</Button>}
+            </CardContent>
+          </Card>
 
-          <div className="space-y-2">
-            <label htmlFor="sig" className="block text-fluid-xs uppercase tracking-wider text-[var(--textMuted)]">HMAC signature</label>
-            <input
-              id="sig"
-              value={signature}
-              onChange={(e) => setSignature(e.target.value)}
-              placeholder="64-character hex"
-              className="w-full rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 font-mono text-fluid-sm text-[var(--textPrimary)] focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
-            />
-          </div>
+          {error && <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>}
 
-          <button
-            type="button"
-            onClick={verify}
-            disabled={busy || !uuidV7 || !signature}
-            className="rounded bg-[var(--accentPrimary)] px-4 py-2 text-fluid-sm font-semibold text-[var(--bgPrimary)] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
-          >
-            {busy ? 'Verifying...' : 'Verify ticket'}
-          </button>
+          {verified && (
+            <Card className="bg-[var(--bgSecondary)] border-[var(--success)]">
+              <CardHeader><CardTitle className="flex items-center justify-between text-fluid-lg"><span>Ticket Verified</span><Badge variant="success">{verified.status}</Badge></CardTitle></CardHeader>
+              <CardContent className="space-y-4">
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-4 text-pos-body">
+                  <div><dt className="text-[var(--textMuted)] uppercase text-pos-caption">Player ID</dt><dd className="font-mono">{verified.playerId}</dd></div>
+                  <div><dt className="text-[var(--textMuted)] uppercase text-pos-caption">Station ID</dt><dd className="font-mono">{verified.stationId}</dd></div>
+                  <div><dt className="text-[var(--textMuted)] uppercase text-pos-caption">Scheduled Start</dt><dd>{new Date(verified.scheduledStart).toLocaleString()}</dd></div>
+                  <div><dt className="text-[var(--textMuted)] uppercase text-pos-caption">Issued At</dt><dd>{new Date(verified.ticketIssuedAt).toLocaleString()}</dd></div>
+                </dl>
+                <div className="pt-4 border-t border-[var(--border)]">
+                  {!confirmingPayment ? (
+                    <Button size="lg" variant="primary" onClick={() => setConfirmingPayment(true)} className="w-full">Proceed to Start Session</Button>
+                  ) : (
+                    <div className="space-y-3 p-4 rounded border border-[var(--warning)] bg-[var(--bgTertiary)]">
+                      <p className="text-pos-body text-[var(--warning)] font-semibold">Confirm payment received before starting the session.</p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <Button variant="secondary" onClick={() => setConfirmingPayment(false)} disabled={busy}>Cancel</Button>
+                        <Button variant="primary" onClick={handleConfirmPaymentAndStart} loading={busy}>Payment Received & Start</Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
-        {error && (
-          <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-2 text-fluid-sm text-[var(--danger)]">
-            {error}
-          </div>
-        )}
-
-        {verified && (
-          <div className="rounded border border-[var(--success)] bg-[var(--bgSecondary)] p-4 space-y-3">
-            <h2 className="text-fluid-lg font-bold">Ticket verified</h2>
-            <dl className="grid grid-cols-2 gap-2 text-fluid-sm">
-              <dt className="text-[var(--textMuted)]">Player</dt>
-              <dd className="font-mono text-fluid-xs">{verified.playerId}</dd>
-              <dt className="text-[var(--textMuted)]">Station</dt>
-              <dd className="font-mono text-fluid-xs">{verified.stationId}</dd>
-              <dt className="text-[var(--textMuted)]">Scheduled</dt>
-              <dd>{new Date(verified.scheduledStart).toLocaleString()}</dd>
-              <dt className="text-[var(--textMuted)]">Issued</dt>
-              <dd>{new Date(verified.ticketIssuedAt).toLocaleString()}</dd>
-              <dt className="text-[var(--textMuted)]">Status</dt>
-              <dd>{verified.status}</dd>
-            </dl>
-            <button
-              type="button"
-              onClick={startSession}
-              disabled={busy}
-              className="rounded bg-[var(--success)] px-4 py-2 text-fluid-sm font-semibold text-[var(--bgPrimary)] disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[var(--accentPrimary)]"
-            >
-              Start session
-            </button>
-          </div>
-        )}
+        {/* Right Sidebar - Fills space */}
+        <aside className="lg:col-span-5 xl:col-span-4 3xl:col-span-3 4xl:col-span-3 flex flex-col gap-4 3xl:max-w-[360px]">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
+            <CardHeader><CardTitle className="text-fluid-lg font-bold">Booking Guide</CardTitle></CardHeader>
+            <CardContent className="space-y-4 text-pos-body text-[var(--textSecondary)]">
+              <p>1. The player shows their ticket (QR or manual code).</p>
+              <p>2. Enter the <strong>UUID</strong> and <strong>Signature</strong> exactly as displayed.</p>
+              <p>3. Verify the details match the player.</p>
+              <p>4. Confirm payment is received (M-Pesa or Cash) before starting.</p>
+              <div className="p-3 bg-[var(--bgTertiary)] rounded border border-[var(--border)] text-pos-caption italic">
+                Tip: If the player is a walk-in without a booking, use the Ledger screen to start a direct session.
+              </div>
+            </CardContent>
+          </Card>
+        </aside>
       </div>
     </TenantLayout>
   );

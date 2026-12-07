@@ -30,6 +30,7 @@ export const envSchema = z.object({
 
   CLERK_SECRET_KEY: optionalString,
   CLERK_PUBLISHABLE_KEY: optionalString,
+  CLERK_WEBHOOK_SECRET: optionalString,
 
   JWT_SECRET: z.string().min(16),
   MESSAGE_ENCRYPTION_KEY: z.string().length(64),
