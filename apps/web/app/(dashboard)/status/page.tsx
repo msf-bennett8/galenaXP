@@ -50,16 +50,18 @@ export default function StatusPage() {
 
   return (
     <TenantLayout navbar={<TenantNavbar />} dense>
-      <div className="space-y-6 h-full flex flex-col">
-        <header className="space-y-1">
-          <h1 className="text-pos-display font-bold uppercase tracking-tight">Lounge Status</h1>
-          <p className="text-pos-body text-[var(--textSecondary)]">
+      <div className="space-y-8 h-full flex flex-col">
+        <header className="space-y-2">
+          <h1 className="text-3xl font-bold tracking-tight text-[hsl(var(--foreground))]">
+            Lounge Status
+          </h1>
+          <p className="text-lg text-[hsl(var(--muted-foreground))]">
             Known issues and resolutions. Refreshes every 60 seconds.
           </p>
         </header>
 
         {error && (
-          <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">
+          <div role="alert" className="rounded-lg border border-[hsl(var(--destructive))]/50 bg-[hsl(var(--destructive))]/10 px-4 py-3 text-sm text-[hsl(var(--destructive))]">
             {error}
           </div>
         )}
@@ -68,74 +70,92 @@ export default function StatusPage() {
           <div
             role="status"
             aria-live="polite"
-            className="rounded border border-[var(--border)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body"
+            className="flex items-center gap-4 text-sm font-medium text-[hsl(var(--foreground))]"
           >
-            <strong>{data.pendingCount}</strong> pending ·{' '}
-            <strong>{data.addressedCount}</strong> addressed
+            <span className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[hsl(var(--pos-station-maintenance))]" />
+              {data.pendingCount} pending
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[hsl(var(--pos-variance-positive))]" />
+              {data.addressedCount} addressed
+            </span>
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 3xl:grid-cols-2 gap-4 3xl:max-w-[1600px] mx-auto w-full">
-          <Card className="bg-[var(--bgSecondary)] border-[hsl(var(--pos-station-maintenance))]/40">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between text-fluid-lg">
-                <span>Pending</span>
-                <Badge variant="warning">{data?.pendingCount ?? 0}</Badge>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full max-w-6xl mx-auto">
+          {/* Pending Column */}
+          <Card className="bg-[hsl(var(--card))] border-[hsl(var(--border))]">
+            <CardHeader className="border-b border-[hsl(var(--border))] pb-4">
+              <CardTitle className="flex items-center justify-between text-lg font-semibold text-[hsl(var(--foreground))]">
+                <span className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[hsl(var(--pos-station-maintenance))]" />
+                  Pending Issues
+                </span>
+                <span className="text-sm font-mono text-[hsl(var(--pos-station-maintenance))]">
+                  {data?.pendingCount ?? 0}
+                </span>
               </CardTitle>
             </CardHeader>
-            <CardContent>
-              <ul className="space-y-2">
+            <CardContent className="pt-4">
+              <ul className="space-y-3">
                 {(!data || data.pending.length === 0) && (
-                  <li className="text-pos-caption text-[var(--textMuted)] italic">
+                  <li className="text-sm text-[hsl(var(--muted-foreground))] italic">
                     No pending issues.
                   </li>
                 )}
                 {data?.pending.map((issue) => (
                   <li
                     key={issue.id}
-                    className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1"
+                    className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-4 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <Badge variant="warning">{issue.status}</Badge>
-                      <span className="text-pos-caption text-[var(--textMuted)]">
+                      <Badge variant="warning" className="uppercase tracking-widest text-[10px]">{issue.status}</Badge>
+                      <span className="text-xs font-mono text-[hsl(var(--muted-foreground))]">
                         {new Date(issue.createdAt).toLocaleString()}
                       </span>
                     </div>
-                    <p className="text-pos-body">{issue.description}</p>
+                    <p className="text-sm leading-relaxed text-[hsl(var(--foreground))]">{issue.description}</p>
                   </li>
                 ))}
               </ul>
             </CardContent>
           </Card>
 
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between text-fluid-lg">
-                <span>Addressed</span>
-                <Badge variant="success">{data?.addressedCount ?? 0}</Badge>
+          {/* Addressed Column */}
+          <Card className="bg-[hsl(var(--card))] border-[hsl(var(--border))]">
+            <CardHeader className="border-b border-[hsl(var(--border))] pb-4">
+              <CardTitle className="flex items-center justify-between text-lg font-semibold text-[hsl(var(--foreground))]">
+                <span className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[hsl(var(--pos-variance-positive))]" />
+                  Addressed Issues
+                </span>
+                <span className="text-sm font-mono text-[hsl(var(--pos-variance-positive))]">
+                  {data?.addressedCount ?? 0}
+                </span>
               </CardTitle>
             </CardHeader>
-            <CardContent>
-              <ul className="space-y-2">
+            <CardContent className="pt-4">
+              <ul className="space-y-3">
                 {(!data || data.addressed.length === 0) && (
-                  <li className="text-pos-caption text-[var(--textMuted)] italic">
+                  <li className="text-sm text-[hsl(var(--muted-foreground))] italic">
                     No addressed issues yet.
                   </li>
                 )}
                 {data?.addressed.map((issue) => (
                   <li
                     key={issue.id}
-                    className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1"
+                    className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-4 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <Badge variant="success">{issue.status}</Badge>
-                      <span className="text-pos-caption text-[var(--textMuted)]">
+                      <Badge variant="success" className="uppercase tracking-widest text-[10px]">{issue.status}</Badge>
+                      <span className="text-xs font-mono text-[hsl(var(--muted-foreground))]">
                         {issue.resolvedAt
                           ? new Date(issue.resolvedAt).toLocaleString()
                           : new Date(issue.createdAt).toLocaleString()}
                       </span>
                     </div>
-                    <p className="text-pos-body">{issue.description}</p>
+                    <p className="text-sm leading-relaxed text-[hsl(var(--foreground))]">{issue.description}</p>
                   </li>
                 ))}
               </ul>

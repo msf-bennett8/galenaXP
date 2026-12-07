@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
-
-const clerkPublishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 import './globals.css';
 import { tenantConfig } from '@/lib/tenant.config';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
@@ -40,7 +38,7 @@ const NFOT_SCRIPT = `
     root.setAttribute('lang', lang);
     root.setAttribute('dir', rtl ? 'rtl' : 'ltr');
     root.style.setProperty('--root-font-size', fontSizes[fontScale] || '16px');
-    if (['galena-dark','galena-terminal','galena-midnight','galena-ocean','galena-neon','galena-sunset','galena-mono','galena-inferno'].indexOf(theme) !== -1) {
+    if (['galena-dark','galena-light','galena-terminal','galena-midnight','galena-ocean','galena-neon','galena-rose','galena-sunset','galena-mono','galena-inferno'].indexOf(theme) !== -1) {
       root.classList.add('dark');
     }
     if (reduceMotion) root.classList.add('reduce-motion');
@@ -56,28 +54,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: NFOT_SCRIPT }} />
       </head>
       <body>
-        {clerkPublishableKey ? (
-          <ClerkProvider
-            publishableKey={clerkPublishableKey}
-            appearance={{
-              variables: {
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-              },
-            }}
-          >
-            <OnlineIndicator />
-            <ServiceWorkerRegister />
-            <PostHogProvider />
-            {children}
-          </ClerkProvider>
-        ) : (
-          <>
-            <OnlineIndicator />
-            <ServiceWorkerRegister />
-            <PostHogProvider />
-            {children}
-          </>
-        )}
+        <ClerkProvider
+          publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+          appearance={{
+            variables: {
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+            },
+          }}
+        >
+          <OnlineIndicator />
+          <ServiceWorkerRegister />
+          <PostHogProvider />
+          {children}
+        </ClerkProvider>
       </body>
     </html>
   );

@@ -91,77 +91,97 @@ export default function ReconcilePage() {
   }
 
   const varianceLabel = !state.actualTotal ? '—' : varianceCents === 0 ? 'Balanced' : varianceCents > 0 ? `Short by KSh ${(varianceCents / 100).toFixed(2)}` : `Over by KSh ${(Math.abs(varianceCents) / 100).toFixed(2)}`;
-  const varianceTone = !state.actualTotal || varianceCents === 0 ? 'text-[var(--textMuted)]' : 'text-[hsl(var(--pos-variance-negative))]';
+  const varianceTone = !state.actualTotal || varianceCents === 0 ? 'text-[hsl(var(--muted-foreground))]' : 'text-[hsl(var(--pos-variance-negative))]';
 
   return (
     <TenantLayout navbar={<TenantNavbar />} dense>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
         <div className="lg:col-span-7 xl:col-span-8 3xl:col-span-9 4xl:col-span-9 space-y-6">
           <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-1">
-              <h1 className="text-pos-display font-bold uppercase tracking-tight">Close Shift</h1>
-              <p className="text-pos-body text-[var(--textSecondary)]">Enter end-of-shift totals. Drafts are saved automatically.</p>
+            <div className="space-y-2">
+              <h1 className="text-3xl font-bold tracking-tight text-[hsl(var(--foreground))]">Close Shift</h1>
+              <p className="text-lg text-[hsl(var(--muted-foreground))]">Enter end-of-shift totals. Drafts are saved automatically.</p>
             </div>
             {role && <Button variant="outline" size="lg" onClick={exportRecentShifts} loading={exporting} aria-label="Export shift history as CSV">Export CSV</Button>}
           </header>
 
           {ghosts.length > 0 && (
-            <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--warning)]">
-              <strong>{ghosts.length}</strong> unlogged session{ghosts.length > 1 ? 's' : ''} detected. <a href="/sessions" className="underline">Review sessions</a> before closing.
+            <div role="status" className="rounded-lg border border-[hsl(var(--pos-station-maintenance))]/50 bg-[hsl(var(--pos-station-maintenance))]/10 px-4 py-3 text-sm text-[hsl(var(--pos-station-maintenance))]">
+              <strong>{ghosts.length}</strong> unlogged session{ghosts.length > 1 ? 's' : ''} detected. <a href="/sessions" className="underline font-semibold">Review sessions</a> before closing.
             </div>
           )}
 
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between text-fluid-lg">
-                <span>Step {step} of 3</span>
-                <Badge variant="default">{step === 1 ? 'Opening' : step === 2 ? 'Totals' : 'Close'}</Badge>
+          <Card className="bg-[hsl(var(--card))] border-[hsl(var(--border))]">
+            <CardHeader className="border-b border-[hsl(var(--border))] pb-4">
+              <CardTitle className="flex items-center justify-between text-lg font-semibold">
+                <span className="text-[hsl(var(--foreground))]">Step {step} of 3</span>
+                <Badge variant="default" className="uppercase tracking-widest text-[10px]">{step === 1 ? 'Opening' : step === 2 ? 'Totals' : 'Close'}</Badge>
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="pt-6 space-y-6">
               {step === 1 && (
-                <div className="space-y-2">
-                  <label htmlFor="openingFloat" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Opening Float (KSh)</label>
-                  <Input id="openingFloat" type="number" inputMode="decimal" step="0.01" min="0" value={state.openingFloat} onChange={(e) => update({ openingFloat: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} />
-                  <p className="text-pos-caption text-[var(--textMuted)]">Cash already in the box at the start of the shift.</p>
+                <div className="space-y-3">
+                  <label htmlFor="openingFloat" className="block text-sm font-medium text-[hsl(var(--foreground))]">Opening Float (KSh)</label>
+                  <Input id="openingFloat" type="number" inputMode="decimal" step="0.01" min="0" value={state.openingFloat} onChange={(e) => update({ openingFloat: e.target.value })} className="font-mono text-lg bg-[hsl(var(--background))]" disabled={busy || !loaded} />
+                  <p className="text-sm text-[hsl(var(--muted-foreground))]">Cash already in the box at the start of the shift.</p>
                 </div>
               )}
               {step === 2 && (
-                <div className="space-y-4">
-                  <div className="space-y-2"><label htmlFor="mpesaTotal" className="block text-pos-caption uppercase tracking-wider text-[hsl(var(--pos-payment-mpesa))]">M-Pesa Total (KSh)</label><Input id="mpesaTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.mpesaTotal} onChange={(e) => update({ mpesaTotal: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} /></div>
-                  <div className="space-y-2"><label htmlFor="cashTotal" className="block text-pos-caption uppercase tracking-wider text-[hsl(var(--pos-payment-cash))]">Cash Total (KSh)</label><Input id="cashTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.cashTotal} onChange={(e) => update({ cashTotal: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} /></div>
+                <div className="space-y-6">
+                  <div className="space-y-3">
+                    <label htmlFor="mpesaTotal" className="block text-sm font-medium text-[hsl(var(--foreground))]">M-Pesa Total (KSh)</label>
+                    <Input id="mpesaTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.mpesaTotal} onChange={(e) => update({ mpesaTotal: e.target.value })} className="font-mono text-lg bg-[hsl(var(--background))]" disabled={busy || !loaded} />
+                  </div>
+                  <div className="space-y-3">
+                    <label htmlFor="cashTotal" className="block text-sm font-medium text-[hsl(var(--foreground))]">Cash Total (KSh)</label>
+                    <Input id="cashTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.cashTotal} onChange={(e) => update({ cashTotal: e.target.value })} className="font-mono text-lg bg-[hsl(var(--background))]" disabled={busy || !loaded} />
+                  </div>
                 </div>
               )}
               {step === 3 && (
-                <div className="space-y-4">
-                  <div className="space-y-2"><label htmlFor="expenses" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Expenses (KSh)</label><Input id="expenses" type="number" inputMode="decimal" step="0.01" min="0" value={state.expenses} onChange={(e) => update({ expenses: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} /></div>
-                  <div className="space-y-2"><label htmlFor="actualTotal" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Actual Cash in Box (KSh)</label><Input id="actualTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.actualTotal} onChange={(e) => update({ actualTotal: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} /></div>
-                  <div className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-4 space-y-2">
-                    <div className="flex items-center justify-between"><span className="text-pos-caption uppercase text-[var(--textMuted)]">Expected</span><span className="font-mono text-pos-body">KSh {(expectedCents / 100).toFixed(2)}</span></div>
-                    <div className="flex items-center justify-between"><span className="text-pos-caption uppercase text-[var(--textMuted)]">Variance</span><span className={`font-mono font-bold text-pos-body ${varianceTone}`}>{varianceLabel}</span></div>
+                <div className="space-y-6">
+                  <div className="space-y-3">
+                    <label htmlFor="expenses" className="block text-sm font-medium text-[hsl(var(--foreground))]">Expenses (KSh)</label>
+                    <Input id="expenses" type="number" inputMode="decimal" step="0.01" min="0" value={state.expenses} onChange={(e) => update({ expenses: e.target.value })} className="font-mono text-lg bg-[hsl(var(--background))]" disabled={busy || !loaded} />
+                  </div>
+                  <div className="space-y-3">
+                    <label htmlFor="actualTotal" className="block text-sm font-medium text-[hsl(var(--foreground))]">Actual Cash in Box (KSh)</label>
+                    <Input id="actualTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.actualTotal} onChange={(e) => update({ actualTotal: e.target.value })} className="font-mono text-lg bg-[hsl(var(--background))]" disabled={busy || !loaded} />
+                  </div>
+                  <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-[hsl(var(--muted-foreground))]">Expected</span>
+                      <span className="font-mono text-base font-semibold text-[hsl(var(--foreground))]">KSh {(expectedCents / 100).toFixed(2)}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-[hsl(var(--muted-foreground))]">Variance</span>
+                      <span className={`font-mono text-base font-bold ${varianceTone}`}>{varianceLabel}</span>
+                    </div>
                   </div>
                 </div>
               )}
             </CardContent>
-            <CardFooter className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+            <CardFooter className="border-t border-[hsl(var(--border))] pt-4 flex flex-col gap-3 sm:flex-row sm:justify-between">
               <Button variant="outline" size="lg" onClick={goBack} disabled={step === 1 || busy}>Back</Button>
               {step < 3 ? <Button variant="primary" size="lg" onClick={goNext} disabled={busy || !loaded}>Next</Button> : <Button variant="primary" size="lg" onClick={() => setConfirming(true)} disabled={busy || !state.actualTotal}>Review & Close</Button>}
             </CardFooter>
           </Card>
 
-          {error && <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>}
-          {queued && <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--warning)]">Offline — shift queued. It will sync automatically when the connection returns.</div>}
+          {error && <div role="alert" className="rounded-lg border border-[hsl(var(--destructive))]/50 bg-[hsl(var(--destructive))]/10 px-4 py-3 text-sm text-[hsl(var(--destructive))]">{error}</div>}
+          {queued && <div role="status" className="rounded-lg border border-[hsl(var(--pos-station-maintenance))]/50 bg-[hsl(var(--pos-station-maintenance))]/10 px-4 py-3 text-sm text-[hsl(var(--pos-station-maintenance))]">Offline — shift queued. It will sync automatically when the connection returns.</div>}
         </div>
 
         {/* Right Sidebar - Fills space */}
         <aside className="lg:col-span-5 xl:col-span-4 3xl:col-span-3 4xl:col-span-3 flex flex-col gap-4 3xl:max-w-[360px]">
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
-            <CardHeader><CardTitle className="text-fluid-lg font-bold">Shift Guide</CardTitle></CardHeader>
-            <CardContent className="space-y-4 text-pos-body text-[var(--textSecondary)]">
-              <p><strong>Step 1:</strong> Confirm the opening float left by the previous shift.</p>
-              <p><strong>Step 2:</strong> Enter the totals collected via M-Pesa and Cash.</p>
-              <p><strong>Step 3:</strong> Record any expenses paid from the cash box, then enter the physical cash remaining.</p>
-              <div className="p-3 bg-[var(--bgTertiary)] rounded border border-[var(--border)] text-pos-caption italic mt-4">
+          <Card className="bg-[hsl(var(--card))] border-[hsl(var(--border))] flex-1">
+            <CardHeader className="border-b border-[hsl(var(--border))] pb-4">
+              <CardTitle className="text-lg font-semibold text-[hsl(var(--foreground))]">Shift Guide</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-6 space-y-5 text-sm text-[hsl(var(--muted-foreground))]">
+              <p><strong className="text-[hsl(var(--foreground))]">Step 1:</strong> Confirm the opening float left by the previous shift.</p>
+              <p><strong className="text-[hsl(var(--foreground))]">Step 2:</strong> Enter the totals collected via M-Pesa and Cash.</p>
+              <p><strong className="text-[hsl(var(--foreground))]">Step 3:</strong> Record any expenses paid from the cash box, then enter the physical cash remaining.</p>
+              <div className="p-4 bg-[hsl(var(--background))] rounded-lg border border-[hsl(var(--border))] italic text-xs leading-relaxed mt-4">
                 Variance calculation matches backend logic exactly: (Opening + M-Pesa + Cash) - Expenses = Expected. Expected - Actual = Variance.
               </div>
             </CardContent>
@@ -171,19 +191,21 @@ export default function ReconcilePage() {
 
       {confirming && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <Card className="w-full max-w-lg bg-[var(--bgSecondary)] border-[var(--border)]">
-            <CardHeader><CardTitle className="text-fluid-lg">Confirm Shift Close</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Opening Float</span><span className="font-mono">KSh {(toCents(state.openingFloat) / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-[var(--textMuted)]">M-Pesa</span><span className="font-mono">KSh {(toCents(state.mpesaTotal) / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Cash</span><span className="font-mono">KSh {(toCents(state.cashTotal) / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Expenses</span><span className="font-mono">KSh {(toCents(state.expenses) / 100).toFixed(2)}</span></div>
-              <div className="border-t border-[var(--border)] my-2" />
-              <div className="flex justify-between font-bold"><span>Expected</span><span className="font-mono">KSh {(expectedCents / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span>Actual</span><span className="font-mono">KSh {(actualCents / 100).toFixed(2)}</span></div>
+          <Card className="w-full max-w-lg bg-[hsl(var(--card))] border-[hsl(var(--border))]">
+            <CardHeader className="border-b border-[hsl(var(--border))] pb-4">
+              <CardTitle className="text-lg font-semibold text-[hsl(var(--foreground))]">Confirm Shift Close</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-6 space-y-3 text-sm">
+              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">Opening Float</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(toCents(state.openingFloat) / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">M-Pesa</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(toCents(state.mpesaTotal) / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">Cash</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(toCents(state.cashTotal) / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">Expenses</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(toCents(state.expenses) / 100).toFixed(2)}</span></div>
+              <div className="border-t border-[hsl(var(--border))] my-3" />
+              <div className="flex justify-between font-bold"><span className="text-[hsl(var(--foreground))]">Expected</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(expectedCents / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[hsl(var(--foreground))]">Actual</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(actualCents / 100).toFixed(2)}</span></div>
               <div className={`flex justify-between font-bold ${varianceTone}`}><span>Variance</span><span className="font-mono">{varianceLabel}</span></div>
             </CardContent>
-            <CardFooter className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+            <CardFooter className="border-t border-[hsl(var(--border))] pt-4 flex flex-col gap-3 sm:flex-row sm:justify-end">
               <Button variant="outline" size="lg" onClick={() => setConfirming(false)} disabled={busy}>Cancel</Button>
               <Button variant="primary" size="lg" onClick={submitShift} loading={busy}>Confirm Close</Button>
             </CardFooter>
@@ -193,14 +215,21 @@ export default function ReconcilePage() {
 
       {report && (
         <div role="dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <Card className={`w-full max-w-lg bg-[var(--bgSecondary)] ${report.variance === 0 ? 'border-[var(--success)]' : 'border-[hsl(var(--pos-variance-negative))]'}`}>
-            <CardHeader><CardTitle className="text-fluid-lg flex justify-between"><span>Shift {report.status}</span><Badge variant={report.variance === 0 ? 'success' : 'danger'}>{report.variance === 0 ? 'Balanced' : 'Variance'}</Badge></CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Expected</span><span className="font-mono">KSh {(report.expectedTotal / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Actual</span><span className="font-mono">KSh {(report.actualTotal / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-[var(--textMuted)]">Variance</span><span className={`font-mono font-bold ${report.variance === 0 ? 'text-[var(--success)]' : 'text-[hsl(var(--pos-variance-negative))]'}`}>KSh {(report.variance / 100).toFixed(2)}</span></div>
+          <Card className={`w-full max-w-lg bg-[hsl(var(--card))] border-[hsl(var(--border))]`}>
+            <CardHeader className="border-b border-[hsl(var(--border))] pb-4">
+              <CardTitle className="text-lg font-semibold flex justify-between text-[hsl(var(--foreground))]">
+                <span>Shift {report.status}</span>
+                <Badge variant={report.variance === 0 ? 'success' : 'danger'}>{report.variance === 0 ? 'Balanced' : 'Variance'}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-6 space-y-3 text-sm">
+              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">Expected</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(report.expectedTotal / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">Actual</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(report.actualTotal / 100).toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">Variance</span><span className={`font-mono font-bold ${report.variance === 0 ? 'text-[hsl(var(--pos-variance-positive))]' : 'text-[hsl(var(--pos-variance-negative))]'}`}>KSh {(report.variance / 100).toFixed(2)}</span></div>
             </CardContent>
-            <CardFooter><Button variant="primary" size="lg" onClick={() => setReport(null)} className="w-full">Close</Button></CardFooter>
+            <CardFooter className="border-t border-[hsl(var(--border))] pt-4">
+              <Button variant="primary" size="lg" onClick={() => setReport(null)} className="w-full">Close</Button>
+            </CardFooter>
           </Card>
         </div>
       )}
