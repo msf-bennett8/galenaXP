@@ -1,8 +1,10 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Logger } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
 
 @Controller('health')
 export class HealthController {
+  private readonly logger = new Logger(HealthController.name);
+
   @Get('live')
   live() {
     return { status: 'alive', uptimeMs: process.uptime() * 1000 };
@@ -14,10 +16,20 @@ export class HealthController {
     try {
       await prisma.$queryRaw`SELECT 1`;
       checks.db = 'up';
-    } catch {
+      return { status: 'ready', checks };
+    } catch (err) {
       checks.db = 'down';
-      return { status: 'not_ready', checks };
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`DB readiness check failed: ${message}`);
+      const hint = redactDbError(message);
+      return { status: 'not_ready', checks, hint };
     }
-    return { status: 'ready', checks };
   }
+}
+
+function redactDbError(message: string): string {
+  return message
+    .replace(/postgres(ql)?:\/\/[^\s]+/g, 'postgresql://***')
+    .replace(/password=[^\s&]+/g, 'password=***')
+    .slice(0, 300);
 }
