@@ -6,7 +6,7 @@ services:
     region: frankfurt
     branch: main
     rootDir: .
-    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @galena-xp/database db:generate && pnpm --filter api exec nest build
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @galena-xp/database db:generate && pnpm turbo run build --filter=api
     startCommand: NODE_ENV=production node apps/api/dist/main.js
     healthCheckPath: /health/live
     autoDeploy: true
