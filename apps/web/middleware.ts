@@ -31,7 +31,8 @@ export function middleware(request: NextRequest) {
     request.cookies.has('clerk_active_context');
 
   if (!staffToken && !hasClerkSession) {
-    return NextResponse.redirect(new URL('/login', request.url));
+    // Redirect to the player (Clerk) login form instead of the role chooser
+    return NextResponse.redirect(new URL('/player/login', request.url));
   }
 
   return NextResponse.next();
