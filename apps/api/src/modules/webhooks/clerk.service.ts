@@ -13,6 +13,7 @@ export interface ClerkUserEvent {
     username?: string | null;
     first_name?: string | null;
     last_name?: string | null;
+    unsafe_metadata?: Record<string, unknown>;
   };
 }
 
@@ -42,7 +43,8 @@ export class ClerkWebhookService {
   private async onUserCreated(
     event: ClerkUserEvent,
   ): Promise<{ ok: true; action: string }> {
-    const { id: clerkUserId, email_addresses, primary_email_address_id, username } = event.data;
+    const { id: clerkUserId, email_addresses, primary_email_address_id, username, unsafe_metadata } = event.data;
+    const phone = typeof unsafe_metadata?.phone === 'string' ? unsafe_metadata.phone : undefined;
 
     const primaryEmail =
       email_addresses?.find((e) => e.id === primary_email_address_id)?.email_address ??
@@ -77,6 +79,7 @@ export class ClerkWebhookService {
         clerkUserId,
         email: primaryEmail,
         username: uniqueUsername,
+        phone,
       });
       this.logger.log(`user.created ${clerkUserId} → Player ${uniqueUsername} created`);
       return { ok: true, action: 'created' };

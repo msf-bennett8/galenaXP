@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Settings } from 'lucide-react';
+import { useClerk } from '@clerk/nextjs';
 
 type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
 
@@ -27,6 +28,7 @@ const NAV_LINKS: NavLink[] = [
 
 export function TenantNavbar() {
   const [role, setRole] = useState<Role | null>(null);
+  const { signOut } = useClerk();
 
   useEffect(() => {
     let active = true;
@@ -46,6 +48,19 @@ export function TenantNavbar() {
   }, []);
 
   const visibleLinks = role ? NAV_LINKS.filter((l) => l.roles.includes(role)) : NAV_LINKS.slice(0, 6);
+
+  const handleSignOut = async () => {
+    try {
+      // 1. Clear the staff token cookie
+      await fetch('/api/auth/logout', { method: 'POST' });
+      // 2. Clear the Clerk session
+      await signOut();
+      // 3. Redirect
+      window.location.href = '/login';
+    } catch (error) {
+      console.error('Logout failed', error);
+    }
+  };
 
   return (
     <header
@@ -85,10 +100,7 @@ export function TenantNavbar() {
 
           <button
             type="button"
-            onClick={async () => {
-              await fetch('/api/auth/logout', { method: 'POST' });
-              window.location.href = '/login';
-            }}
+            onClick={handleSignOut}
             className="rounded border border-[hsl(var(--border))] bg-[hsl(var(--destructive))]/10 text-[hsl(var(--destructive))] px-3 py-1.5 text-fluid-xs font-semibold hover:bg-[hsl(var(--destructive))]/20 focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] transition-colors"
             aria-label="Sign out"
           >

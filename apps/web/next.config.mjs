@@ -5,7 +5,8 @@ const apiUrl = process.env.API_PUBLIC_URL || process.env.NEXT_PUBLIC_API_URL || 
 const sentryHost = 'https://*.ingest.sentry.io';
 const posthogHost = 'https://us.i.posthog.com';
 
-const clerkScript = 'https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://js.clerk.com https://challenges.cloudflare.com';
+// Clerk's script and frame hosts
+const clerkScript = 'https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://js.clerk.com https://challenges.cloudflare.com https://credible-gopher-8043.clerk.accounts.dev';
 const scriptSrc = isDev
   ? `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${clerkScript}`
   : `script-src 'self' 'unsafe-inline' ${clerkScript}`;
@@ -20,6 +21,8 @@ const connectSrc = [
   'https://*.clerk.accounts.dev',
   'https://*.clerk.com',
   'https://api.clerk.com',
+  'https://credible-gopher-8043.clerk.accounts.dev',
+  'wss://credible-gopher-8043.clerk.accounts.dev',
 ]
   .filter(Boolean)
   .join(' ');
@@ -33,9 +36,9 @@ const csp = [
   `connect-src ${connectSrc}`,
   "frame-ancestors 'none'",
   "worker-src 'self' blob:",
-  "frame-src 'self' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com",
+  "frame-src 'self' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com https://credible-gopher-8043.clerk.accounts.dev",
   "base-uri 'self'",
-  "form-action 'self'",
+  "form-action 'self' https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://credible-gopher-8043.clerk.accounts.dev",
   "object-src 'none'",
 ].join('; ');
 

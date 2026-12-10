@@ -5,7 +5,7 @@ const PILOT_TENANT_ID = 'galena-xp-pilot';
 
 @Injectable()
 export class PlayersService {
-  async createFromClerk(input: { clerkUserId: string; email: string; username: string; instagramHandle?: string }) {
+  async createFromClerk(input: { clerkUserId: string; email: string; username: string; phone?: string; instagramHandle?: string }) {
     const existing = await prisma.player.findFirst({
       where: { tenantId: PILOT_TENANT_ID, OR: [{ clerkUserId: input.clerkUserId }, { username: input.username }] },
     });
