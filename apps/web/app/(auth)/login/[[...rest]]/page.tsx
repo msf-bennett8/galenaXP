@@ -10,9 +10,13 @@ export default function LoginPage() {
   const { isLoaded, signIn, setActive } = useSignIn();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
 
+  // Step 1: Submit Email/Password
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLoaded) return;
@@ -27,14 +31,79 @@ export default function LoginPage() {
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId });
         router.push('/');
+      } else if (result.status === 'needs_client_trust') {
+        // Trigger the email verification code
+        await signIn.prepareFirstFactor({
+          strategy: 'email_code',
+          emailAddressId: result.identifier?.toString() || '',
+        });
+        setNeedsVerification(true);
+      } else if (result.status === 'needs_first_factor' && result.firstFactorVerification?.status === 'verified') {
+        if (result.createdSessionId) {
+          await setActive({ session: result.createdSessionId });
+          router.push('/');
+        }
       } else {
-        setError('Login requires additional steps. Please check your email.');
+        setError(`Login requires additional steps: ${result.status.replace(/_/g, ' ')}.`);
       }
     } catch (err: any) {
       setError(err.errors?.[0]?.message || 'Invalid email or password.');
     }
   };
 
+  // Step 2: Submit the Verification Code
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isLoaded) return;
+    setError('');
+
+    try {
+      const result = await signIn.attemptFirstFactor({
+        strategy: 'email_code',
+        code,
+      });
+
+      if (result.status === 'complete') {
+        await setActive({ session: result.createdSessionId });
+        router.push('/');
+      } else {
+        setError(`Verification incomplete: ${result.status}`);
+      }
+    } catch (err: any) {
+      setError(err.errors?.[0]?.message || 'Invalid verification code.');
+    }
+  };
+
+  // --- Render Verification Screen ---
+  if (needsVerification) {
+    return (
+      <Card className="w-full border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur-md shadow-xl">
+        <CardHeader className="space-y-1 text-center">
+          <CardTitle className="text-fluid-2xl font-bold tracking-tight">Check your email</CardTitle>
+          <p className="text-fluid-sm text-[hsl(var(--muted-foreground))]">
+            We sent a verification code to {email}.
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <form onSubmit={handleVerify} className="space-y-4">
+            <div>
+              <label className="text-fluid-sm font-medium text-[hsl(var(--foreground))]">Verification Code</label>
+              <Input
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="Enter 6-digit code"
+                required
+              />
+            </div>
+            {error && <p className="text-fluid-sm text-[hsl(var(--destructive))]">{error}</p>}
+            <Button type="submit" className="w-full min-h-[44px]">Verify & Continue</Button>
+          </form>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // --- Render Standard Login Screen ---
   return (
     <Card className="w-full border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur-md shadow-xl">
       <CardHeader className="space-y-1 text-center">
@@ -73,7 +142,7 @@ export default function LoginPage() {
           
           {error && <p className="text-fluid-sm text-[hsl(var(--destructive))]">{error}</p>}
           
-          <Button type="submit" className="w-full min-h-[44px]">Continue</Button>
+          <Button type="submit" className="w-full min-h-[44px]" loading={!isLoaded}>Continue</Button>
           
           <p className="text-fluid-xs text-center text-[hsl(var(--muted-foreground))] mt-4">
             Secured by Clerk

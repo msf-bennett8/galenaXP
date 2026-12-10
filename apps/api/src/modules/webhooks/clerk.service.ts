@@ -26,10 +26,9 @@ export class ClerkWebhookService {
   async handle(event: ClerkUserEvent): Promise<{ ok: true; action: string }> {
     switch (event.type) {
       case 'user.created':
-        return this.onUserCreated(event);
+        return this.onUserCreatedOrUpdated(event);
       case 'user.updated':
-        this.logger.log(`user.updated ${event.data.id} — no-op`);
-        return { ok: true, action: 'ignored' };
+        return this.onUserCreatedOrUpdated(event);
       case 'user.deleted':
         return this.onUserDeleted(event);
       default: {
@@ -40,33 +39,42 @@ export class ClerkWebhookService {
     }
   }
 
-  private async onUserCreated(
+  private async onUserCreatedOrUpdated(
     event: ClerkUserEvent,
   ): Promise<{ ok: true; action: string }> {
     const { id: clerkUserId, email_addresses, primary_email_address_id, username, unsafe_metadata } = event.data;
-    const phone = typeof unsafe_metadata?.phone === 'string' ? unsafe_metadata.phone : undefined;
 
     const primaryEmail =
       email_addresses?.find((e) => e.id === primary_email_address_id)?.email_address ??
       email_addresses?.[0]?.email_address;
 
     if (!primaryEmail) {
-      this.logger.error(`user.created ${clerkUserId} has no email — cannot create Player`);
-      throw new Error('Clerk user has no email address');
+      this.logger.error(`${event.type} ${clerkUserId} has no email — cannot sync Player`);
+      return { ok: true, action: 'no_email' }; // Don't throw to avoid Clerk retry loops
     }
 
-    // Idempotency: if the player already exists for this clerkUserId, do nothing.
+    const phone = typeof unsafe_metadata?.phone === 'string' ? unsafe_metadata.phone : undefined;
+
+    // Check if Player already exists
     const existing = await prisma.player.findFirst({
       where: { tenantId: PILOT_TENANT_ID, clerkUserId },
-      select: { id: true },
+      select: { id: true, phone: true },
     });
+
     if (existing) {
-      this.logger.log(`user.created ${clerkUserId} — Player already exists, skipping`);
+      // If the player exists but is missing a phone number, and we now have one, update it.
+      if (phone && !existing.phone) {
+        await prisma.player.update({
+          where: { id: existing.id },
+          data: { phone },
+        });
+        this.logger.log(`${event.type} ${clerkUserId} — Player phone updated to ${phone}`);
+        return { ok: true, action: 'phone_updated' };
+      }
       return { ok: true, action: 'already_exists' };
     }
 
-    // Derive a unique username. Clerk may not supply one (e.g., OAuth signup).
-    // Strategy: use clerk username if available, otherwise email local-part, then disambiguate.
+    // If Player does not exist, create them
     const baseUsername =
       (username && username.trim()) ||
       primaryEmail.split('@')[0] ||
@@ -81,12 +89,10 @@ export class ClerkWebhookService {
         username: uniqueUsername,
         phone,
       });
-      this.logger.log(`user.created ${clerkUserId} → Player ${uniqueUsername} created`);
+      this.logger.log(`${event.type} ${clerkUserId} → Player ${uniqueUsername} created with phone: ${phone || 'none'}`);
       return { ok: true, action: 'created' };
     } catch (err) {
-      // Race-safe: if another webhook delivery won the race, treat as already_exists.
       if (err instanceof Error && /already exists|unique/i.test(err.message)) {
-        this.logger.warn(`user.created ${clerkUserId} — race lost, treating as already_exists`);
         return { ok: true, action: 'already_exists' };
       }
       throw err;
@@ -102,10 +108,8 @@ export class ClerkWebhookService {
       select: { id: true },
     });
     if (!player) {
-      this.logger.warn(`user.deleted ${clerkUserId} — no Player row, nothing to do`);
       return { ok: true, action: 'no_player' };
     }
-    // Soft delete — historical sessions/matches/messages reference this row and must survive.
     await prisma.player.update({
       where: { id: player.id },
       data: { deletedAt: new Date() },

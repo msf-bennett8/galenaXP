@@ -5,7 +5,6 @@ const apiUrl = process.env.API_PUBLIC_URL || process.env.NEXT_PUBLIC_API_URL || 
 const sentryHost = 'https://*.ingest.sentry.io';
 const posthogHost = 'https://us.i.posthog.com';
 
-// Clerk's script and frame hosts
 const clerkScript = 'https://clerk.accounts.dev https://*.clerk.accounts.dev https://*.clerk.com https://js.clerk.com https://challenges.cloudflare.com https://credible-gopher-8043.clerk.accounts.dev';
 const scriptSrc = isDev
   ? `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${clerkScript}`
@@ -23,6 +22,7 @@ const connectSrc = [
   'https://api.clerk.com',
   'https://credible-gopher-8043.clerk.accounts.dev',
   'wss://credible-gopher-8043.clerk.accounts.dev',
+  'https://clerk-telemetry.com',
 ]
   .filter(Boolean)
   .join(' ');

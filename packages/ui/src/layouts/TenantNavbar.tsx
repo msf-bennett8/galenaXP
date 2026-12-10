@@ -51,14 +51,15 @@ export function TenantNavbar() {
 
   const handleSignOut = async () => {
     try {
-      // 1. Clear the staff token cookie
-      await fetch('/api/auth/logout', { method: 'POST' });
-      // 2. Clear the Clerk session
+      // 1. Destroy the Clerk session FIRST
       await signOut();
-      // 3. Redirect
+      // 2. Clear the staff token cookie
+      await fetch('/api/auth/logout', { method: 'POST' });
+      // 3. Hard redirect to login to clear all React state
       window.location.href = '/login';
     } catch (error) {
       console.error('Logout failed', error);
+      window.location.href = '/login';
     }
   };
 
