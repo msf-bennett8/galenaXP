@@ -1,7 +1,6 @@
 'use client';
 
-import { TenantLayout, TenantNavbar, Card } from '@galena-xp/ui';
-import { AppearanceSection } from '@galena-xp/ui/src/settings/AppearanceSection';
+import { TenantLayout, TenantNavbar, Card, AppearanceSection } from '@galena-xp/ui';
 import Link from 'next/link';
 import { Bell, Shield, User, Globe, Lock, AlertTriangle, Laptop } from 'lucide-react';
 

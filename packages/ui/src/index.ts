@@ -13,3 +13,5 @@ export type { BadgeProps } from './badge';
 
 export { Input } from './input';
 export type { InputProps } from './input';
+
+export { AppearanceSection } from './settings/AppearanceSection';
