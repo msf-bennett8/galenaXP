@@ -4,6 +4,7 @@ import { IamService } from './iam.service';
 import { AdminJwtGuard } from './admin-jwt.guard';
 import { CurrentUser } from './current-user.decorator';
 import { RequireRoles, RolesGuard } from './roles.guard';
+import { RequireSuperIdentity, SuperIdentityGuard } from './super-identity.guard';
 import type { AuthUser } from './roles';
 import { prisma } from '@galena-xp/database';
 import { verifyToken } from '@clerk/backend';
@@ -17,6 +18,10 @@ const attendantPinSchema = z.object({
 const superadminLoginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
+});
+
+const switchRoleSchema = z.object({
+  role: z.enum(['player', 'attendant', 'admin', 'superadmin']),
 });
 
 @Controller('iam')
@@ -43,6 +48,14 @@ export class IamController {
     });
   }
 
+  @Post('admin/switch-role')
+  @UseGuards(AdminJwtGuard, SuperIdentityGuard, RolesGuard)
+  @RequireSuperIdentity()
+  async switchRole(@Body() body: unknown, @CurrentUser() caller: AuthUser) {
+    const parsed = switchRoleSchema.parse(body);
+    return this.iam.switchRole(caller, parsed.role);
+  }
+
   @Post('admin/me')
   @UseGuards(AdminJwtGuard, RolesGuard)
   @RequireRoles('admin', 'superadmin')
@@ -51,8 +64,9 @@ export class IamController {
   }
 
   /**
-   * Hit by the Navbar. Returns the caller's role and identity regardless of
-   * whether they authenticated via Clerk (player) or Bearer JWT (staff).
+   * Hit by the navbar. Returns identity for staff (Bearer JWT) or players
+   * (Clerk session). Includes `impersonatingSuper` so the UI can keep the
+   * role switcher visible when a superadmin has switched to a lower role.
    */
   @Post('me')
   async anyAuthenticated(@Req() req: any) {
@@ -60,7 +74,23 @@ export class IamController {
     if (authHeader?.startsWith('Bearer ')) {
       try {
         const user = await this.iam.verifyAnyToken(authHeader.slice(7));
-        return { role: user.role, email: user.email, username: user.email?.split('@')[0] };
+
+        // Determine superadmin identity once, in one place.
+        let impersonatingSuper = user.role === 'superadmin';
+        if (!impersonatingSuper && req.cookies?.['gxp_impersonating_super'] === '1') {
+          const staff = await prisma.staffUser.findFirst({
+            where: { tenantId: user.tenantId, id: user.userId, deletedAt: null },
+            select: { role: true },
+          });
+          impersonatingSuper = staff?.role === 'superadmin';
+        }
+
+        return {
+          role: user.role,
+          email: user.email,
+          username: user.email?.split('@')[0],
+          impersonatingSuper,
+        };
       } catch {
         // fall through to Clerk
       }
@@ -79,7 +109,12 @@ export class IamController {
         });
 
         if (player) {
-          return { role: 'player', email: player.email, username: player.username };
+          return {
+            role: 'player',
+            email: player.email,
+            username: player.username,
+            impersonatingSuper: false,
+          };
         }
       } catch {
         throw new UnauthorizedException('Invalid Clerk session');

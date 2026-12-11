@@ -4,6 +4,7 @@ import { IamService } from './iam.service';
 import { IamController } from './iam.controller';
 import { AdminJwtGuard } from './admin-jwt.guard';
 import { RolesGuard } from './roles.guard';
+import { SuperIdentityGuard } from './super-identity.guard';
 
 @Module({
   imports: [
@@ -15,7 +16,7 @@ import { RolesGuard } from './roles.guard';
     }),
   ],
   controllers: [IamController],
-  providers: [IamService, AdminJwtGuard, RolesGuard],
-  exports: [IamService, JwtModule, AdminJwtGuard, RolesGuard],
+  providers: [IamService, AdminJwtGuard, RolesGuard, SuperIdentityGuard],
+  exports: [IamService, JwtModule, AdminJwtGuard, RolesGuard, SuperIdentityGuard],
 })
 export class IamModule {}

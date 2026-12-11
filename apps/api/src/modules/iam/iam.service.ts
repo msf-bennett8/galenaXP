@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { verify as argonVerify } from 'argon2';
 import { prisma } from '@galena-xp/database';
@@ -10,12 +10,6 @@ const PILOT_TENANT_ID = 'galena-xp-pilot';
 export class IamService {
   constructor(private readonly jwt: JwtService) {}
 
-  /**
-   * Admin/superadmin login. Looks the user up by email in `StaffUser`,
-   * verifies the argon2 `passwordHash`, and mints a JWT carrying the role
-   * from the database row. This makes `admin` and `superadmin` both
-   * issuable from persistence, not env.
-   */
   async adminLogin(input: {
     email: string;
     password: string;
@@ -49,12 +43,6 @@ export class IamService {
     });
   }
 
-  /**
-   * Attendant PIN login. Looks the attendant up by `tenantId + attendantId`,
-   * verifies the argon2 `pinHash`, and mints an 8h JWT with the attendant's
-   * real `id` in `sub` and role `attendant`. One attendant's PIN compromise
-   * does not compromise the shop — each PIN is per-attendant.
-   */
   async attendantLogin(input: {
     attendantId: string;
     pin: string;
@@ -90,11 +78,36 @@ export class IamService {
   }
 
   /**
-   * Retained for backward compatibility. Any caller that already has a
-   * pre-resolved user/role can mint a token without going through the DB.
-   * `/iam/admin/login` and `/iam/attendant/login` no longer use this path
-   * for credential verification — they use DB-backed verification above.
+   * Mint a fresh JWT for the *same* caller with a different effective role.
+   *
+   * Only a `superadmin` can call this (enforced at the controller with
+   * `@RequireRoles('superadmin')`). The minted token is a genuine JWT that
+   * `AdminJwtGuard` verifies normally, so every downstream `@RequireRoles(...)`
+   * check sees the switched role. There is no "sudo" backdoor — the caller
+   * gains nothing beyond the switched role's permissions until they call
+   * this endpoint again with `role: 'superadmin'`.
    */
+  async switchRole(caller: AuthUser, requestedRole: Role): Promise<{ accessToken: string; expiresIn: string }> {
+    if (caller.role !== 'superadmin') {
+      throw new ForbiddenException('Only superadmin can switch roles');
+    }
+
+    const staff = await prisma.staffUser.findFirst({
+      where: { tenantId: caller.tenantId, id: caller.userId, deletedAt: null },
+      select: { id: true, tenantId: true, email: true, role: true },
+    });
+    if (!staff || staff.role !== 'superadmin') {
+      throw new ForbiddenException('Superadmin identity not resolvable');
+    }
+
+    return this.issueAdminToken({
+      userId: staff.id,
+      tenantId: staff.tenantId,
+      role: requestedRole,
+      email: staff.email,
+    });
+  }
+
   async issueAdminToken(input: {
     userId: string;
     tenantId: string;

@@ -5,6 +5,8 @@ import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, C
 import { createApiClient } from '@/lib/api/client';
 
 interface ActiveSession { id: string; stationId: string; startTime: string | null; paymentMethod: string; playerId: string | null; }
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+const STAFF: Role[] = ['attendant', 'admin', 'superadmin'];
 const STATIONS = [
   { id: '01186361-1997-4c83-9f50-dbf69a2595eb', name: 'Station 1' },
   { id: '0c277e80-0a47-4202-8fa9-ef9eb46c3818', name: 'Station 2' },
@@ -15,10 +17,29 @@ export default function SessionsPage() {
   const [sessions, setSessions] = useState<Record<string, ActiveSession | null>>({});
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState<number>(0);
+  const [me, setMe] = useState<{ userId: string; role: Role } | null>(null);
+  const [roleLoaded, setRoleLoaded] = useState(false);
   const buzzedRef = useRef<Record<string, boolean>>({});
   const [announcement, setAnnouncement] = useState('');
 
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const client = createApiClient();
+        const { data } = await client.POST('/api/v1/iam/me');
+        if (active && data && 'role' in data) setMe(data as { userId: string; role: Role });
+      } finally {
+        if (active) setRoleLoaded(true);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const isStaff = me ? STAFF.includes(me.role) : false;
+
   const refresh = useCallback(async () => {
+    if (!isStaff) return;
     const client = createApiClient();
     const next: Record<string, ActiveSession | null> = {};
     for (const st of STATIONS) {
@@ -27,9 +48,9 @@ export default function SessionsPage() {
       next[st.id] = (data as ActiveSession | null) ?? null;
     }
     setSessions(next); setError(null);
-  }, []);
+  }, [isStaff]);
 
-  useEffect(() => { queueMicrotask(() => void refresh()); const t = setInterval(() => void refresh(), 15000); return () => clearInterval(t); }, [refresh]);
+  useEffect(() => { if (!isStaff) return; queueMicrotask(() => void refresh()); const t = setInterval(() => void refresh(), 15000); return () => clearInterval(t); }, [refresh, isStaff]);
   useEffect(() => { const tick = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(tick); }, []);
 
   useEffect(() => {
@@ -53,12 +74,29 @@ export default function SessionsPage() {
   }, [now, sessions]);
 
   async function endSession(stationId: string) {
+    if (!isStaff) return;
     const s = sessions[stationId]; if (!s) return;
     setError(null);
     const client = createApiClient();
     const { error: err } = await client.POST('/api/v1/sessions/end', { body: { sessionId: s.id } });
     if (err) { setError('Failed to end session'); return; }
     await refresh();
+  }
+
+  if (!roleLoaded) {
+    return <TenantLayout navbar={<TenantNavbar />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
+  }
+
+  if (!isStaff) {
+    return (
+      <TenantLayout navbar={<TenantNavbar />} dense>
+        <div className="max-w-xl mx-auto py-16 space-y-4 text-center">
+          <h1 className="text-pos-display font-bold uppercase tracking-tight">Sessions</h1>
+          <p className="text-pos-body text-[var(--textSecondary)]">This screen is for lounge staff. Ask an attendant to view or end your session.</p>
+          <Button variant="outline" size="lg" onClick={() => (window.location.href = '/book')}>Go to Booking</Button>
+        </div>
+      </TenantLayout>
+    );
   }
 
   const paymentVariant = (method: string) => method === 'mpesa' ? 'mpesa' : method === 'cash' ? 'cash' : 'split';
@@ -116,7 +154,6 @@ export default function SessionsPage() {
           </section>
         </div>
 
-        {/* Right Sidebar */}
         <aside className="lg:col-span-4 xl:col-span-3 3xl:col-span-2 4xl:col-span-2 flex flex-col gap-4 3xl:max-w-[360px]">
           <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
             <CardHeader><CardTitle className="text-fluid-lg font-bold">Quick Actions</CardTitle></CardHeader>

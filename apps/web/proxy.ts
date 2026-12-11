@@ -1,8 +1,12 @@
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
+import { clerkMiddleware } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 
-// Clerk v7 deprecation: Use native Next.js pathname check instead of createRouteMatcher
-// We define the public paths explicitly.
+/**
+ * Paths that never require authentication:
+ *   - the landing page (redirects itself)
+ *   - the login aliases and staff/player entry points
+ *   - static assets and Next internals (handled below via regex)
+ */
 const PUBLIC_PATHS = [
   '/',
   '/login',
@@ -15,37 +19,45 @@ const PUBLIC_PATHS = [
 export default clerkMiddleware(async (auth, req) => {
   const { pathname } = req.nextUrl;
 
-  // 1. Allow all API routes (they handle their own auth via tokens/headers)
+  // 1. Always allow API routes; they enforce their own auth.
   if (pathname.startsWith('/api')) {
     return NextResponse.next();
   }
 
-  // 2. Allow public pages and Next.js internals
+  // 2. Always allow public pages, Next internals, and static files.
   if (
     PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`)) ||
     pathname.startsWith('/_next') ||
-    pathname.match(/\.(.*)$/) // Matches static files like favicon.ico, manifest.json
+    pathname.match(/\.(.*)$/)
   ) {
     return NextResponse.next();
   }
 
-  // 3. Protect all other routes (dashboard, settings, etc.)
-  const { userId } = await auth();
-  
-  if (!userId) {
-    // Redirect unauthenticated users to login
-    const loginUrl = new URL('/login', req.url);
-    return NextResponse.redirect(loginUrl);
+  // 3. Staff sessions are managed by the app (gxp_token cookie set by
+  //    /api/auth/login and /api/auth/attendant-login). Clerk middleware
+  //    cannot verify them, so a staff member would otherwise bounce
+  //    /ledger -> /login -> /staff/login forever. Allow the request
+  //    through whenever a staff cookie is present; downstream API calls
+  //    will validate it via /api/proxy + the API's AdminJwtGuard.
+  const staffToken = req.cookies.get('gxp_token')?.value;
+  if (staffToken) {
+    return NextResponse.next();
   }
 
-  return NextResponse.next();
+  // 4. Players authenticate via Clerk. If Clerk has a session, allow.
+  const { userId } = await auth();
+  if (userId) {
+    return NextResponse.next();
+  }
+
+  // 5. Not a staff session, not a Clerk session — send to /login
+  //    (which resolves the correct form: /staff/login or /player/login).
+  return NextResponse.redirect(new URL('/login', req.url));
 });
 
 export const config = {
   matcher: [
-    // Skip Next.js internals and static files
     '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
-    // Always run for API routes
     '/(api|trpc)(.*)',
   ],
 };

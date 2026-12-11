@@ -1,13 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useClerk } from '@clerk/nextjs';
 import {
   Settings, Menu, X, LogOut, Trophy, CalendarDays, Gamepad2,
   HelpCircle, Activity, User, Bell, Search, FileText, Users,
   Shield, Swords, QrCode, Gift, BookOpen, AlertTriangle,
   Briefcase, MessageSquare, PlusCircle, CheckCircle, Wallet, Home,
+  ChevronDown,
 } from 'lucide-react';
 import { Button } from '../button';
 import { Badge } from '../badge';
@@ -73,22 +75,45 @@ const SUPPORT_LEGAL: PanelLink[] = [
   { href: '/legal/refund', label: 'Refund Policy', icon: Shield, roles: ['player', 'attendant', 'admin', 'superadmin'] },
 ];
 
+const ROLE_LABEL: Record<Role, string> = {
+  player: 'Player',
+  attendant: 'Attendant',
+  admin: 'Admin',
+  superadmin: 'Superadmin',
+};
+
+const ALL_ROLES: Role[] = ['player', 'attendant', 'admin', 'superadmin'];
+
 export function TenantNavbar() {
   const [role, setRole] = useState<Role | null>(null);
+  const [impersonatingSuper, setImpersonatingSuper] = useState(false);
   const [username, setUsername] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [rolePickerOpen, setRolePickerOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
   const { signOut } = useClerk();
+  const pathname = usePathname();
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const res = await fetch('/api/v1/iam/me', { method: 'POST' });
+        // Identity is served by the BFF proxy so the httpOnly `gxp_token` cookie
+        // (staff) and the Clerk session (players) are both respected.
+        const res = await fetch('/api/proxy/iam/me', { method: 'POST', credentials: 'same-origin' });
         if (!res.ok) return;
-        const json = (await res.json()) as { role?: Role; email?: string; username?: string };
+        const json = (await res.json()) as {
+          role?: Role;
+          email?: string;
+          username?: string;
+          impersonatingSuper?: boolean;
+        };
         if (active) {
           if (json.role) setRole(json.role);
+          setImpersonatingSuper(json.impersonatingSuper === true);
           setUsername(json.username || json.email?.split('@')[0] || 'undefined');
           setEmail(json.email || '');
         }
@@ -96,6 +121,31 @@ export function TenantNavbar() {
     })();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => { setIsMobileMenuOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setIsMobileMenuOpen(false); return; }
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const focusables = panelRef.current.querySelectorAll<HTMLElement>(
+        'a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    };
+    const prevFocus = document.activeElement as HTMLElement | null;
+    document.addEventListener('keydown', onKey);
+    panelRef.current?.querySelector<HTMLElement>('input, button, a')?.focus();
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      prevFocus?.focus?.();
+    };
+  }, [isMobileMenuOpen]);
 
   const handleSignOut = async () => {
     try {
@@ -105,61 +155,111 @@ export function TenantNavbar() {
     } catch {}
   };
 
+  const handleSwitchRole = async (next: Role) => {
+    if (switching || next === role) return;
+    setSwitching(true);
+    setSwitchError(null);
+    try {
+      const res = await fetch('/api/auth/switch-role', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: next }),
+      });
+      if (!res.ok) {
+        setSwitchError('Failed to switch role');
+        return;
+      }
+      window.location.reload();
+    } catch {
+      setSwitchError('Failed to switch role');
+    } finally {
+      setSwitching(false);
+      setRolePickerOpen(false);
+    }
+  };
+
   const visiblePrimary = PRIMARY_LINKS.filter(l => !role || l.roles.includes(role));
   const primaryInlineMid = visiblePrimary.slice(0, PRIMARY_INLINE_MD_LIMIT);
 
-  const roleBadge = role ? role.charAt(0).toUpperCase() + role.slice(1) : 'Guest';
+  const showSwitcher = role === 'superadmin' || impersonatingSuper;
 
-  const renderPanelLink = (l: PanelLink) => (
-    <Link
-      key={l.href}
-      href={l.href}
-      onClick={() => setIsMobileMenuOpen(false)}
-      className="flex items-center gap-3 p-2 rounded-md hover:bg-[hsl(var(--secondary))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
-    >
-      <l.icon className="h-4 w-4" />
-      <span className="text-fluid-sm">{l.label}</span>
-    </Link>
-  );
+  const renderPanelLink = (l: PanelLink) => {
+    const isActive = pathname === l.href || (l.href !== '/' && pathname.startsWith(l.href));
+    return (
+      <Link
+        key={l.href}
+        href={l.href}
+        onClick={() => setIsMobileMenuOpen(false)}
+        aria-current={isActive ? 'page' : undefined}
+        className={[
+          'flex items-center gap-3 p-2 rounded-md transition-colors',
+          isActive
+            ? 'bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))]'
+            : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))]',
+        ].join(' ')}
+      >
+        <l.icon className="h-4 w-4" />
+        <span className="text-fluid-sm">{l.label}</span>
+      </Link>
+    );
+  };
 
   return (
     <>
       <header className="sticky top-0 z-40 w-full border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur-md">
         <div className="w-full px-4 sm:px-6 lg:px-8 3xl:px-12 flex items-center justify-between h-16 gap-4">
-          <Link href="/" className="flex items-center">
+          <Link href="/" className="flex items-center" aria-label="Galena XP home">
             <GalenaXPLogo className="text-fluid-xl" />
           </Link>
 
           <nav className="hidden md:flex xl:hidden items-center gap-6" aria-label="Main">
-            {primaryInlineMid.map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="text-fluid-sm font-medium text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors"
-              >
-                {l.label}
-              </Link>
-            ))}
+            {primaryInlineMid.map((l) => {
+              const isActive = pathname === l.href;
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={[
+                    'text-fluid-sm font-medium transition-colors',
+                    isActive
+                      ? 'text-[hsl(var(--primary))]'
+                      : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]',
+                  ].join(' ')}
+                >
+                  {l.label}
+                </Link>
+              );
+            })}
           </nav>
 
           <nav className="hidden xl:flex items-center gap-6" aria-label="Main">
-            {visiblePrimary.map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="text-fluid-sm font-medium text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors"
-              >
-                {l.label}
-              </Link>
-            ))}
+            {visiblePrimary.map((l) => {
+              const isActive = pathname === l.href;
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={[
+                    'text-fluid-sm font-medium transition-colors',
+                    isActive
+                      ? 'text-[hsl(var(--primary))]'
+                      : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]',
+                  ].join(' ')}
+                >
+                  {l.label}
+                </Link>
+              );
+            })}
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-4">
-            <Link href="/notifications" className="p-2 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]">
+            <Link href="/notifications" className="p-2 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]" aria-label="Notifications">
               <Bell className="h-5 w-5" />
             </Link>
 
-            <Link href="/settings" className="hidden sm:flex items-center gap-2 p-1 rounded-full hover:bg-[hsl(var(--secondary))]">
+            <Link href="/settings" className="hidden sm:flex items-center gap-2 p-1 rounded-full hover:bg-[hsl(var(--secondary))]" aria-label="Settings">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[hsl(var(--primary))]/20 text-[hsl(var(--primary))]">
                 <User className="h-4 w-4" />
               </div>
@@ -190,16 +290,84 @@ export function TenantNavbar() {
         <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" id="tenant-nav-panel" aria-label="Navigation panel">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsMobileMenuOpen(false)} />
 
-          <div className="relative w-full max-w-[380px] h-full bg-[hsl(var(--background))] shadow-2xl flex flex-col">
+          <div ref={panelRef} className="relative w-full max-w-[380px] h-full bg-[hsl(var(--background))] shadow-2xl flex flex-col">
             <div className="p-4 border-b border-[hsl(var(--border))] flex items-center justify-between">
               <h2 className="text-fluid-lg font-semibold text-[hsl(var(--foreground))]">Navigation</h2>
               <button
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="p-2 hover:bg-[hsl(var(--secondary))] rounded-md"
+                className="p-2 hover:bg-[hsl(var(--secondary))] rounded-md focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
                 aria-label="Close navigation panel"
               >
                 <X className="h-5 w-5" />
               </button>
+            </div>
+
+            <div className="p-4 border-b border-[hsl(var(--border))]">
+              <div className="flex items-start gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--primary))]/20 text-[hsl(var(--primary))] text-fluid-base font-bold">
+                  {(username || 'G').charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-fluid-sm font-semibold text-[hsl(var(--foreground))] truncate">
+                    {username || 'Guest'}
+                  </div>
+                  <div className="text-fluid-xs text-[hsl(var(--muted-foreground))] truncate">
+                    {email || 'not signed in'}
+                  </div>
+                  <div className="mt-2 relative inline-block">
+                    {showSwitcher ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setRolePickerOpen((v) => !v)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] px-2.5 py-1 text-fluid-xs font-medium uppercase tracking-wider text-[hsl(var(--foreground))] hover:bg-[hsl(var(--secondary))]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                          aria-haspopup="listbox"
+                          aria-expanded={rolePickerOpen}
+                          aria-label="Switch active role"
+                          disabled={switching}
+                        >
+                          {role ? ROLE_LABEL[role] : 'Guest'}
+                          <ChevronDown className="h-3 w-3" />
+                        </button>
+                        {rolePickerOpen && (
+                          <ul
+                            role="listbox"
+                            aria-label="Choose role"
+                            className="absolute z-10 mt-1 w-40 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] shadow-lg py-1"
+                          >
+                            {ALL_ROLES.map((r) => (
+                              <li key={r} role="option" aria-selected={r === role}>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleSwitchRole(r)}
+                                  disabled={switching || r === role}
+                                  className={[
+                                    'w-full text-left px-3 py-1.5 text-fluid-xs uppercase tracking-wider',
+                                    r === role
+                                      ? 'text-[hsl(var(--primary))] font-semibold'
+                                      : 'text-[hsl(var(--foreground))] hover:bg-[hsl(var(--secondary))]',
+                                  ].join(' ')}
+                                >
+                                  {ROLE_LABEL[r]}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </>
+                    ) : (
+                      <Badge variant="muted" className="uppercase tracking-wider">
+                        {role ? ROLE_LABEL[role] : 'Guest'}
+                      </Badge>
+                    )}
+                  </div>
+                  {switchError && (
+                    <div role="alert" className="mt-1 text-fluid-xs text-[hsl(var(--destructive))]">
+                      {switchError}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="px-4 py-3 border-b border-[hsl(var(--border))]">
@@ -219,17 +387,26 @@ export function TenantNavbar() {
             <div className="flex-1 overflow-y-auto p-4 space-y-6">
               <div className="space-y-1">
                 <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Navigation</h4>
-                {visiblePrimary.map(l => (
-                  <Link
-                    key={l.href}
-                    href={l.href}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="flex items-center gap-3 p-2 rounded-md hover:bg-[hsl(var(--secondary))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
-                  >
-                    <l.icon className="h-4 w-4" />
-                    <span className="text-fluid-sm">{l.label}</span>
-                  </Link>
-                ))}
+                {visiblePrimary.map(l => {
+                  const isActive = pathname === l.href;
+                  return (
+                    <Link
+                      key={l.href}
+                      href={l.href}
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={[
+                        'flex items-center gap-3 p-2 rounded-md transition-colors',
+                        isActive
+                          ? 'bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))]'
+                          : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))]',
+                      ].join(' ')}
+                    >
+                      <l.icon className="h-4 w-4" />
+                      <span className="text-fluid-sm">{l.label}</span>
+                    </Link>
+                  );
+                })}
               </div>
 
               <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
@@ -256,23 +433,17 @@ export function TenantNavbar() {
             </div>
 
             <div className="p-4 border-t border-[hsl(var(--border))] space-y-2">
-              <div className="flex items-center gap-2 px-2 pb-2">
-                 <span className="text-fluid-sm font-medium text-[hsl(var(--foreground))] truncate flex-1">
-                    {username || 'undefined'}
-                 </span>
-                 <Bell className="h-4 w-4 text-[hsl(var(--muted-foreground))]" />
-              </div>
               <Link
                 href="/settings"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="flex items-center gap-3 p-2 rounded-md hover:bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))] font-medium"
+                className="flex items-center gap-3 p-2 rounded-md hover:bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))] font-medium focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
               >
                 <Settings className="h-4 w-4" />
                 Settings
               </Link>
               <button
                 onClick={handleSignOut}
-                className="flex items-center w-full gap-3 p-2 rounded-md hover:bg-[hsl(var(--destructive))]/10 text-[hsl(var(--destructive))] font-medium"
+                className="flex items-center w-full gap-3 p-2 rounded-md hover:bg-[hsl(var(--destructive))]/10 text-[hsl(var(--destructive))] font-medium focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
               >
                 <LogOut className="h-4 w-4" />
                 Sign out

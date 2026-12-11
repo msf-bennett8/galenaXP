@@ -5,20 +5,20 @@ import { auth } from '@clerk/nextjs/server';
 export default async function Home() {
   const cookieStore = await cookies();
   const staffToken = cookieStore.get('gxp_token')?.value;
-  
-  // 1. Check if the user is authenticated via Clerk (Player)
-  const { userId } = await auth();
 
-  // 2. If they are a staff member (gxp_token exists), send to staff ledger
+  // 1. Staff member (admin / superadmin / attendant) — cookie is present.
   if (staffToken) {
     redirect('/ledger');
   }
 
-  // 3. If they are a Clerk player, send to the player dashboard/home
+  // 2. Player — Clerk session is present.
+  const { userId } = await auth();
   if (userId) {
-    redirect('/bookings'); // Or wherever the player home is
+    redirect('/bookings');
   }
 
-  // 4. If neither, send to login
-  redirect('/login');
+  // 3. Anonymous — default to the staff login. The player login lives at
+  //    /login and is only reached via the "Register / Sign in as player"
+  //    links on the auth screen or via a shared booking link.
+  redirect('/staff/login');
 }

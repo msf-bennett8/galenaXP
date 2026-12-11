@@ -1,19 +1,39 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, Button, Input, Badge } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
 import { useDraft } from '@/lib/hooks/useDraft';
 
 interface VerifiedBooking { bookingId: string; playerId: string; stationId: string; scheduledStart: string; status: string; ticketIssuedAt: string; }
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+const STAFF: Role[] = ['attendant', 'admin', 'superadmin'];
 const INITIAL_DRAFT = { uuidV7: '', signature: '' };
 
 export default function BookingsPage() {
   const { state, update, clear, loaded } = useDraft('booking-verify', INITIAL_DRAFT);
+  const [me, setMe] = useState<{ userId: string; role: Role } | null>(null);
+  const [roleLoaded, setRoleLoaded] = useState(false);
   const [verified, setVerified] = useState<VerifiedBooking | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmingPayment, setConfirmingPayment] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const client = createApiClient();
+        const { data } = await client.POST('/api/v1/iam/me');
+        if (active && data && 'role' in data) {
+          setMe(data as { userId: string; role: Role });
+        }
+      } finally {
+        if (active) setRoleLoaded(true);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
 
   async function verify() {
     setError(null); setVerified(null); setBusy(true);
@@ -36,6 +56,26 @@ export default function BookingsPage() {
       if (payErr) { setError('Session started, but payment marking failed.'); return; }
       await clear(); setVerified(null); setConfirmingPayment(false);
     } finally { setBusy(false); }
+  }
+
+  if (!roleLoaded) {
+    return <TenantLayout navbar={<TenantNavbar />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
+  }
+
+  const isStaff = me ? STAFF.includes(me.role) : false;
+
+  if (!isStaff) {
+    return (
+      <TenantLayout navbar={<TenantNavbar />} dense>
+        <div className="max-w-xl mx-auto py-16 space-y-4 text-center">
+          <h1 className="text-pos-display font-bold uppercase tracking-tight">Verify Booking</h1>
+          <p className="text-pos-body text-[var(--textSecondary)]">
+            This screen is for lounge staff. Ask an attendant to verify your ticket at the counter.
+          </p>
+          <Button variant="outline" size="lg" onClick={() => (window.location.href = '/book')}>Go to Booking</Button>
+        </div>
+      </TenantLayout>
+    );
   }
 
   return (
@@ -91,7 +131,6 @@ export default function BookingsPage() {
           )}
         </div>
 
-        {/* Right Sidebar - Fills space */}
         <aside className="lg:col-span-5 xl:col-span-4 3xl:col-span-3 4xl:col-span-3 flex flex-col gap-4 3xl:max-w-[360px]">
           <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
             <CardHeader><CardTitle className="text-fluid-lg font-bold">Booking Guide</CardTitle></CardHeader>

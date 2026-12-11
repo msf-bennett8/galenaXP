@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, Badge } from '@galena-xp/ui';
+import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, Badge, Button } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
 import { StationCard } from '../_components/StationCard';
 
 interface Station { id: string; name: string; status: string; }
 interface ActiveSession { id: string; stationId: string; startTime: string | null; paymentMethod: string; playerId: string | null; }
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+const STAFF: Role[] = ['attendant', 'admin', 'superadmin'];
 
 const STATION_IDS = [
   { id: '01186361-1997-4c83-9f50-dbf69a2595eb', name: 'Station 1' },
@@ -18,8 +20,27 @@ export default function LedgerPage() {
   const [stations] = useState<Station[]>(STATION_IDS.map((s) => ({ ...s, status: 'available' })));
   const [activeSessions, setActiveSessions] = useState<Record<string, ActiveSession | null>>({});
   const [error, setError] = useState<string | null>(null);
+  const [me, setMe] = useState<{ userId: string; role: Role } | null>(null);
+  const [roleLoaded, setRoleLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const client = createApiClient();
+        const { data } = await client.POST('/api/v1/iam/me');
+        if (active && data && 'role' in data) setMe(data as { userId: string; role: Role });
+      } finally {
+        if (active) setRoleLoaded(true);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const isStaff = me ? STAFF.includes(me.role) : false;
 
   const refresh = useCallback(async () => {
+    if (!isStaff) return;
     const client = createApiClient();
     const next: Record<string, ActiveSession | null> = {};
     for (const station of stations) {
@@ -31,15 +52,17 @@ export default function LedgerPage() {
     }
     setError(null);
     setActiveSessions(next);
-  }, [stations]);
+  }, [stations, isStaff]);
 
   useEffect(() => {
+    if (!isStaff) return;
     queueMicrotask(() => void refresh());
     const interval = setInterval(() => void refresh(), 15000);
     return () => clearInterval(interval);
-  }, [refresh]);
+  }, [refresh, isStaff]);
 
   async function handleAction(stationId: string, action: 'match' | 'hour') {
+    if (!isStaff) return;
     setError(null);
     const client = createApiClient();
     const amountCents = action === 'match' ? 4000 : 20000;
@@ -53,12 +76,27 @@ export default function LedgerPage() {
     await refresh();
   }
 
+  if (!roleLoaded) {
+    return <TenantLayout navbar={<TenantNavbar />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
+  }
+
+  if (!isStaff) {
+    return (
+      <TenantLayout navbar={<TenantNavbar />} dense>
+        <div className="max-w-xl mx-auto py-16 space-y-4 text-center">
+          <h1 className="text-pos-display font-bold uppercase tracking-tight">Pilot Ledger</h1>
+          <p className="text-pos-body text-[var(--textSecondary)]">This screen is for lounge staff. Ask an attendant to start your session at the counter.</p>
+          <Button variant="outline" size="lg" onClick={() => (window.location.href = '/book')}>Go to Booking</Button>
+        </div>
+      </TenantLayout>
+    );
+  }
+
   const activeCount = Object.values(activeSessions).filter(Boolean).length;
 
   return (
     <TenantLayout navbar={<TenantNavbar />} dense>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
-        {/* Main Control Area */}
         <div className="lg:col-span-8 xl:col-span-9 3xl:col-span-10 4xl:col-span-10 space-y-6 flex flex-col">
           <header className="space-y-1">
             <h1 className="text-pos-display font-bold uppercase tracking-tight">Pilot Ledger</h1>
@@ -74,7 +112,6 @@ export default function LedgerPage() {
           </section>
         </div>
 
-        {/* Sidebar */}
         <aside className="lg:col-span-4 xl:col-span-3 3xl:col-span-2 4xl:col-span-2 flex flex-col gap-4 3xl:max-w-[360px]">
           <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
             <CardHeader>

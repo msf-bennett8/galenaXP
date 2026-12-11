@@ -1,10 +1,58 @@
-'use client';
-
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { TenantLayout, TenantNavbar, Card, AppearanceSection } from '@galena-xp/ui';
 import Link from 'next/link';
-import { Bell, Shield, User, Globe, Lock, AlertTriangle, Laptop } from 'lucide-react';
+import { Bell } from 'lucide-react';
 
-export default function SettingsPage() {
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+const ROLE_LABEL: Record<Role, string> = {
+  player: 'Player',
+  attendant: 'Attendant',
+  admin: 'Admin',
+  superadmin: 'Superadmin',
+};
+
+const API_BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
+
+interface Identity {
+  userId: string;
+  role: Role;
+  email?: string;
+  username?: string;
+}
+
+async function fetchIdentity(): Promise<Identity | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get('gxp_token')?.value;
+  if (!token) return null;
+
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/iam/me`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as Identity;
+  } catch {
+    return null;
+  }
+}
+
+export default async function SettingsPage() {
+  const identity = await fetchIdentity();
+  if (!identity) {
+    redirect('/staff/login');
+  }
+
+  const displayName = identity.username || identity.email?.split('@')[0] || 'Account';
+  const initials = displayName.slice(0, 2).toUpperCase();
+  const roleLabel = ROLE_LABEL[identity.role];
+  const emailLabel = identity.email ?? 'not signed in';
+
   return (
     <TenantLayout navbar={<TenantNavbar />} dense>
       <div className="max-w-4xl mx-auto py-8 space-y-6">
@@ -16,7 +64,6 @@ export default function SettingsPage() {
           </p>
         </header>
 
-        {/* Profile Section */}
         <Card className="rounded-xl border border-[hsl(var(--border))]/60 bg-[hsl(var(--card))]/40 p-5 sm:p-6">
           <div className="mb-4">
             <h2 className="text-lg font-semibold text-[hsl(var(--foreground))]">Profile</h2>
@@ -24,14 +71,14 @@ export default function SettingsPage() {
           </div>
           <div className="flex items-start gap-4">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[hsl(var(--primary))]/20 text-xl font-bold text-[hsl(var(--primary))]">
-              XP
+              {initials}
             </div>
             <div className="space-y-1">
-              <h3 className="text-base font-semibold text-[hsl(var(--foreground))]">Superadmin Account</h3>
-              <p className="text-sm text-[hsl(var(--muted-foreground))]">admin@galenaxp.com</p>
+              <h3 className="text-base font-semibold text-[hsl(var(--foreground))]">{displayName}</h3>
+              <p className="text-sm text-[hsl(var(--muted-foreground))]">{emailLabel}</p>
               <div className="flex items-center gap-2 mt-2">
                 <span className="inline-flex items-center rounded-full border border-[hsl(var(--border))]/60 bg-[hsl(var(--secondary))]/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-[hsl(var(--muted-foreground))]">
-                  Superadmin
+                  {roleLabel}
                 </span>
               </div>
             </div>
@@ -44,7 +91,6 @@ export default function SettingsPage() {
 
         <AppearanceSection />
 
-        {/* Language Section */}
         <Card className="rounded-xl border border-[hsl(var(--border))]/60 bg-[hsl(var(--card))]/40 p-5 sm:p-6">
           <div className="mb-4">
             <h2 className="text-lg font-semibold text-[hsl(var(--foreground))]">Language</h2>
@@ -60,94 +106,63 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        {/* Notifications Section */}
         <Card className="rounded-xl border border-[hsl(var(--border))]/60 bg-[hsl(var(--card))]/40 p-5 sm:p-6">
           <div className="mb-4">
             <h2 className="text-lg font-semibold text-[hsl(var(--foreground))]">Notifications</h2>
             <p className="text-sm text-[hsl(var(--muted-foreground))]">Choose how we reach you. Channels, categories, and per-project overrides.</p>
           </div>
-          <Link
-            href="/settings/notifications"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-[hsl(var(--primary))] px-4 py-2 text-sm font-medium text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90"
-          >
+          <Link href="/settings/notifications" className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-[hsl(var(--primary))] px-4 py-2 text-sm font-medium text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90">
             <Bell className="h-4 w-4" aria-hidden />
             Manage notification preferences
           </Link>
         </Card>
 
-        {/* Privacy Section */}
         <Card className="rounded-xl border border-[hsl(var(--border))]/60 bg-[hsl(var(--card))]/40 p-5 sm:p-6">
-           <div className="mb-4">
+          <div className="mb-4">
             <h2 className="text-lg font-semibold text-[hsl(var(--foreground))]">Privacy</h2>
             <p className="text-sm text-[hsl(var(--muted-foreground))]">Control your data. Some actions will require email confirmation when they ship.</p>
           </div>
           <div className="space-y-4">
-             <div className="flex items-center justify-between">
-               <div>
-                  <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Download my data</p>
-                  <p className="text-xs text-[hsl(var(--muted-foreground))]">Get a copy of everything we store about you.</p>
-               </div>
-               <button disabled className="inline-flex min-h-[40px] items-center rounded-md border border-[hsl(var(--border))] px-4 py-2 text-sm font-medium opacity-50">Request export</button>
-             </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Download my data</p>
+                <p className="text-xs text-[hsl(var(--muted-foreground))]">Get a copy of everything we store about you.</p>
+              </div>
+              <button disabled className="inline-flex min-h-[40px] items-center rounded-md border border-[hsl(var(--border))] px-4 py-2 text-sm font-medium opacity-50">Request export</button>
+            </div>
           </div>
         </Card>
 
-        {/* Sessions Section */}
         <Card className="rounded-xl border border-[hsl(var(--border))]/60 bg-[hsl(var(--card))]/40 p-5 sm:p-6">
-           <div className="mb-4">
+          <div className="mb-4">
             <h2 className="text-lg font-semibold text-[hsl(var(--foreground))]">Active sessions</h2>
             <p className="text-sm text-[hsl(var(--muted-foreground))]">Devices currently signed in to your account. Coming soon.</p>
           </div>
-           <div className="rounded-md border border-dashed border-[hsl(var(--border))] p-6 text-center text-sm text-[hsl(var(--muted-foreground))]">
-             Session management will appear here once the tracking service is online.
+          <div className="rounded-md border border-dashed border-[hsl(var(--border))] p-6 text-center text-sm text-[hsl(var(--muted-foreground))]">
+            Session management will appear here once the tracking service is online.
           </div>
         </Card>
 
-        {/* Security Section */}
         <Card className="rounded-xl border border-[hsl(var(--border))]/60 bg-[hsl(var(--card))]/40 p-5 sm:p-6">
-           <div className="mb-4">
+          <div className="mb-4">
             <h2 className="text-lg font-semibold text-[hsl(var(--foreground))]">Security</h2>
             <p className="text-sm text-[hsl(var(--muted-foreground))]">Keep your account safe. Password changes go through the standard reset flow.</p>
           </div>
-           <div className="space-y-4">
-             <div className="flex items-center justify-between">
-               <div>
-                  <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Change password</p>
-                  <p className="text-xs text-[hsl(var(--muted-foreground))]">We'll email you a secure reset link.</p>
-               </div>
-               <button className="inline-flex min-h-[40px] items-center rounded-md border border-[hsl(var(--border))] px-4 py-2 text-sm font-medium">Send reset link</button>
-             </div>
-             <div className="flex items-center justify-between opacity-50">
-               <div>
-                  <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Two-factor authentication</p>
-                  <p className="text-xs text-[hsl(var(--muted-foreground))]">Add a second layer of security.</p>
-               </div>
-               <span className="text-[10px] font-semibold tracking-widest text-[hsl(var(--muted-foreground))]">COMING SOON</span>
-             </div>
-          </div>
-        </Card>
-
-        {/* Danger Zone Section */}
-        <Card className="rounded-xl border border-[hsl(var(--destructive))]/40 bg-[hsl(var(--card))]/40 p-5 sm:p-6">
-           <div className="mb-4">
-            <h2 className="text-lg font-semibold text-[hsl(var(--destructive))]">Danger zone</h2>
-            <p className="text-sm text-[hsl(var(--muted-foreground))]">Actions that affect your account's existence. Proceed with care.</p>
-          </div>
-           <div className="space-y-4">
-             <div className="flex items-center justify-between">
-               <div>
-                  <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Sign out everywhere</p>
-                  <p className="text-xs text-[hsl(var(--muted-foreground))]">End this session and return to the marketing site.</p>
-               </div>
-               <button className="inline-flex min-h-[40px] items-center rounded-md border border-[hsl(var(--border))] px-4 py-2 text-sm font-medium">Sign out</button>
-             </div>
-             <div className="flex items-center justify-between opacity-50">
-               <div>
-                  <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Delete account</p>
-                  <p className="text-xs text-[hsl(var(--muted-foreground))]">Permanently remove your account and all associated data.</p>
-               </div>
-               <span className="text-[10px] font-semibold tracking-widest text-[hsl(var(--muted-foreground))]">COMING SOON</span>
-             </div>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Change password</p>
+                <p className="text-xs text-[hsl(var(--muted-foreground))]">We'll email you a secure reset link.</p>
+              </div>
+              <button className="inline-flex min-h-[40px] items-center rounded-md border border-[hsl(var(--border))] px-4 py-2 text-sm font-medium">Send reset link</button>
+            </div>
+            <div className="flex items-center justify-between opacity-50">
+              <div>
+                <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Two-factor authentication</p>
+                <p className="text-xs text-[hsl(var(--muted-foreground))]">Coming soon.</p>
+              </div>
+              <button disabled className="inline-flex min-h-[40px] items-center rounded-md border border-[hsl(var(--border))] px-4 py-2 text-sm font-medium">Enable</button>
+            </div>
           </div>
         </Card>
       </div>

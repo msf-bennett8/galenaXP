@@ -10,6 +10,8 @@ import { toCsv, downloadCsv, type CsvColumn } from '@/lib/csv';
 interface ShiftReport { id: string; openingFloat: number; mpesaTotal: number; cashTotal: number; expenses: number; expectedTotal: number; actualTotal: number; variance: number; status: string; }
 interface GhostSession { sessionId: string; stationId: string; startTime: string | null; endTime: string | null; paymentMethod: string; }
 type Step = 1 | 2 | 3;
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+const STAFF: Role[] = ['attendant', 'admin', 'superadmin'];
 
 const toCents = (ksh: string) => Math.round(Number(ksh || '0') * 100);
 const INITIAL = { openingFloat: '1000', mpesaTotal: '0', cashTotal: '0', expenses: '0', actualTotal: '' };
@@ -26,36 +28,42 @@ export default function ReconcilePage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [role, setRole] = useState<'admin' | 'superadmin' | null>(null);
+  const [role, setRole] = useState<Role | null>(null);
+  const [roleLoaded, setRoleLoaded] = useState(false);
   const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const client = createApiClient();
+        const { data } = await client.POST('/api/v1/iam/me');
+        if (active && data && 'role' in data) setRole((data as { role: Role }).role);
+      } finally {
+        if (active) setRoleLoaded(true);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const isStaff = role ? STAFF.includes(role) : false;
 
   const expectedCents = useMemo(() => computeExpectedTotal(toCents(state.openingFloat), toCents(state.mpesaTotal), toCents(state.cashTotal), toCents(state.expenses)), [state]);
   const actualCents = useMemo(() => toCents(state.actualTotal), [state.actualTotal]);
   const varianceCents = useMemo(() => (state.actualTotal ? computeVariance(expectedCents, actualCents) : 0), [expectedCents, actualCents, state.actualTotal]);
 
   const loadGhosts = useCallback(async () => {
+    if (!isStaff) return;
     const client = createApiClient();
     const { data } = await client.GET('/api/v1/reconciliation/ghost-sessions');
     if (data) setGhosts(data as GhostSession[]);
-  }, []);
+  }, [isStaff]);
 
-  useEffect(() => { if (step === 3) queueMicrotask(() => void loadGhosts()); }, [step, loadGhosts]);
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      const client = createApiClient();
-      const { data } = await client.POST('/api/v1/iam/admin/me');
-      if (active && data && 'role' in data) {
-        const r = (data as { role: string }).role;
-        if (r === 'admin' || r === 'superadmin') setRole(r);
-      }
-    })();
-    return () => { active = false; };
-  }, []);
+  useEffect(() => { if (step === 3 && isStaff) queueMicrotask(() => void loadGhosts()); }, [step, loadGhosts, isStaff]);
 
   async function exportRecentShifts() {
     try {
+      setExporting(true);
       const client = createApiClient();
       const { data, error: err } = await client.GET('/api/v1/reconciliation/recent');
       if (err || !data) { setError('Failed to load shift history.'); return; }
@@ -79,6 +87,7 @@ export default function ReconcilePage() {
   function goBack() { setError(null); if (step === 2) setStep(1); else if (step === 3) setStep(2); }
 
   async function submitShift() {
+    if (!isStaff) return;
     setError(null); setBusy(true);
     try {
       const result = await mutate<ShiftReport>('/api/v1/reconciliation/close-shift', 'POST', {
@@ -88,6 +97,21 @@ export default function ReconcilePage() {
       else if ('queued' in result && result.queued) { setQueued(true); setConfirming(false); await clear(); setStep(1); }
       else if ('error' in result) { setError(result.error); setConfirming(false); }
     } finally { setBusy(false); }
+  }
+
+  if (!roleLoaded) {
+    return <TenantLayout navbar={<TenantNavbar />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
+  }
+
+  if (!isStaff) {
+    return (
+      <TenantLayout navbar={<TenantNavbar />} dense>
+        <div className="max-w-xl mx-auto py-16 space-y-4 text-center">
+          <h1 className="text-pos-display font-bold uppercase tracking-tight">Close Shift</h1>
+          <p className="text-pos-body text-[var(--textSecondary)]">This screen is for lounge staff. Ask an attendant to close the shift.</p>
+        </div>
+      </TenantLayout>
+    );
   }
 
   const varianceLabel = !state.actualTotal ? '—' : varianceCents === 0 ? 'Balanced' : varianceCents > 0 ? `Short by KSh ${(varianceCents / 100).toFixed(2)}` : `Over by KSh ${(Math.abs(varianceCents) / 100).toFixed(2)}`;
@@ -171,7 +195,6 @@ export default function ReconcilePage() {
           {queued && <div role="status" className="rounded-lg border border-[hsl(var(--pos-station-maintenance))]/50 bg-[hsl(var(--pos-station-maintenance))]/10 px-4 py-3 text-sm text-[hsl(var(--pos-station-maintenance))]">Offline — shift queued. It will sync automatically when the connection returns.</div>}
         </div>
 
-        {/* Right Sidebar - Fills space */}
         <aside className="lg:col-span-5 xl:col-span-4 3xl:col-span-3 4xl:col-span-3 flex flex-col gap-4 3xl:max-w-[360px]">
           <Card className="bg-[hsl(var(--card))] border-[hsl(var(--border))] flex-1">
             <CardHeader className="border-b border-[hsl(var(--border))] pb-4">
@@ -215,7 +238,7 @@ export default function ReconcilePage() {
 
       {report && (
         <div role="dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <Card className={`w-full max-w-lg bg-[hsl(var(--card))] border-[hsl(var(--border))]`}>
+          <Card className="w-full max-w-lg bg-[hsl(var(--card))] border-[hsl(var(--border))]">
             <CardHeader className="border-b border-[hsl(var(--border))] pb-4">
               <CardTitle className="text-lg font-semibold flex justify-between text-[hsl(var(--foreground))]">
                 <span>Shift {report.status}</span>
