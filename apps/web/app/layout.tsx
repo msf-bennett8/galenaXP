@@ -57,9 +57,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ClerkProvider
           publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
           appearance={{
-            cssLayerName: 'clerk',
             variables: {
+              colorPrimary: 'hsl(var(--primary))',
+              colorBackground: 'hsl(var(--background))',
+              colorText: 'hsl(var(--foreground))',
+              colorTextSecondary: 'hsl(var(--muted-foreground))',
+              colorInputBackground: 'hsl(var(--background))',
+              colorInputText: 'hsl(var(--foreground))',
+              colorDanger: 'hsl(var(--destructive))',
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+              borderRadius: '0.375rem',
             },
           }}
         >

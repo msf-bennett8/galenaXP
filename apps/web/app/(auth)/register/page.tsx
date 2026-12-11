@@ -12,13 +12,11 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('');
-  
   const [pendingVerification, setPendingVerification] = useState(false);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const router = useRouter();
 
-  // Step 1: Create the user and send email verification
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLoaded) return;
@@ -29,9 +27,8 @@ export default function RegisterPage() {
         emailAddress: email,
         password,
         username,
-        unsafeMetadata: { phone }, // <--- This securely passes the phone to your webhook
+        unsafeMetadata: { phone },
       });
-
       await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
       setPendingVerification(true);
     } catch (err: any) {
@@ -39,7 +36,6 @@ export default function RegisterPage() {
     }
   };
 
-  // Step 2: Verify the email code
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLoaded) return;
@@ -58,10 +54,9 @@ export default function RegisterPage() {
     }
   };
 
-  // --- Render Verification Screen ---
   if (pendingVerification) {
     return (
-      <Card className="w-full border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur-md shadow-xl">
+      <Card className="w-full border-[hsl(var(--border))]/50 bg-[hsl(var(--background))]/60 backdrop-blur-xl shadow-2xl">
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="text-fluid-2xl font-bold tracking-tight">Verify your email</CardTitle>
           <p className="text-fluid-sm text-[hsl(var(--muted-foreground))]">
@@ -87,9 +82,8 @@ export default function RegisterPage() {
     );
   }
 
-  // --- Render Registration Screen ---
   return (
-    <Card className="w-full border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur-md shadow-xl">
+    <Card className="w-full border-[hsl(var(--border))]/50 bg-[hsl(var(--background))]/60 backdrop-blur-xl shadow-2xl">
       <CardHeader className="space-y-1 text-center">
         <CardTitle className="text-fluid-2xl font-bold tracking-tight">Create an Account</CardTitle>
         <p className="text-fluid-sm text-[hsl(var(--muted-foreground))]">
@@ -100,41 +94,19 @@ export default function RegisterPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="text-fluid-sm font-medium text-[hsl(var(--foreground))]">Username</label>
-            <Input
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="player_one"
-              required
-            />
+            <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="player_one" required />
           </div>
           <div>
             <label className="text-fluid-sm font-medium text-[hsl(var(--foreground))]">Email</label>
-            <Input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              required
-            />
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
           </div>
           <div>
             <label className="text-fluid-sm font-medium text-[hsl(var(--foreground))]">Phone Number (for M-Pesa)</label>
-            <Input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+254 7XX XXX XXX"
-              required
-            />
+            <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+254 7XX XXX XXX" required />
           </div>
           <div>
             <label className="text-fluid-sm font-medium text-[hsl(var(--foreground))]">Password</label>
-            <Input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
           
           {error && <p className="text-fluid-sm text-[hsl(var(--destructive))]">{error}</p>}
@@ -146,7 +118,7 @@ export default function RegisterPage() {
           </p>
         </form>
       </CardContent>
-      <CardFooter className="flex justify-center border-t border-[hsl(var(--border))] p-4">
+      <CardFooter className="flex justify-center border-t border-[hsl(var(--border))]/50 p-4">
         <p className="text-fluid-sm text-[hsl(var(--muted-foreground))]">
           Already have an account?{' '}
           <Link href="/login" className="text-[hsl(var(--primary))] hover:underline font-medium">

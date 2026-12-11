@@ -11,12 +11,10 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  
   const [needsVerification, setNeedsVerification] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
 
-  // Step 1: Submit Email/Password
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLoaded) return;
@@ -32,11 +30,21 @@ export default function LoginPage() {
         await setActive({ session: result.createdSessionId });
         router.push('/');
       } else if (result.status === 'needs_client_trust') {
-        // Trigger the email verification code
+        // Industry Best: Extract the emailAddressId from the supported factors
+        const emailCodeFactor = result.supportedFirstFactors?.find(
+          (factor) => factor.strategy === 'email_code'
+        );
+
+        if (!emailCodeFactor || !('emailAddressId' in emailCodeFactor)) {
+          setError('Email verification is not configured correctly for this account.');
+          return;
+        }
+
         await signIn.prepareFirstFactor({
           strategy: 'email_code',
-          emailAddressId: result.identifier?.toString() || '',
+          emailAddressId: emailCodeFactor.emailAddressId,
         });
+        
         setNeedsVerification(true);
       } else if (result.status === 'needs_first_factor' && result.firstFactorVerification?.status === 'verified') {
         if (result.createdSessionId) {
@@ -51,7 +59,6 @@ export default function LoginPage() {
     }
   };
 
-  // Step 2: Submit the Verification Code
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLoaded) return;
@@ -74,10 +81,9 @@ export default function LoginPage() {
     }
   };
 
-  // --- Render Verification Screen ---
   if (needsVerification) {
     return (
-      <Card className="w-full border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur-md shadow-xl">
+      <Card className="w-full border-[hsl(var(--border))]/50 bg-[hsl(var(--background))]/60 backdrop-blur-xl shadow-2xl">
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="text-fluid-2xl font-bold tracking-tight">Check your email</CardTitle>
           <p className="text-fluid-sm text-[hsl(var(--muted-foreground))]">
@@ -103,9 +109,8 @@ export default function LoginPage() {
     );
   }
 
-  // --- Render Standard Login Screen ---
   return (
-    <Card className="w-full border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur-md shadow-xl">
+    <Card className="w-full border-[hsl(var(--border))]/50 bg-[hsl(var(--background))]/60 backdrop-blur-xl shadow-2xl">
       <CardHeader className="space-y-1 text-center">
         <CardTitle className="text-fluid-2xl font-bold tracking-tight">Welcome Back</CardTitle>
         <p className="text-fluid-sm text-[hsl(var(--muted-foreground))]">
@@ -150,7 +155,7 @@ export default function LoginPage() {
         </form>
       </CardContent>
       
-      <CardFooter className="flex justify-center border-t border-[hsl(var(--border))] p-4">
+      <CardFooter className="flex justify-center border-t border-[hsl(var(--border))]/50 p-4">
         <p className="text-fluid-sm text-[hsl(var(--muted-foreground))]">
           Don't have an account?{' '}
           <Link href="/register" className="text-[hsl(var(--primary))] hover:underline font-medium">
