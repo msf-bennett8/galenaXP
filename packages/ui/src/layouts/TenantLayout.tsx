@@ -10,14 +10,14 @@ interface TenantLayoutProps {
 
 export function TenantLayout({ children, navbar, dense = false }: TenantLayoutProps) {
   const mainPadding = dense
-    ? 'px-2 sm:px-4 lg:px-6 py-3'
-    : 'px-4 sm:px-6 lg:px-8 py-6';
+    ? 'px-2 sm:px-4 lg:px-6 3xl:px-8 py-3'
+    : 'px-4 sm:px-6 lg:px-8 3xl:px-12 py-6';
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bgPrimary)] text-[var(--textPrimary)] w-full">
+    <div className="min-h-dvh flex flex-col bg-[hsl(var(--background))] text-[hsl(var(--foreground))] w-full">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-[var(--accentPrimary)] focus:px-4 focus:py-2 focus:text-[var(--bgPrimary)]"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-[hsl(var(--primary))] focus:px-4 focus:py-2 focus:text-[hsl(var(--primary-foreground))]"
       >
         Skip to content
       </a>
@@ -26,7 +26,7 @@ export function TenantLayout({ children, navbar, dense = false }: TenantLayoutPr
         id="main-content"
         role="main"
         aria-live="polite"
-        className={['flex-1 w-full max-w-pos-screen mx-auto', mainPadding].join(' ')}
+        className={['flex-1 w-full mx-auto', mainPadding].join(' ')}
         style={{
           paddingTop: 'max(env(safe-area-inset-top), 1rem)',
           paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)',
