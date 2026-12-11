@@ -43,6 +43,7 @@ model Player {
   tenantId        String   @default("galena-xp-pilot")
   clerkUserId     String?  @unique
   email           String
+  phone           String?
   username        String
   instagramHandle String?
   createdAt       DateTime @default(now())

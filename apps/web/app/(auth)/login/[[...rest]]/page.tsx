@@ -52,7 +52,7 @@ export default function LoginPage() {
           router.push('/');
         }
       } else {
-        setError(`Login requires additional steps: ${result.status.replace(/_/g, ' ')}.`);
+        setError(`Login requires additional steps: ${result.status?.replace(/_/g, ' ') ?? 'unknown'}.`);
       }
     } catch (err: any) {
       setError(err.errors?.[0]?.message || 'Invalid email or password.');
