@@ -103,7 +103,7 @@ importers:
         specifier: ^1.34.0
         version: 1.41.1
       argon2:
-        specifier: ^0.45.2
+        specifier: '*'
         version: 0.45.2
       fastify:
         specifier: 4.28.1

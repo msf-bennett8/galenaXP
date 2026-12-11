@@ -14,9 +14,7 @@ const createSchema = z.object({
 });
 
 @ApiTags('offers')
-@ApiBearerAuth()
 @Controller('offers')
-@UseGuards(AdminJwtGuard, RolesGuard)
 export class OffersController {
   constructor(private readonly offers: OffersService) {}
 
@@ -27,6 +25,8 @@ export class OffersController {
   }
 
   @Post('presets')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
   @RequireRoles('admin', 'superadmin')
   @ApiBody({ type: CreatePresetBody })
   @ApiResponse({ status: 201, type: PresetResponse })
@@ -35,6 +35,8 @@ export class OffersController {
   }
 
   @Post('presets/:name/deactivate')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
   @RequireRoles('admin', 'superadmin')
   @ApiResponse({ status: 201, type: PresetResponse })
   deactivate(@Param('name') name: string): Promise<PresetResponse> {

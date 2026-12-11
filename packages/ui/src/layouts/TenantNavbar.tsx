@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useClerk } from '@clerk/nextjs';
-import { 
-  Settings, Menu, X, LogOut, Trophy, CalendarDays, Gamepad2, 
-  HelpCircle, Activity, User, Bell, Search, FileText, Users, 
-  Shield, Swords, QrCode, Gift, BookOpen, AlertTriangle, 
-  Briefcase, MessageSquare, PlusCircle, CheckCircle, Wallet, Home
+import {
+  Settings, Menu, X, LogOut, Trophy, CalendarDays, Gamepad2,
+  HelpCircle, Activity, User, Bell, Search, FileText, Users,
+  Shield, Swords, QrCode, Gift, BookOpen, AlertTriangle,
+  Briefcase, MessageSquare, PlusCircle, CheckCircle, Wallet, Home,
 } from 'lucide-react';
 import { Button } from '../button';
 import { Badge } from '../badge';
@@ -36,7 +36,7 @@ const PLAYER_ACTIONS: PanelLink[] = [
   { href: '/request-training', label: 'Request Training', icon: BookOpen, roles: ['player', 'admin', 'superadmin'] },
   { href: '/organize-match', label: 'Organize Match', icon: PlusCircle, roles: ['player', 'admin', 'superadmin'] },
   { href: '/tag-player', label: 'Tag a Player', icon: Users, roles: ['player', 'admin', 'superadmin'] },
-  { href: '/scan', label: 'Scan QR Code', icon: QrCode, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/scan', label: 'Scan QR Code', icon: QrCode, roles: ['attendant', 'admin', 'superadmin'] },
 ];
 
 const WORKSPACE: PanelLink[] = [
@@ -108,6 +108,8 @@ export function TenantNavbar() {
   const visiblePrimary = PRIMARY_LINKS.filter(l => !role || l.roles.includes(role));
   const primaryInlineMid = visiblePrimary.slice(0, PRIMARY_INLINE_MD_LIMIT);
 
+  const roleBadge = role ? role.charAt(0).toUpperCase() + role.slice(1) : 'Guest';
+
   const renderPanelLink = (l: PanelLink) => (
     <Link
       key={l.href}
@@ -124,7 +126,6 @@ export function TenantNavbar() {
     <>
       <header className="sticky top-0 z-40 w-full border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur-md">
         <div className="w-full px-4 sm:px-6 lg:px-8 3xl:px-12 flex items-center justify-between h-16 gap-4">
-          
           <Link href="/" className="flex items-center">
             <GalenaXPLogo className="text-fluid-xl" />
           </Link>
@@ -157,7 +158,7 @@ export function TenantNavbar() {
             <Link href="/notifications" className="p-2 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]">
               <Bell className="h-5 w-5" />
             </Link>
-            
+
             <Link href="/settings" className="hidden sm:flex items-center gap-2 p-1 rounded-full hover:bg-[hsl(var(--secondary))]">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[hsl(var(--primary))]/20 text-[hsl(var(--primary))]">
                 <User className="h-4 w-4" />
@@ -188,9 +189,8 @@ export function TenantNavbar() {
       {isMobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" id="tenant-nav-panel" aria-label="Navigation panel">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsMobileMenuOpen(false)} />
-          
+
           <div className="relative w-full max-w-[380px] h-full bg-[hsl(var(--background))] shadow-2xl flex flex-col">
-            {/* Header: Navigation title + close */}
             <div className="p-4 border-b border-[hsl(var(--border))] flex items-center justify-between">
               <h2 className="text-fluid-lg font-semibold text-[hsl(var(--foreground))]">Navigation</h2>
               <button
@@ -202,7 +202,6 @@ export function TenantNavbar() {
               </button>
             </div>
 
-            {/* Search */}
             <div className="px-4 py-3 border-b border-[hsl(var(--border))]">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[hsl(var(--muted-foreground))]" />
@@ -217,10 +216,7 @@ export function TenantNavbar() {
               </div>
             </div>
 
-            {/* Scrollable body */}
             <div className="flex-1 overflow-y-auto p-4 space-y-6">
-              
-              {/* Navigation group */}
               <div className="space-y-1">
                 <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Navigation</h4>
                 {visiblePrimary.map(l => (
@@ -236,19 +232,16 @@ export function TenantNavbar() {
                 ))}
               </div>
 
-              {/* Player Actions */}
               <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
                 <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Player Actions</h4>
                 {PLAYER_ACTIONS.filter(l => !role || l.roles.includes(role)).map(renderPanelLink)}
               </div>
 
-              {/* Workspace */}
               <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
                 <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Workspace</h4>
                 {WORKSPACE.filter(l => !role || l.roles.includes(role)).map(renderPanelLink)}
               </div>
 
-              {/* Admin Items */}
               {(role === 'admin' || role === 'superadmin' || role === 'attendant') && (
                 <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
                   <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--primary))]">Admin Panel</h4>
@@ -256,14 +249,12 @@ export function TenantNavbar() {
                 </div>
               )}
 
-              {/* Support & Legal */}
               <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
                 <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Support & Legal</h4>
                 {SUPPORT_LEGAL.filter(l => !role || l.roles.includes(role)).map(renderPanelLink)}
               </div>
             </div>
 
-            {/* Footer: account + settings + sign out */}
             <div className="p-4 border-t border-[hsl(var(--border))] space-y-2">
               <div className="flex items-center gap-2 px-2 pb-2">
                  <span className="text-fluid-sm font-medium text-[hsl(var(--foreground))] truncate flex-1">

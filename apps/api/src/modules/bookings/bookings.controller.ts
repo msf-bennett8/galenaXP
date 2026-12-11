@@ -1,7 +1,9 @@
-import { Body, Controller, Param, Post } from '@nestjs/common';
-import { ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { BookingsService } from './bookings.service';
+import { AdminJwtGuard } from '../iam/admin-jwt.guard';
+import { RolesGuard, RequireRoles } from '../iam/roles.guard';
 import { CreateBookingBody, VerifyBookingBody, VerifiedBookingResponse, BookingResponse } from './bookings.dto';
 
 const createBookingSchema = z.object({
@@ -14,11 +16,14 @@ const createBookingSchema = z.object({
 const verifySchema = z.object({ uuidV7: z.string().min(1), hmacSignature: z.string().min(1) });
 
 @ApiTags('bookings')
+@ApiBearerAuth()
 @Controller('bookings')
+@UseGuards(AdminJwtGuard, RolesGuard)
 export class BookingsController {
   constructor(private readonly bookings: BookingsService) {}
 
   @Post()
+  @RequireRoles('player', 'admin', 'superadmin')
   @ApiBody({ type: CreateBookingBody })
   @ApiResponse({ status: 201, type: BookingResponse })
   create(@Body() body: unknown): Promise<BookingResponse> {
@@ -26,6 +31,7 @@ export class BookingsController {
   }
 
   @Post('verify')
+  @RequireRoles('attendant', 'admin', 'superadmin')
   @ApiBody({ type: VerifyBookingBody })
   @ApiResponse({ status: 201, type: VerifiedBookingResponse })
   verify(@Body() body: unknown): Promise<VerifiedBookingResponse> {
@@ -33,6 +39,7 @@ export class BookingsController {
   }
 
   @Post(':id/no-show')
+  @RequireRoles('attendant', 'admin', 'superadmin')
   @ApiResponse({ status: 201, type: BookingResponse })
   markNoShow(@Param('id') id: string): Promise<BookingResponse> {
     return this.bookings.markNoShow(id) as unknown as Promise<BookingResponse>;

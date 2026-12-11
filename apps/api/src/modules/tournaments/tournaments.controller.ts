@@ -34,16 +34,19 @@ export class TournamentsController {
   }
 
   @Get()
+  @RequireRoles('player', 'attendant', 'admin', 'superadmin')
   list() {
     return this.tournaments.list();
   }
 
   @Get(':id')
+  @RequireRoles('player', 'attendant', 'admin', 'superadmin')
   get(@Param('id') id: string) {
     return this.tournaments.get(id);
   }
 
   @Post(':id/enter')
+  @RequireRoles('player', 'admin', 'superadmin')
   enter(@Param('id') id: string, @Body() body: unknown) {
     return this.tournaments.enter({ ...enterSchema.parse(body), tournamentId: id });
   }

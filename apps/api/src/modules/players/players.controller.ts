@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
-import { ApiBody, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { PlayersService } from './players.service';
+import { AdminJwtGuard } from '../iam/admin-jwt.guard';
+import { RolesGuard, RequireRoles } from '../iam/roles.guard';
 import { CreatePlayerBody, PlayerSearchResponse, LeaderboardEntryResponse, PlayerResponse } from './players.dto';
 
 const createPlayerSchema = z.object({
@@ -17,6 +19,9 @@ export class PlayersController {
   constructor(private readonly players: PlayersService) {}
 
   @Post()
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('admin', 'superadmin')
   @ApiBody({ type: CreatePlayerBody })
   @ApiResponse({ status: 201, type: PlayerResponse })
   create(@Body() body: unknown): Promise<PlayerResponse> {

@@ -3,6 +3,8 @@
     "version": "0.1.0",
     "private": true,
     "scripts": {
+        "prebuild": "pnpm --filter @galena-xp/shared build",
+        "predev": "pnpm --filter @galena-xp/shared build",
         "dev": "nest start --watch",
         "build": "nest build",
         "start": "node dist/main.js",
@@ -36,7 +38,7 @@
         "@opentelemetry/sdk-node": "^0.302.0",
         "@sentry/node": "^11.23.0",
         "@upstash/redis": "^1.34.0",
-        "argon2": "^0.45.2",
+        "argon2": "*",
         "fastify": "4.28.1",
         "meilisearch": "^0.63.0",
         "pino": "^9.5.0",
