@@ -39,11 +39,14 @@ export const envSchema = z.object({
   MEILI_MASTER_KEY: optionalString,
   JWT_EXPIRES_IN: z.string().default('1h'),
 
-  // Pilot-only superadmin credentials
   SUPERADMIN_EMAIL: optionalString,
   SUPERADMIN_PASSWORD: optionalString,
 
-  // Attendant default PIN for pilot
+  ADMIN_EMAIL: optionalString,
+  ADMIN_PASSWORD: optionalString,
+
+  ATTENDANT_SEED_JSON: optionalString,
+
   ATTENDANT_DEFAULT_PIN: z.string().length(4).default('0000'),
 });
 
@@ -58,7 +61,5 @@ export function validateEnv(config: Record<string, unknown>): Env {
     throw new Error(`Environment validation failed:\n${issues}`);
   }
 
-  // validateEnv returns a replacement for process.env ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â keys not in the schema are stripped.
-  // Preserve any existing keys so runtime-only vars (like SUPERADMIN_*) survive.
   return { ...config, ...parsed.data } as Env;
 }

@@ -1,9 +1,4 @@
-export type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+import type { Role as SharedRole, AuthUser as SharedAuthUser } from '@galena-xp/shared';
 
-export interface AuthUser {
-  userId: string;
-  tenantId: string;
-  role: Role;
-  email?: string;
-  username?: string;
-}
+export type Role = SharedRole;
+export type AuthUser = SharedAuthUser;

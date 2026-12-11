@@ -8,6 +8,13 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+enum Role {
+  player
+  attendant
+  admin
+  superadmin
+}
+
 model Tenant {
   id        String   @id @default(uuid())
   slug      String   @unique
@@ -34,8 +41,30 @@ model Tenant {
   handoffNotes   HandoffNote[]
   pricingPresets PricingPreset[]
   helpdeskTickets HelpdeskTicket[]
+  staffUsers     StaffUser[]
 
   @@map("tenants")
+}
+
+model StaffUser {
+  id            String   @id @default(uuid())
+  tenantId      String   @default("galena-xp-pilot")
+  attendantId   String?
+  email         String
+  role          Role
+  displayName   String?
+  pinHash       String?
+  passwordHash  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, attendantId])
+  @@index([tenantId, role])
+  @@map("staff_users")
 }
 
 model Player {

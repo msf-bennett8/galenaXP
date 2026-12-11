@@ -7,7 +7,7 @@ import {
   Settings, Menu, X, LogOut, Trophy, CalendarDays, Gamepad2, 
   HelpCircle, Activity, User, Bell, Search, FileText, Users, 
   Shield, Swords, QrCode, Gift, BookOpen, AlertTriangle, 
-  Briefcase, MessageSquare, PlusCircle, CheckCircle, Wallet
+  Briefcase, MessageSquare, PlusCircle, CheckCircle, Wallet, Home
 } from 'lucide-react';
 import { Button } from '../button';
 import { Badge } from '../badge';
@@ -15,18 +15,20 @@ import { GalenaXPLogo } from '../logo';
 
 type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
 
-interface NavLink { href: string; label: string; roles: Role[]; }
+interface NavLink { href: string; label: string; icon: React.ElementType; roles: Role[]; }
 interface PanelLink { href: string; label: string; icon: React.ElementType; roles: Role[]; }
 
 const PRIMARY_LINKS: NavLink[] = [
-  { href: '/', label: 'Home', roles: ['player', 'attendant', 'admin', 'superadmin'] },
-  { href: '/sessions', label: 'Sessions', roles: ['attendant', 'admin', 'superadmin'] },
-  { href: '/book', label: 'Book', roles: ['player', 'admin', 'superadmin'] },
-  { href: '/status', label: 'Status', roles: ['player', 'attendant', 'admin', 'superadmin'] },
-  { href: '/offers', label: 'Pricing', roles: ['player', 'attendant', 'admin', 'superadmin'] },
-  { href: '/leaderboard', label: 'Leaderboard', roles: ['player', 'attendant', 'admin', 'superadmin'] },
-  { href: '/tournaments', label: 'Tournaments', roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/', label: 'Home', icon: Home, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/sessions', label: 'Sessions', icon: Gamepad2, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/book', label: 'Book', icon: CalendarDays, roles: ['player', 'admin', 'superadmin'] },
+  { href: '/status', label: 'Status', icon: Activity, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/offers', label: 'Pricing', icon: Wallet, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/leaderboard', label: 'Leaderboard', icon: Trophy, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/tournaments', label: 'Tournaments', icon: Swords, roles: ['player', 'attendant', 'admin', 'superadmin'] },
 ];
+
+const PRIMARY_INLINE_MD_LIMIT = 5;
 
 const PLAYER_ACTIONS: PanelLink[] = [
   { href: '/matches', label: 'My Matches', icon: Swords, roles: ['player', 'admin', 'superadmin'] },
@@ -104,7 +106,7 @@ export function TenantNavbar() {
   };
 
   const visiblePrimary = PRIMARY_LINKS.filter(l => !role || l.roles.includes(role));
-  const roleBadge = role ? role.charAt(0).toUpperCase() + role.slice(1) : 'Guest';
+  const primaryInlineMid = visiblePrimary.slice(0, PRIMARY_INLINE_MD_LIMIT);
 
   const renderPanelLink = (l: PanelLink) => (
     <Link
@@ -123,14 +125,12 @@ export function TenantNavbar() {
       <header className="sticky top-0 z-40 w-full border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur-md">
         <div className="w-full px-4 sm:px-6 lg:px-8 3xl:px-12 flex items-center justify-between h-16 gap-4">
           
-          {/* Logo */}
           <Link href="/" className="flex items-center">
             <GalenaXPLogo className="text-fluid-xl" />
           </Link>
 
-          {/* Desktop Primary Nav */}
-          <nav className="hidden md:flex items-center gap-6" aria-label="Main">
-            {visiblePrimary.slice(0, 7).map((l) => (
+          <nav className="hidden md:flex xl:hidden items-center gap-6" aria-label="Main">
+            {primaryInlineMid.map((l) => (
               <Link
                 key={l.href}
                 href={l.href}
@@ -141,7 +141,18 @@ export function TenantNavbar() {
             ))}
           </nav>
 
-          {/* Right Side */}
+          <nav className="hidden xl:flex items-center gap-6" aria-label="Main">
+            {visiblePrimary.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                className="text-fluid-sm font-medium text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))] transition-colors"
+              >
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+
           <div className="flex items-center gap-2 sm:gap-4">
             <Link href="/notifications" className="p-2 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]">
               <Bell className="h-5 w-5" />
@@ -160,7 +171,12 @@ export function TenantNavbar() {
             )}
 
             <button
+              type="button"
               onClick={() => setIsMobileMenuOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="tenant-nav-panel"
+              aria-label="Open navigation panel"
               className="p-2 rounded-md hover:bg-[hsl(var(--secondary))]"
             >
               <Menu className="h-6 w-6" />
@@ -169,86 +185,85 @@ export function TenantNavbar() {
         </div>
       </header>
 
-      {/* Slide-out Panel */}
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
+        <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" id="tenant-nav-panel" aria-label="Navigation panel">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsMobileMenuOpen(false)} />
           
           <div className="relative w-full max-w-[380px] h-full bg-[hsl(var(--background))] shadow-2xl flex flex-col">
-            {/* Panel Header */}
-            <div className="p-4 border-b border-[hsl(var(--border))]">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[hsl(var(--primary))]/20 text-[hsl(var(--primary))] text-fluid-lg font-bold">
-                    {username.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-fluid-base font-bold text-[hsl(var(--foreground))]">{username}</span>
-                    <span className="text-fluid-xs text-[hsl(var(--muted-foreground))]">{email}</span>
-                    <Badge variant="muted" className="w-fit mt-1">{roleBadge}</Badge>
-                  </div>
-                </div>
-                <button onClick={() => setIsMobileMenuOpen(false)} className="p-2 hover:bg-[hsl(var(--secondary))] rounded-md">
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              
-              {/* Search Bar */}
-              <div className="mt-4 relative">
+            {/* Header: Navigation title + close */}
+            <div className="p-4 border-b border-[hsl(var(--border))] flex items-center justify-between">
+              <h2 className="text-fluid-lg font-semibold text-[hsl(var(--foreground))]">Navigation</h2>
+              <button
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="p-2 hover:bg-[hsl(var(--secondary))] rounded-md"
+                aria-label="Close navigation panel"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Search */}
+            <div className="px-4 py-3 border-b border-[hsl(var(--border))]">
+              <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[hsl(var(--muted-foreground))]" />
-                <input 
-                  type="text" 
-                  placeholder="Search navigation..." 
-                  className="w-full h-10 pl-9 pr-4 rounded-md bg-[hsl(var(--secondary))] border-none text-fluid-sm focus:ring-2 focus:ring-[hsl(var(--ring))]"
+                <input
+                  type="text"
+                  placeholder="Search navigation..."
+                  className="w-full h-10 pl-9 pr-9 rounded-md bg-[hsl(var(--background))] border border-[hsl(var(--border))] text-fluid-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
                 />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-fluid-xs text-[hsl(var(--muted-foreground))] border border-[hsl(var(--border))] rounded px-1">
+                  /
+                </span>
               </div>
             </div>
 
-            {/* Panel Content */}
+            {/* Scrollable body */}
             <div className="flex-1 overflow-y-auto p-4 space-y-6">
               
-              {/* Primary Links (Mobile fallback) */}
-              <div className="md:hidden space-y-1">
-                {visiblePrimary.slice(0, 7).map(l => (
+              {/* Navigation group */}
+              <div className="space-y-1">
+                <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Navigation</h4>
+                {visiblePrimary.map(l => (
                   <Link
                     key={l.href}
                     href={l.href}
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="flex items-center gap-3 p-2 rounded-md hover:bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))] font-medium"
+                    className="flex items-center gap-3 p-2 rounded-md hover:bg-[hsl(var(--secondary))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors"
                   >
-                    {l.label}
+                    <l.icon className="h-4 w-4" />
+                    <span className="text-fluid-sm">{l.label}</span>
                   </Link>
                 ))}
               </div>
 
               {/* Player Actions */}
-              <div className="space-y-1">
+              <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
                 <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Player Actions</h4>
                 {PLAYER_ACTIONS.filter(l => !role || l.roles.includes(role)).map(renderPanelLink)}
               </div>
 
               {/* Workspace */}
-              <div className="space-y-1">
+              <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
                 <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Workspace</h4>
                 {WORKSPACE.filter(l => !role || l.roles.includes(role)).map(renderPanelLink)}
               </div>
 
-              {/* Admin Items (Conditional) */}
+              {/* Admin Items */}
               {(role === 'admin' || role === 'superadmin' || role === 'attendant') && (
-                <div className="space-y-1">
+                <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
                   <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--primary))]">Admin Panel</h4>
                   {ADMIN_ITEMS.filter(l => !role || l.roles.includes(role)).map(renderPanelLink)}
                 </div>
               )}
 
               {/* Support & Legal */}
-              <div className="space-y-1">
+              <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
                 <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Support & Legal</h4>
                 {SUPPORT_LEGAL.filter(l => !role || l.roles.includes(role)).map(renderPanelLink)}
               </div>
             </div>
 
-            {/* Panel Footer */}
+            {/* Footer: account + settings + sign out */}
             <div className="p-4 border-t border-[hsl(var(--border))] space-y-2">
               <div className="flex items-center gap-2 px-2 pb-2">
                  <span className="text-fluid-sm font-medium text-[hsl(var(--foreground))] truncate flex-1">

@@ -1,5 +1,90 @@
 ﻿import 'dotenv/config';
 import { prisma } from '../src/client';
+import { hash as argonHash } from 'argon2';
+
+const ARGON_OPTS = { type: 2 /* argon2id */, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
+
+async function seedSuperadmin() {
+  const email = process.env.SUPERADMIN_EMAIL?.trim();
+  const password = process.env.SUPERADMIN_PASSWORD;
+  if (!email || !password) {
+    console.warn('[seed] SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD not set — skipping superadmin seed');
+    return;
+  }
+  const passwordHash = await argonHash(password, ARGON_OPTS);
+  await prisma.staffUser.upsert({
+    where: { tenantId_email: { tenantId: 'galena-xp-pilot', email } },
+    update: { role: 'superadmin', passwordHash, deletedAt: null },
+    create: {
+      tenantId: 'galena-xp-pilot',
+      email,
+      role: 'superadmin',
+      displayName: 'Superadmin',
+      passwordHash,
+    },
+  });
+  console.log('[seed] superadmin ensured:', email);
+}
+
+async function seedAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) {
+    console.log('[seed] ADMIN_EMAIL / ADMIN_PASSWORD not set — skipping admin seed (optional)');
+    return;
+  }
+  const passwordHash = await argonHash(password, ARGON_OPTS);
+  await prisma.staffUser.upsert({
+    where: { tenantId_email: { tenantId: 'galena-xp-pilot', email } },
+    update: { role: 'admin', passwordHash, deletedAt: null },
+    create: {
+      tenantId: 'galena-xp-pilot',
+      email,
+      role: 'admin',
+      displayName: 'Admin',
+      passwordHash,
+    },
+  });
+  console.log('[seed] admin ensured:', email);
+}
+
+interface AttendantSeed { attendantId: string; email: string; pin: string; displayName?: string }
+
+async function seedAttendants() {
+  const raw = process.env.ATTENDANT_SEED_JSON;
+  if (!raw) {
+    console.log('[seed] ATTENDANT_SEED_JSON not set — skipping attendant seed (optional)');
+    return;
+  }
+  let parsed: AttendantSeed[];
+  try {
+    parsed = JSON.parse(raw) as AttendantSeed[];
+  } catch (e) {
+    console.warn('[seed] ATTENDANT_SEED_JSON is not valid JSON — skipping attendant seed');
+    return;
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    console.log('[seed] ATTENDANT_SEED_JSON is empty — skipping attendant seed');
+    return;
+  }
+  for (const a of parsed) {
+    if (!a.attendantId || !a.email || !a.pin) continue;
+    const pinHash = await argonHash(a.pin, ARGON_OPTS);
+    await prisma.staffUser.upsert({
+      where: { tenantId_attendantId: { tenantId: 'galena-xp-pilot', attendantId: a.attendantId } },
+      update: { email: a.email, displayName: a.displayName ?? a.attendantId, pinHash, role: 'attendant', deletedAt: null },
+      create: {
+        tenantId: 'galena-xp-pilot',
+        attendantId: a.attendantId,
+        email: a.email,
+        displayName: a.displayName ?? a.attendantId,
+        role: 'attendant',
+        pinHash,
+      },
+    });
+    console.log('[seed] attendant ensured:', a.attendantId);
+  }
+}
 
 async function main() {
   const tenant = await prisma.tenant.upsert({
@@ -45,9 +130,14 @@ async function main() {
     if (!exists) await prisma.equipment.create({ data: { tenantId: 'galena-xp-pilot', ...e } });
   }
 
+  await seedSuperadmin();
+  await seedAdmin();
+  await seedAttendants();
+
   console.log('Seed complete.');
 }
 
 main()
   .catch((e) => { console.error(e); process.exit(1); })
   .finally(() => prisma.$disconnect());
+  
