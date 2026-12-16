@@ -1,5 +1,6 @@
 import { Injectable, ExecutionContext, HttpException, HttpStatus } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
+import { resolveClientIp, type ClientRequest } from '../http/client-ip';
 
 interface Bucket {
   count: number;
@@ -11,10 +12,6 @@ const LOGIN_LIMIT = 5;
 
 const buckets = new Map<string, Bucket>();
 
-function keyFor(ip: string, path: string): string {
-  return `${ip}:${path}`;
-}
-
 function isLoginPath(path: string): boolean {
   return path.endsWith('/iam/admin/login') || path.endsWith('/iam/attendant/login');
 }
@@ -25,15 +22,16 @@ function isWebhookPath(path: string): boolean {
 
 @Injectable()
 export class LoginThrottleGuard extends ThrottlerGuard {
+  protected async getTracker(req: Record<string, unknown>): Promise<string> {
+    return resolveClientIp(req as unknown as ClientRequest);
+  }
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const req = context.switchToHttp().getRequest<{
-      ip?: string;
-      url?: string;
-      routeOptions?: { url?: string };
-    }>();
+    const req = context.switchToHttp().getRequest<
+      ClientRequest & { url?: string; routeOptions?: { url?: string } }
+    >();
     // Match the routed pattern, so query strings and URL encoding can't dodge the limit.
     const path = req.routeOptions?.url ?? req.url ?? '';
-    const ip = req.ip ?? 'unknown';
 
     // Exempt the M-Pesa webhook: Safaricom retries aggressively and must never be throttled.
     if (isWebhookPath(path)) {
@@ -45,15 +43,13 @@ export class LoginThrottleGuard extends ThrottlerGuard {
       return super.canActivate(context);
     }
 
-    const key = keyFor(ip, path);
+    const key = `${resolveClientIp(req)}:${path}`;
     const now = Date.now();
     const bucket = buckets.get(key);
-
     if (!bucket || bucket.resetAt <= now) {
       buckets.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
       return true;
     }
-
     if (bucket.count >= LOGIN_LIMIT) {
       const retryAfterSec = Math.ceil((bucket.resetAt - now) / 1000);
       throw new HttpException(
@@ -61,7 +57,6 @@ export class LoginThrottleGuard extends ThrottlerGuard {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-
     bucket.count += 1;
     return true;
   }

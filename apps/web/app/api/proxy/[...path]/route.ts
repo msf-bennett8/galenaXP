@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { auth } from '@clerk/nextjs/server';
 import { NextRequest, NextResponse } from 'next/server';
+import { bffHeaders } from '@/lib/server/bff-headers';
 
 const API_BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
 // The BFF proxy targets the API's versioned root. `API_INTERNAL_URL` is a pure
@@ -66,7 +67,7 @@ async function handler(
   const searchParams = request.nextUrl.searchParams.toString();
   const url = `${API_BASE}${API_PREFIX}/${upstreamPath}${searchParams ? `?${searchParams}` : ''}`;
 
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...bffHeaders(request) };
   if (bearer) headers['Authorization'] = `Bearer ${bearer}`;
   if (request.cookies.get('gxp_impersonating_super')?.value === '1') {
     headers['Cookie'] = 'gxp_impersonating_super=1';

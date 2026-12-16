@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
+import { bffHeaders } from '@/lib/server/bff-headers';
 
 const API_BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
 
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest) {
 
   const upstream = await fetch(`${API_BASE}/api/v1/iam/admin/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...bffHeaders(request) },
     body: JSON.stringify({ identifier, password: body.password }),
   });
 
