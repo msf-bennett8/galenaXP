@@ -65,7 +65,8 @@ export default function UnifiedLoginPage() {
         return;
       }
       if ('redirect' in data && data.redirect) {
-        router.push(data.redirect);
+        const sep = data.redirect.includes('?') ? '&' : '?';
+        router.push(`${data.redirect}${sep}identifier=${encodeURIComponent(identifier.trim())}`);
         return;
       }
       if ('role' in data && data.role) {
@@ -104,9 +105,17 @@ export default function UnifiedLoginPage() {
             />
           </div>
           <div className="space-y-2">
-            <label htmlFor="password" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
-              Password
-            </label>
+            <div className="flex items-center justify-between">
+              <label htmlFor="password" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+                Password
+              </label>
+              <Link
+                href="/player/forgot-password"
+                className="text-[11px] font-medium text-[hsl(var(--primary))] hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative">
               <Input
                 id="password"

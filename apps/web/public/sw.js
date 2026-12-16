@@ -1,8 +1,9 @@
 /// <reference lib="webworker" />
 
-importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.3.0/workbox-sw.js');
+importScripts('/workbox/workbox-sw.js');
 
 if (typeof workbox !== 'undefined') {
+  workbox.setConfig({ modulePathPrefix: '/workbox/' });
   const { registerRoute } = workbox.routing;
   const { CacheFirst, NetworkFirst } = workbox.strategies;
   const { ExpirationPlugin } = workbox.expiration;
