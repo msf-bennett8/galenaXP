@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { join } from 'node:path';
 import { validateEnv } from './config/env.schema';
@@ -26,7 +26,6 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { EventsModule } from './shared/events/events.module';
 import { SearchModule } from './shared/search/search.module';
 import { GlobalHttpExceptionFilter } from './shared/filters/http-exception.filter';
-import { PiiRedactionInterceptor } from './shared/interceptors/pii-redaction.interceptor';
 import { LoginThrottleGuard } from './shared/guards/login-throttle.guard';
 
 @Module({
@@ -59,7 +58,6 @@ import { LoginThrottleGuard } from './shared/guards/login-throttle.guard';
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalHttpExceptionFilter },
-    { provide: APP_INTERCEPTOR, useClass: PiiRedactionInterceptor },
     { provide: APP_GUARD, useClass: LoginThrottleGuard },
   ],
 })

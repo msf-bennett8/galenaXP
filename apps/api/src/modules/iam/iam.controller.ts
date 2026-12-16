@@ -10,7 +10,6 @@ import { prisma } from '@galena-xp/database';
 
 const attendantPinSchema = z.object({
   attendantId: z.string().min(1),
-  tenantId: z.string().min(1).default('galena-xp-pilot'),
   pin: z.string().length(4),
 });
 
@@ -33,7 +32,7 @@ export class IamController {
     return this.iam.attendantLogin({
       attendantId: input.attendantId,
       pin: input.pin,
-      tenantId: input.tenantId,
+      tenantId: 'galena-xp-pilot',
     });
   }
 
