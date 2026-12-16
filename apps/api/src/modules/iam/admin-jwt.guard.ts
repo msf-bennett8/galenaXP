@@ -60,6 +60,8 @@ export class AdminJwtGuard implements CanActivate {
     try {
       const session = await verifyClerkToken(token, {
         secretKey: process.env.CLERK_SECRET_KEY,
+        // Comma-separated web origins. Unset means no origin check.
+        authorizedParties: process.env.CLERK_AUTHORIZED_PARTIES?.split(',').map((o) => o.trim()),
       });
       const player = await prisma.player.findFirst({
         where: { tenantId: PILOT_TENANT_ID, clerkUserId: session.sub, deletedAt: null },
