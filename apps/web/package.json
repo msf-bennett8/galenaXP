@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbo -p 3000",
+    "prebuild": "pnpm --filter @galena-xp/shared build && pnpm --filter @galena-xp/database db:generate",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
