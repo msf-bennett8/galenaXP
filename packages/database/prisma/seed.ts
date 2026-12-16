@@ -12,12 +12,14 @@ async function seedSuperadmin() {
     return;
   }
   const passwordHash = await argonHash(password, ARGON_OPTS);
+  const username = (process.env.SUPERADMIN_USERNAME?.trim() || email.split('@')[0]).toLowerCase();
   await prisma.staffUser.upsert({
     where: { tenantId_email: { tenantId: 'galena-xp-pilot', email } },
-    update: { role: 'superadmin', passwordHash, deletedAt: null },
+    update: { role: 'superadmin', passwordHash, username, deletedAt: null },
     create: {
       tenantId: 'galena-xp-pilot',
       email,
+      username,
       role: 'superadmin',
       displayName: 'Superadmin',
       passwordHash,
@@ -34,12 +36,14 @@ async function seedAdmin() {
     return;
   }
   const passwordHash = await argonHash(password, ARGON_OPTS);
+  const username = (process.env.ADMIN_USERNAME?.trim() || email.split('@')[0]).toLowerCase();
   await prisma.staffUser.upsert({
     where: { tenantId_email: { tenantId: 'galena-xp-pilot', email } },
-    update: { role: 'admin', passwordHash, deletedAt: null },
+    update: { role: 'admin', passwordHash, username, deletedAt: null },
     create: {
       tenantId: 'galena-xp-pilot',
       email,
+      username,
       role: 'admin',
       displayName: 'Admin',
       passwordHash,
@@ -70,13 +74,15 @@ async function seedAttendants() {
   for (const a of parsed) {
     if (!a.attendantId || !a.email || !a.pin) continue;
     const pinHash = await argonHash(a.pin, ARGON_OPTS);
+    const username = (a.attendantId || `attendant_${a.email.split('@')[0]}`).toLowerCase();
     await prisma.staffUser.upsert({
       where: { tenantId_attendantId: { tenantId: 'galena-xp-pilot', attendantId: a.attendantId } },
-      update: { email: a.email, displayName: a.displayName ?? a.attendantId, pinHash, role: 'attendant', deletedAt: null },
+      update: { email: a.email, username, displayName: a.displayName ?? a.attendantId, pinHash, role: 'attendant', deletedAt: null },
       create: {
         tenantId: 'galena-xp-pilot',
         attendantId: a.attendantId,
         email: a.email,
+        username,
         displayName: a.displayName ?? a.attendantId,
         role: 'attendant',
         pinHash,

@@ -45,6 +45,17 @@
         }
       }
     },
+    "/api/v1/iam/admin/switch-role": {
+      "post": {
+        "operationId": "IamController_switchRole",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/v1/iam/admin/me": {
       "post": {
         "operationId": "IamController_me",
@@ -95,6 +106,11 @@
         },
         "tags": [
           "players"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
         ]
       }
     },
@@ -206,6 +222,11 @@
         },
         "tags": [
           "bookings"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
         ]
       }
     },
@@ -237,6 +258,11 @@
         },
         "tags": [
           "bookings"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
         ]
       }
     },
@@ -267,6 +293,11 @@
         },
         "tags": [
           "bookings"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
         ]
       }
     },
@@ -1037,11 +1068,6 @@
         },
         "tags": [
           "offers"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
         ]
       },
       "post": {

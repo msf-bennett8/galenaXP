@@ -20,5 +20,5 @@ export default async function Home() {
   // 3. Anonymous — default to the staff login. The player login lives at
   //    /login and is only reached via the "Register / Sign in as player"
   //    links on the auth screen or via a shared booking link.
-  redirect('/staff/login');
+  redirect('/login');
 }

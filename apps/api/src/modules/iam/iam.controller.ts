@@ -1,6 +1,6 @@
 import { Body, Controller, Post, UseGuards, UnauthorizedException, Req } from '@nestjs/common';
 import { z } from 'zod';
-import { IamService } from './iam.service';
+import { IamService, PlayerRequiresClerkError } from './iam.service';
 import { AdminJwtGuard } from './admin-jwt.guard';
 import { CurrentUser } from './current-user.decorator';
 import { RequireRoles, RolesGuard } from './roles.guard';
@@ -16,7 +16,7 @@ const attendantPinSchema = z.object({
 });
 
 const superadminLoginSchema = z.object({
-  email: z.string().email(),
+  identifier: z.string().min(1),
   password: z.string().min(1),
 });
 
@@ -41,11 +41,20 @@ export class IamController {
   @Post('admin/login')
   async adminLogin(@Body() body: unknown) {
     const input = superadminLoginSchema.parse(body);
-    return this.iam.adminLogin({
-      email: input.email,
-      password: input.password,
-      tenantId: 'galena-xp-pilot',
-    });
+    try {
+      return await this.iam.adminLogin({
+        identifier: input.identifier,
+        password: input.password,
+        tenantId: 'galena-xp-pilot',
+      });
+    } catch (err) {
+      if (err instanceof PlayerRequiresClerkError) {
+        // 200 with a redirect hint: the BFF turns this into a JSON body the
+        // login page uses to route the player to Clerk. Not an error state.
+        return { redirect: '/player/login' as const };
+      }
+      throw err;
+    }
   }
 
   @Post('admin/switch-role')
@@ -85,10 +94,14 @@ export class IamController {
           impersonatingSuper = staff?.role === 'superadmin';
         }
 
+        const staffRow = await prisma.staffUser.findFirst({
+          where: { tenantId: user.tenantId, id: user.userId, deletedAt: null },
+          select: { username: true },
+        });
         return {
           role: user.role,
           email: user.email,
-          username: user.email?.split('@')[0],
+          username: staffRow?.username ?? user.email?.split('@')[0],
           impersonatingSuper,
         };
       } catch {

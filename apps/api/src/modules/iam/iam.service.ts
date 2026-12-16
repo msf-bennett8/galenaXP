@@ -10,37 +10,62 @@ const PILOT_TENANT_ID = 'galena-xp-pilot';
 export class IamService {
   constructor(private readonly jwt: JwtService) {}
 
+  /**
+   * Unified staff login: accepts any staff role (attendant, admin, superadmin)
+   * by email + password. Players are detected and signalled for Clerk handoff
+   * via `PlayerRequiresClerkError` — they are never password-verified here
+   * because Clerk is the single source of truth for player credentials.
+   */
   async adminLogin(input: {
-    email: string;
+    identifier: string;
     password: string;
     tenantId?: string;
-  }): Promise<{ accessToken: string; expiresIn: string }> {
+  }): Promise<{ accessToken: string; expiresIn: string; role: Role }> {
     const tenantId = input.tenantId ?? PILOT_TENANT_ID;
+    const identifier = input.identifier.trim().toLowerCase();
 
     const staff = await prisma.staffUser.findFirst({
       where: {
         tenantId,
-        email: input.email.trim().toLowerCase(),
-        role: { in: ['admin', 'superadmin'] },
+        OR: [{ email: identifier }, { username: identifier }],
+        role: { in: ['attendant', 'admin', 'superadmin'] },
         deletedAt: null,
       },
     });
 
-    if (!staff || !staff.passwordHash) {
-      throw new UnauthorizedException('Invalid credentials');
+    if (staff) {
+      if (!staff.passwordHash) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
+      const valid = await argonVerify(staff.passwordHash, input.password).catch(() => false);
+      if (!valid) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
+      const issued = await this.issueAdminToken({
+        userId: staff.id,
+        tenantId: staff.tenantId,
+        role: staff.role as Role,
+        email: staff.email,
+      });
+      return { ...issued, role: staff.role as Role };
     }
 
-    const valid = await argonVerify(staff.passwordHash, input.password).catch(() => false);
-    if (!valid) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    return this.issueAdminToken({
-      userId: staff.id,
-      tenantId: staff.tenantId,
-      role: staff.role as Role,
-      email: staff.email,
+    // Not a staff user. Check whether this email belongs to a Player — if so,
+    // the caller must use Clerk (`/player/login`). We do NOT verify the password
+    // against anything: Player has no passwordHash by design.
+    const player = await prisma.player.findFirst({
+      where: {
+        tenantId,
+        OR: [{ email: identifier }, { username: identifier }],
+        deletedAt: null,
+      },
+      select: { id: true },
     });
+    if (player) {
+      throw new PlayerRequiresClerkError();
+    }
+
+    throw new UnauthorizedException('Invalid credentials');
   }
 
   async attendantLogin(input: {
@@ -123,3 +148,10 @@ export class IamService {
     return this.jwt.verifyAsync<AuthUser>(token);
   }
 }
+
+  export class PlayerRequiresClerkError extends Error {
+    constructor() {
+      super('This account signs in with Clerk. Use /player/login.');
+      this.name = 'PlayerRequiresClerkError';
+    }
+  }

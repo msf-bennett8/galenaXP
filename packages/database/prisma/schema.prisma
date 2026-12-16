@@ -51,6 +51,7 @@ model StaffUser {
   tenantId      String   @default("galena-xp-pilot")
   attendantId   String?
   email         String
+  username      String?
   role          Role
   displayName   String?
   pinHash       String?
@@ -62,6 +63,7 @@ model StaffUser {
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
   @@unique([tenantId, email])
+  @@unique([tenantId, username])
   @@unique([tenantId, attendantId])
   @@index([tenantId, role])
   @@map("staff_users")

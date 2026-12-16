@@ -45,7 +45,7 @@ async function fetchIdentity(): Promise<Identity | null> {
 export default async function SettingsPage() {
   const identity = await fetchIdentity();
   if (!identity) {
-    redirect('/staff/login');
+    redirect('/login');
   }
 
   const displayName = identity.username || identity.email?.split('@')[0] || 'Account';

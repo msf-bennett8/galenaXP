@@ -4,19 +4,34 @@ import { NextRequest, NextResponse } from 'next/server';
 const API_BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
 
 export async function POST(request: NextRequest) {
-  const body = await request.json();
+  const body = (await request.json()) as { identifier?: string; email?: string; password?: string };
+
+  // Accept the legacy `email` field too, so an older cached client keeps working.
+  const identifier = body.identifier ?? body.email;
+  if (!identifier || !body.password) {
+    return NextResponse.json({ error: 'Missing identifier or password' }, { status: 400 });
+  }
 
   const upstream = await fetch(`${API_BASE}/api/v1/iam/admin/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ identifier, password: body.password }),
   });
 
   if (!upstream.ok) {
     return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
   }
 
-  const data = (await upstream.json()) as { accessToken: string; expiresIn: string };
+  const data = (await upstream.json()) as
+    | { accessToken: string; expiresIn: string; role: string }
+    | { redirect: string };
+
+  // Player detected upstream → do NOT set a staff cookie; hand the client
+  // a redirect hint to Clerk's sign-in page.
+  if ('redirect' in data) {
+    return NextResponse.json({ ok: false, redirect: data.redirect });
+  }
+
   const maxAge = parseExpiresIn(data.expiresIn);
 
   const cookieStore = await cookies();
@@ -28,7 +43,7 @@ export async function POST(request: NextRequest) {
     maxAge,
   });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, role: data.role });
 }
 
 function parseExpiresIn(expiresIn: string): number {

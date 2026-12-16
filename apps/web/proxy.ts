@@ -14,6 +14,10 @@ const PUBLIC_PATHS = [
   '/forgot-password',
   '/staff/login',
   '/staff/pin',
+  '/player/login',
+  '/player/register',
+  '/player/forgot-password',
+  '/player/reset-password',
 ];
 
 export default clerkMiddleware(async (auth, req) => {
