@@ -81,14 +81,27 @@ export default function UnifiedLoginPage() {
   }
 
   return (
-    <Card className="w-full bg-[var(--bgSecondary)] border-[var(--border)]">
-      <CardHeader>
-        <CardTitle className="text-fluid-2xl font-bold">Sign in</CardTitle>
+    <Card className="w-full rounded-2xl border border-[hsl(var(--border))]/80 bg-[hsl(var(--card))]/80 backdrop-blur-xl shadow-2xl shadow-black/40 overflow-hidden">
+      <div className="h-1 w-full bg-gradient-to-r from-[hsl(var(--primary))] via-[hsl(var(--accent))] to-[hsl(var(--primary))] opacity-80" />
+      <CardHeader className="space-y-1 pb-4">
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[hsl(var(--primary))]">
+          Galena XP Lounge
+        </p>
+        <CardTitle className="text-2xl font-black tracking-tight text-[hsl(var(--foreground))]">
+          Welcome back
+        </CardTitle>
+        <p className="text-xs text-[hsl(var(--muted-foreground))]">
+          Sign in to continue to your lounge dashboard.
+        </p>
       </CardHeader>
+
       <form onSubmit={handleSubmit}>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
           <div className="space-y-2">
-            <label htmlFor="identifier" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+            <label
+              htmlFor="identifier"
+              className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[hsl(var(--muted-foreground))]"
+            >
               Email or username
             </label>
             <Input
@@ -102,16 +115,21 @@ export default function UnifiedLoginPage() {
               onChange={(e) => setIdentifier(e.target.value)}
               disabled={loading || checking}
               placeholder="you@example.com or your_handle"
+              className="h-12 rounded-xl border-[hsl(var(--border))] bg-[hsl(var(--background))]/70 px-4 text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))]/60 focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))]"
             />
           </div>
+
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label htmlFor="password" className="block text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">
+              <label
+                htmlFor="password"
+                className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[hsl(var(--muted-foreground))]"
+              >
                 Password
               </label>
               <Link
                 href="/player/forgot-password"
-                className="text-[11px] font-medium text-[hsl(var(--primary))] hover:underline"
+                className="text-[11px] font-semibold text-[hsl(var(--primary))] hover:text-[hsl(var(--accent))] transition-colors"
               >
                 Forgot password?
               </Link>
@@ -127,14 +145,14 @@ export default function UnifiedLoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={loading || checking}
-                className="pr-11"
+                className="h-12 rounded-xl border-[hsl(var(--border))] bg-[hsl(var(--background))]/70 pl-4 pr-12 text-sm text-[hsl(var(--foreground))] focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 aria-pressed={showPassword}
-                className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-md text-[var(--textMuted)] hover:text-[var(--textPrimary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))]"
                 tabIndex={0}
                 disabled={loading || checking}
               >
@@ -142,29 +160,53 @@ export default function UnifiedLoginPage() {
               </button>
             </div>
           </div>
+
           {error && (
-            <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-caption text-[var(--danger)]">
+            <div
+              role="alert"
+              className="rounded-xl border border-[hsl(var(--destructive))]/40 bg-[hsl(var(--destructive))]/10 px-3.5 py-2.5 text-xs font-medium text-[hsl(var(--destructive))]"
+            >
               {error}
             </div>
           )}
         </CardContent>
-        <CardFooter className="flex flex-col gap-3">
-          <Button type="submit" variant="primary" size="lg" loading={loading || checking} className="w-full">
+
+        <CardFooter className="flex flex-col gap-4 pt-2 pb-6">
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            loading={loading || checking}
+            className="h-12 w-full rounded-xl bg-gradient-to-r from-[hsl(var(--primary))] to-[hsl(var(--accent))] text-sm font-bold uppercase tracking-[0.14em] text-[hsl(var(--primary-foreground))] shadow-lg shadow-[hsl(var(--primary))]/20 hover:opacity-95 transition-all"
+          >
             {checking ? 'Checking session…' : 'Sign in'}
           </Button>
-          <div className="w-full border-t border-[var(--border)] my-1" aria-hidden />
-          <Link
-            href="/player/register"
-            className="text-pos-caption text-[var(--textMuted)] underline hover:text-[var(--textPrimary)] self-center"
-          >
-            Don&apos;t have an account? Create one
-          </Link>
-          <Link
-            href="/staff/pin"
-            className="text-[11px] text-[var(--textMuted)]/70 underline hover:text-[var(--textMuted)] self-center"
-          >
-            Sign in with PIN
-          </Link>
+
+          <div className="relative w-full py-1">
+            <div className="absolute inset-0 flex items-center" aria-hidden>
+              <div className="w-full border-t border-[hsl(var(--border))]/70" />
+            </div>
+            <div className="relative flex justify-center">
+              <span className="bg-[hsl(var(--card))] px-2 text-[10px] uppercase tracking-[0.18em] text-[hsl(var(--muted-foreground))]">
+                or
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center gap-2 w-full">
+            <Link
+              href="/player/register"
+              className="text-xs font-semibold text-[hsl(var(--foreground))] hover:text-[hsl(var(--primary))] underline underline-offset-4 transition-colors"
+            >
+              Don&apos;t have an account? Create one
+            </Link>
+            <Link
+              href="/staff/pin"
+              className="text-[11px] font-medium text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] underline underline-offset-4 transition-colors"
+            >
+              Sign in with PIN
+            </Link>
+          </div>
         </CardFooter>
       </form>
     </Card>
