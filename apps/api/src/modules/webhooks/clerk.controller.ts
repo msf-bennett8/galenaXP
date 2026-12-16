@@ -42,8 +42,11 @@ export class ClerkWebhookController {
       throw new UnauthorizedException('Webhook secret not configured');
     }
 
-    // Fastify: raw body must be enabled. Fall back to stringified body only if raw is unavailable.
-    const rawBody = req.rawBody?.toString('utf8') ?? JSON.stringify(req.body);
+    const rawBody = req.rawBody?.toString('utf8');
+    if (!rawBody) {
+      this.logger.error('Raw body unavailable, cannot verify webhook signature');
+      throw new UnauthorizedException('Unable to verify webhook');
+    }
 
     let event: ClerkUserEvent;
     try {

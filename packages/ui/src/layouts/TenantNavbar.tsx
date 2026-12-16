@@ -149,8 +149,8 @@ export function TenantNavbar() {
 
   const handleSignOut = async () => {
     try {
-      await signOut();
       await fetch('/api/auth/logout', { method: 'POST' });
+      await signOut({ redirectUrl: '/login' });
       window.location.href = '/login';
     } catch {}
   };

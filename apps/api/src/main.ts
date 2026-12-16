@@ -7,6 +7,7 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import helmet from '@fastify/helmet';
 import cors from '@fastify/cors';
+import fastifyCookie from '@fastify/cookie';
 import { Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
 
@@ -14,10 +15,6 @@ async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({
-      // rawBody: true preserves the exact request body bytes for webhook
-      // signature verification (Svix / Clerk). Do not remove — Clerk will fail.
-      // @ts-expect-error Fastify rawBody option is accepted by Nest at runtime
-      rawBody: true,
       logger: {
         level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
         redact: [
@@ -31,9 +28,14 @@ async function bootstrap() {
       },
       trustProxy: true,
     }),
+    // Keeps the exact request bytes for Svix (Clerk) signature verification.
+    { rawBody: true },
   );
 
   await app.register(helmet, { contentSecurityPolicy: false });
+  await app.register(fastifyCookie, {
+    secret: process.env.COOKIE_SECRET ?? process.env.JWT_SECRET,
+  });
   await app.register(cors, {
     origin: process.env.NODE_ENV === 'production'
       ? ['https://galena-xp.vercel.app', 'https://galenaxp.studio.dev']

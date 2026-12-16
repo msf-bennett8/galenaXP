@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { auth } from '@clerk/nextjs/server';
 import { TenantLayout, TenantNavbar, Card, AppearanceSection } from '@galena-xp/ui';
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
@@ -15,30 +16,45 @@ const ROLE_LABEL: Record<Role, string> = {
 const API_BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
 
 interface Identity {
-  userId: string;
   role: Role;
   email?: string;
   username?: string;
+  impersonatingSuper?: boolean;
 }
 
+/**
+ * Resolve identity for both populations — same strategy as the BFF proxy:
+ *   1. Staff: `gxp_token` cookie → Bearer.
+ *   2. Player: Clerk server `auth()` + `getToken()` → Bearer (AdminJwtGuard path 2).
+ * Falls back to null (caller redirects to /login).
+ */
 async function fetchIdentity(): Promise<Identity | null> {
   const cookieStore = await cookies();
-  const token = cookieStore.get('gxp_token')?.value;
-  if (!token) return null;
+  const gxpToken = cookieStore.get('gxp_token')?.value;
+
+  let bearer: string | null = gxpToken ?? null;
+  if (!bearer) {
+    try {
+      const { userId, getToken } = await auth();
+      if (userId) bearer = (await getToken()) ?? null;
+    } catch {
+      /* not signed in with Clerk */
+    }
+  }
+  if (!bearer) return null;
 
   try {
     const res = await fetch(`${API_BASE}/api/v1/iam/me`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { Authorization: `Bearer ${bearer}` },
       cache: 'no-store',
     });
-    if (!res.ok) return null;
+    if (res.status === 401) return null;
+    if (!res.ok) throw new Error(`iam/me failed with status ${res.status}`);
     return (await res.json()) as Identity;
-  } catch {
-    return null;
+  } catch (err) {
+    console.error('[settings] identity lookup failed', err);
+    throw err;
   }
 }
 

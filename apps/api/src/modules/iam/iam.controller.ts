@@ -1,4 +1,4 @@
-import { Body, Controller, Post, UseGuards, UnauthorizedException, Req } from '@nestjs/common';
+import { Body, Controller, Post, UseGuards, Req } from '@nestjs/common';
 import { z } from 'zod';
 import { IamService, PlayerRequiresClerkError } from './iam.service';
 import { AdminJwtGuard } from './admin-jwt.guard';
@@ -7,7 +7,6 @@ import { RequireRoles, RolesGuard } from './roles.guard';
 import { RequireSuperIdentity, SuperIdentityGuard } from './super-identity.guard';
 import type { AuthUser } from './roles';
 import { prisma } from '@galena-xp/database';
-import { verifyToken } from '@clerk/backend';
 
 const attendantPinSchema = z.object({
   attendantId: z.string().min(1),
@@ -73,67 +72,43 @@ export class IamController {
   }
 
   /**
-   * Hit by the navbar. Returns identity for staff (Bearer JWT) or players
-   * (Clerk session). Includes `impersonatingSuper` so the UI can keep the
-   * role switcher visible when a superadmin has switched to a lower role.
+   * Identity for both populations. `AdminJwtGuard` accepts either a staff
+   * JWT (path 1) or a Clerk Bearer token (path 2, resolving the Player row
+   * by clerkUserId), so this endpoint behaves identically whether the caller
+   * is staff or a player — and matches what `/api/proxy/iam/me` forwards.
    */
   @Post('me')
-  async anyAuthenticated(@Req() req: any) {
-    const authHeader = req.headers['authorization'];
-    if (authHeader?.startsWith('Bearer ')) {
-      try {
-        const user = await this.iam.verifyAnyToken(authHeader.slice(7));
-
-        // Determine superadmin identity once, in one place.
-        let impersonatingSuper = user.role === 'superadmin';
-        if (!impersonatingSuper && req.cookies?.['gxp_impersonating_super'] === '1') {
-          const staff = await prisma.staffUser.findFirst({
-            where: { tenantId: user.tenantId, id: user.userId, deletedAt: null },
-            select: { role: true },
-          });
-          impersonatingSuper = staff?.role === 'superadmin';
-        }
-
-        const staffRow = await prisma.staffUser.findFirst({
-          where: { tenantId: user.tenantId, id: user.userId, deletedAt: null },
-          select: { username: true },
-        });
-        return {
-          role: user.role,
-          email: user.email,
-          username: staffRow?.username ?? user.email?.split('@')[0],
-          impersonatingSuper,
-        };
-      } catch {
-        // fall through to Clerk
-      }
+  @UseGuards(AdminJwtGuard)
+  async anyAuthenticated(
+    @CurrentUser() user: AuthUser,
+    @Req() req: { cookies?: Record<string, string> },
+  ) {
+    // Determine superadmin identity once, in one place.
+    let impersonatingSuper = user.role === 'superadmin';
+    if (!impersonatingSuper && req.cookies?.['gxp_impersonating_super'] === '1') {
+      const staff = await prisma.staffUser.findFirst({
+        where: { tenantId: user.tenantId, id: user.userId, deletedAt: null },
+        select: { role: true },
+      });
+      impersonatingSuper = staff?.role === 'superadmin';
     }
 
-    const clerkToken = req.cookies?.['__session'];
-    if (clerkToken) {
-      try {
-        const session = await verifyToken(clerkToken, {
-          secretKey: process.env.CLERK_SECRET_KEY,
-        });
-
-        const player = await prisma.player.findFirst({
-          where: { clerkUserId: session.sub, tenantId: 'galena-xp-pilot' },
-          select: { username: true, email: true },
-        });
-
-        if (player) {
-          return {
-            role: 'player',
-            email: player.email,
-            username: player.username,
-            impersonatingSuper: false,
-          };
-        }
-      } catch {
-        throw new UnauthorizedException('Invalid Clerk session');
-      }
+    // Resolve a real username: staff usernames live on StaffUser; players
+    // already carry `username` from the guard.
+    let username = user.username ?? user.email?.split('@')[0];
+    if (user.role !== 'player') {
+      const staffRow = await prisma.staffUser.findFirst({
+        where: { tenantId: user.tenantId, id: user.userId, deletedAt: null },
+        select: { username: true },
+      });
+      username = staffRow?.username ?? username;
     }
 
-    throw new UnauthorizedException('No valid session found');
+    return {
+      role: user.role,
+      email: user.email,
+      username,
+      impersonatingSuper,
+    };
   }
 }

@@ -68,6 +68,9 @@ async function handler(
 
   const headers: Record<string, string> = {};
   if (bearer) headers['Authorization'] = `Bearer ${bearer}`;
+  if (request.cookies.get('gxp_impersonating_super')?.value === '1') {
+    headers['Cookie'] = 'gxp_impersonating_super=1';
+  }
 
   const contentType = request.headers.get('content-type');
   if (contentType) headers['Content-Type'] = contentType;
