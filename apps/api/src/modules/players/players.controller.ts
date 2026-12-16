@@ -29,6 +29,7 @@ export class PlayersController {
   }
 
   @Get('search')
+  @UseGuards(AdminJwtGuard)
   @ApiQuery({ name: 'q', required: false, type: String })
   @ApiResponse({ status: 200, type: PlayerSearchResponse, isArray: true })
   search(@Query('q') q: string): Promise<PlayerSearchResponse[]> {

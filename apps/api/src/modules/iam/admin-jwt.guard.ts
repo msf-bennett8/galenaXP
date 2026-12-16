@@ -6,14 +6,17 @@ import type { AuthUser, Role } from './roles';
 
 const PILOT_TENANT_ID = 'galena-xp-pilot';
 
+interface StaffClaims {
+  sub: string;
+  tenantId: string;
+  role: Role;
+}
+
 /**
  * Accepts either:
- *   1. A staff JWT (custom NestJS JWT) — verified with JWT_SECRET and remapped to AuthUser.
- *   2. A Clerk JWT (player session) — verified via @clerk/backend and resolved to a Player row.
- *
- * The `role` assigned to `req.user` therefore reflects either the DB role from the
- * staff JWT or the implicit `player` role of a Clerk-authenticated user. Subsequent
- * `@RequireRoles(...)` checks then apply to both, uniformly.
+ *   1. A staff JWT, verified with JWT_SECRET and then checked against the
+ *      StaffUser row, so deactivation and demotion take effect immediately.
+ *   2. A Clerk JWT (player session), resolved to a Player row.
  */
 @Injectable()
 export class AdminJwtGuard implements CanActivate {
@@ -28,27 +31,32 @@ export class AdminJwtGuard implements CanActivate {
     if (!header?.startsWith('Bearer ')) throw new UnauthorizedException('Missing bearer token');
 
     const token = header.slice(7);
+    const claims = await this.verifyStaffToken(token);
+    req.user = claims ? await this.resolveStaff(claims) : await this.resolvePlayer(token);
+    return true;
+  }
 
-    // Path 1 — staff JWT
+  private async verifyStaffToken(token: string): Promise<StaffClaims | null> {
     try {
-      const payload = await this.jwt.verifyAsync<{
-        sub: string;
-        tenantId: string;
-        role: Role;
-        email?: string;
-      }>(token);
-      req.user = {
-        userId: payload.sub,
-        tenantId: payload.tenantId,
-        role: payload.role,
-        email: payload.email,
-      };
-      return true;
+      return await this.jwt.verifyAsync<StaffClaims>(token);
     } catch {
-      // fall through to Clerk verification
+      return null; // not a staff token, so try Clerk
     }
+  }
 
-    // Path 2 — Clerk session (players)
+  private async resolveStaff(claims: StaffClaims): Promise<AuthUser> {
+    const staff = await prisma.staffUser.findFirst({
+      where: { id: claims.sub, tenantId: claims.tenantId, deletedAt: null },
+      select: { role: true, email: true },
+    });
+    // Only a superadmin may hold a token whose role differs from the stored one.
+    if (!staff || (staff.role !== claims.role && staff.role !== 'superadmin')) {
+      throw new UnauthorizedException('Session is no longer valid');
+    }
+    return { userId: claims.sub, tenantId: claims.tenantId, role: claims.role, email: staff.email };
+  }
+
+  private async resolvePlayer(token: string): Promise<AuthUser> {
     try {
       const session = await verifyClerkToken(token, {
         secretKey: process.env.CLERK_SECRET_KEY,
@@ -58,14 +66,13 @@ export class AdminJwtGuard implements CanActivate {
         select: { id: true, email: true, username: true },
       });
       if (!player) throw new UnauthorizedException('Clerk user has no linked Player');
-      req.user = {
+      return {
         userId: player.id,
         tenantId: PILOT_TENANT_ID,
         role: 'player',
         email: player.email,
         username: player.username,
       };
-      return true;
     } catch {
       throw new UnauthorizedException('Invalid or expired token');
     }
