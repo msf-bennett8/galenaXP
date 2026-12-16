@@ -88,10 +88,31 @@ export class IamService {
       throw new UnauthorizedException('Invalid PIN');
     }
 
-    const valid = await argonVerify(staff.pinHash, input.pin).catch(() => false);
-    if (!valid) {
+    const now = new Date();
+    if (staff.pinLockedUntil && staff.pinLockedUntil > now) {
       throw new UnauthorizedException('Invalid PIN');
     }
+    const clear = { pinFailedAttempts: 0, pinLockedUntil: null };
+    const lock = { pinLockedUntil: new Date(now.getTime() + 15 * 60_000) };
+    if (staff.pinLockedUntil) {
+      await prisma.staffUser.update({ where: { id: staff.id }, data: clear });
+    }
+
+    // Count before verifying, so parallel guesses can't slip past the limit.
+    const { pinFailedAttempts } = await prisma.staffUser.update({
+      where: { id: staff.id },
+      data: { pinFailedAttempts: { increment: 1 } },
+      select: { pinFailedAttempts: true },
+    });
+
+    const valid = pinFailedAttempts <= 10 && (await argonVerify(staff.pinHash, input.pin).catch(() => false));
+    if (!valid) {
+      if (pinFailedAttempts >= 10) {
+        await prisma.staffUser.update({ where: { id: staff.id }, data: lock });
+      }
+      throw new UnauthorizedException('Invalid PIN');
+    }
+    await prisma.staffUser.update({ where: { id: staff.id }, data: clear });
 
     const payload = {
       sub: staff.id,

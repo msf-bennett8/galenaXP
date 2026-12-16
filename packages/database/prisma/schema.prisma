@@ -54,7 +54,9 @@ model StaffUser {
   username      String?
   role          Role
   displayName   String?
-  pinHash       String?
+  pinHash           String?
+  pinFailedAttempts Int       @default(0)
+  pinLockedUntil    DateTime?
   passwordHash  String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
