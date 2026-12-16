@@ -29,9 +29,10 @@ export class LoginThrottleGuard extends ThrottlerGuard {
     const req = context.switchToHttp().getRequest<{
       ip?: string;
       url?: string;
-      route?: { path?: string };
+      routeOptions?: { url?: string };
     }>();
-    const path = req.route?.path ?? req.url ?? '';
+    // Match the routed pattern, so query strings and URL encoding can't dodge the limit.
+    const path = req.routeOptions?.url ?? req.url ?? '';
     const ip = req.ip ?? 'unknown';
 
     // Exempt the M-Pesa webhook: Safaricom retries aggressively and must never be throttled.

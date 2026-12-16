@@ -35,7 +35,7 @@ export class TournamentsService {
     return t;
   }
 
-  async enter(input: { tournamentId: string; playerId: string; paidEntryFee: boolean }) {
+  async enter(input: { tournamentId: string; playerId: string; paidEntryFee?: boolean }) {
     const t = await prisma.tournament.findFirst({ where: { tenantId: PILOT_TENANT_ID, id: input.tournamentId } });
     if (!t) throw new NotFoundException('Tournament not found');
     if (t.status !== 'upcoming') throw new BadRequestException('Tournament is not open for entry');
@@ -47,7 +47,7 @@ export class TournamentsService {
         tenantId: PILOT_TENANT_ID,
         tournamentId: input.tournamentId,
         playerId: input.playerId,
-        paidEntryFee: input.paidEntryFee,
+        paidEntryFee: input.paidEntryFee ?? false,
       },
     });
   }

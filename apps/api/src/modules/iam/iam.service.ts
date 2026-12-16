@@ -113,10 +113,8 @@ export class IamService {
    * this endpoint again with `role: 'superadmin'`.
    */
   async switchRole(caller: AuthUser, requestedRole: Role): Promise<{ accessToken: string; expiresIn: string }> {
-    if (caller.role !== 'superadmin') {
-      throw new ForbiddenException('Only superadmin can switch roles');
-    }
-
+    // Authorise by the caller's stored role, not the token's: the token's role
+    // is deliberately different while a superadmin is switched to another role.
     const staff = await prisma.staffUser.findFirst({
       where: { tenantId: caller.tenantId, id: caller.userId, deletedAt: null },
       select: { id: true, tenantId: true, email: true, role: true },

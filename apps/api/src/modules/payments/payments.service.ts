@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
 import { MpesaAdapter } from '../../shared/adapters/mpesa.adapter';
 
@@ -6,6 +6,8 @@ const PILOT_TENANT_ID = 'galena-xp-pilot';
 
 @Injectable()
 export class PaymentsService {
+  private readonly logger = new Logger(PaymentsService.name);
+
   constructor(private readonly mpesa: MpesaAdapter) {}
 
   async recordCash(input: { sessionId: string; amountCents: number; idempotencyKey: string }) {
@@ -48,6 +50,7 @@ export class PaymentsService {
         method: 'mpesa',
         amount: input.amountCents,
         idempotencyKey: input.idempotencyKey,
+        providerRef: result.providerRef || null,
         status: result.status === 'pending' ? 'pending' : 'failed',
       },
     });
@@ -55,21 +58,31 @@ export class PaymentsService {
 
   async handleMpesaCallback(payload: unknown) {
     const cb = await this.mpesa.verifyCallback(payload);
-    if (!cb.idempotencyKey) throw new BadRequestException('Malformed callback');
+    if (!cb.providerRef) throw new BadRequestException('Malformed callback');
 
-    const payment = await prisma.payment.findUnique({ where: { idempotencyKey: cb.idempotencyKey } });
+    const payment = await prisma.payment.findUnique({ where: { providerRef: cb.providerRef } });
     if (!payment) return { received: true, unmatched: true };
-
     if (payment.status !== 'pending') return { received: true, duplicate: true };
 
-    await prisma.payment.update({
-      where: { id: payment.id },
+    // Never settle on the callback's word alone.
+    const outcome = await this.mpesa.queryStatus(cb.providerRef);
+    if (outcome === 'pending') return { received: true, unverified: true };
+
+    const expectedCents = Math.ceil(payment.amount / 100) * 100;
+    if (outcome === 'success' && (cb.status !== 'success' || cb.amountCents !== expectedCents)) {
+      this.logger.warn(`Callback for payment ${payment.id} does not match; left pending`);
+      return { received: true, unverified: true };
+    }
+
+    // The status condition stops two concurrent callbacks both settling it.
+    await prisma.payment.updateMany({
+      where: { id: payment.id, status: 'pending' },
       data: {
-        status: cb.status === 'success' ? 'confirmed' : 'failed',
-        mpesaReceipt: cb.receipt ?? null,
+        status: outcome === 'success' ? 'confirmed' : 'failed',
+        mpesaReceipt: outcome === 'success' ? (cb.receipt ?? null) : null,
       },
     });
 
-    return { received: true, paymentId: payment.id, status: cb.status };
+    return { received: true, paymentId: payment.id, status: outcome };
   }
 }

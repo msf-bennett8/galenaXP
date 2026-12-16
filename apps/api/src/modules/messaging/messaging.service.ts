@@ -20,7 +20,7 @@ async function resolvePlayerIdForCaller(actor: AuthUser, requestedPlayerId: stri
     return requestedPlayerId;
   }
   const player = await prisma.player.findFirst({
-    where: { tenantId: PILOT_TENANT_ID, clerkUserId: actor.userId, deletedAt: null },
+    where: { tenantId: PILOT_TENANT_ID, id: actor.userId, deletedAt: null },
     select: { id: true },
   });
   if (!player) throw new ForbiddenException('No Player record linked to this caller');

@@ -107,6 +107,27 @@ export class MpesaAdapter implements PaymentPort {
     };
   }
 
+  /** Asks Daraja for the real outcome, because callbacks are unsigned. */
+  async queryStatus(checkoutRequestId: string): Promise<'success' | 'failed' | 'pending'> {
+    const token = await this.getAccessToken();
+    const { password, timestamp } = this.buildPassword();
+    const res = await fetch(`${this.baseUrl}/mpesa/stkpushquery/v1/query`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        BusinessShortCode: this.shortcode,
+        Password: password,
+        Timestamp: timestamp,
+        CheckoutRequestID: checkoutRequestId,
+      }),
+    });
+    if (!res.ok) return 'pending';
+    const json = (await res.json()) as { ResultCode?: string | number };
+    const code = String(json.ResultCode ?? '');
+    if (code === '' || code === '4999') return 'pending'; // still processing
+    return code === '0' ? 'success' : 'failed';
+  }
+
   async verifyCallback(payload: unknown): Promise<PaymentCallbackResult> {
     const cb = payload as {
       Body?: {

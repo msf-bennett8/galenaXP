@@ -194,6 +194,7 @@ model Payment {
   method         String
   amount         Int
   mpesaReceipt   String?
+  providerRef    String?  @unique
   idempotencyKey String   @unique
   status         String   @default("pending")
   createdAt      DateTime @default(now())

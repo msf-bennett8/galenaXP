@@ -1,4 +1,6 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { CurrentUser } from '../iam/current-user.decorator';
+import type { AuthUser } from '../iam/roles';
 import { z } from 'zod';
 import { TournamentsService } from './tournaments.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
@@ -47,8 +49,17 @@ export class TournamentsController {
 
   @Post(':id/enter')
   @RequireRoles('player', 'admin', 'superadmin')
-  enter(@Param('id') id: string, @Body() body: unknown) {
-    return this.tournaments.enter({ ...enterSchema.parse(body), tournamentId: id });
+  enter(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthUser) {
+    const input = enterSchema.parse(body);
+    const isPlayer = user.role === 'player';
+    if (isPlayer && input.playerId !== user.userId) {
+      throw new ForbiddenException('Players may only enter themselves');
+    }
+    return this.tournaments.enter({
+      ...input,
+      paidEntryFee: isPlayer ? undefined : input.paidEntryFee,
+      tournamentId: id,
+    });
   }
 
   @Post(':id/result')

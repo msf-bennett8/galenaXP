@@ -1,4 +1,6 @@
-import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Param, Post, UseGuards } from '@nestjs/common';
+import { CurrentUser } from '../iam/current-user.decorator';
+import type { AuthUser } from '../iam/roles';
 import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { BookingsService } from './bookings.service';
@@ -26,8 +28,12 @@ export class BookingsController {
   @RequireRoles('player', 'admin', 'superadmin')
   @ApiBody({ type: CreateBookingBody })
   @ApiResponse({ status: 201, type: BookingResponse })
-  create(@Body() body: unknown): Promise<BookingResponse> {
-    return this.bookings.create(createBookingSchema.parse(body)) as unknown as Promise<BookingResponse>;
+  create(@Body() body: unknown, @CurrentUser() user: AuthUser): Promise<BookingResponse> {
+    const input = createBookingSchema.parse(body);
+    if (user.role === 'player' && input.playerId !== user.userId) {
+      throw new ForbiddenException('Players may only book for themselves');
+    }
+    return this.bookings.create(input) as unknown as Promise<BookingResponse>;
   }
 
   @Post('verify')
