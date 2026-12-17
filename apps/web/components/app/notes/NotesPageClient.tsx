@@ -69,20 +69,11 @@ export function NotesPageClient() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Fetch notes
+  // Fetch notes. GET /api/hub-notes is optional-auth: anonymous callers get
+  // PUBLIC notes, authenticated callers get their scope-aware view. Always
+  // fetch — do not gate on identity (Hub parity; avoids the infinite spinner
+  // and the bogus "Sign in" box when iam/me is slow or fails).
   useEffect(() => {
-    // Still resolving identity → keep the spinner, do nothing yet.
-    if (status === 'loading') return;
-
-    // Resolved as anonymous → stop loading and show a clear message;
-    // do not spin forever (the page requires a session).
-    if (status !== 'authenticated') {
-      setNotes([]);
-      setLoading(false);
-      setError('Sign in to view your notes.');
-      return;
-    }
-
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -92,7 +83,7 @@ export function NotesPageClient() {
 
     apiFetch<HubNoteListResponse>(`/api/hub-notes?scope=${activeTab}&limit=50`)
       .then((data) => {
-        if (!cancelled) setNotes(data.items);
+        if (!cancelled) setNotes(data.items ?? []);
       })
       .catch((err: Error) => {
         if (!cancelled) {
@@ -104,8 +95,10 @@ export function NotesPageClient() {
         if (!cancelled) setLoading(false);
       });
 
-    return () => { cancelled = true; };
-  }, [activeTab, status]);
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -213,7 +206,10 @@ export function NotesPageClient() {
     <div className="flex flex-col h-full bg-background">
       <div className="sticky top-0 z-10 p-4 border-b border-border/60 bg-background/95 backdrop-blur-md">
         <div className="flex items-center justify-between mb-4">
-          <GalenaXPLogo className="text-base" />
+          <span className="inline-flex items-baseline font-display tracking-tight text-base">
+            <span className="font-semibold text-foreground">galena</span>
+            <span className="font-bold text-primary">XP</span>
+          </span>
           <button
             onClick={handleStartCreate}
             className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-secondary transition-colors"
@@ -223,11 +219,9 @@ export function NotesPageClient() {
           </button>
         </div>
         
-        {notes.length > 0 && (
-          <div className="mb-4">
-            <NoteSearchBar value={query} onChange={setQuery} />
-          </div>
-        )}
+        <div className="mb-4">
+          <NoteSearchBar value={query} onChange={setQuery} />
+        </div>
 
         <div role="tablist" aria-label="Note scope" className="flex flex-wrap gap-1 border-b border-border/60">
           {NOTE_SCOPES.map((tab) => {

@@ -20,6 +20,7 @@ export function NoteSearchBar({
         aria-hidden
       />
       <input
+        id="notes-search-input"
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
