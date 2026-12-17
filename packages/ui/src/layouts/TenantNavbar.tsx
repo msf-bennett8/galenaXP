@@ -85,6 +85,17 @@ const ROLE_LABEL: Record<Role, string> = {
 
 const ALL_ROLES: Role[] = ['player', 'attendant', 'admin', 'superadmin'];
 
+/** Desktop primary link classes: hover pill + animated underline. */
+const NAV_LINK_CLASS =
+  'relative inline-flex min-h-[44px] items-center rounded-md px-2 text-fluid-sm font-medium transition-colors ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ' +
+  'after:absolute after:left-2 after:right-2 after:-bottom-[2px] after:h-[2px] ' +
+  'after:origin-left after:scale-x-0 after:bg-[hsl(var(--primary))] after:transition-transform after:duration-200 ' +
+  'hover:bg-[hsl(var(--secondary))] hover:after:scale-x-100';
+
+const NAV_LINK_ACTIVE = 'text-[hsl(var(--primary))] after:scale-x-100';
+const NAV_LINK_IDLE = 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]';
+
 export function TenantNavbar() {
   const [role, setRole] = useState<Role | null>(null);
   const [impersonatingSuper, setImpersonatingSuper] = useState(false);
@@ -197,12 +208,22 @@ export function TenantNavbar() {
         onClick={() => setIsMobileMenuOpen(false)}
         aria-current={isActive ? 'page' : undefined}
         className={[
-          'flex items-center gap-3 p-2 rounded-md transition-colors',
+          'group relative flex items-center gap-3 rounded-md p-2 pl-3 transition-colors',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
           isActive
             ? 'bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))]'
             : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))]',
         ].join(' ')}
       >
+        <span
+          aria-hidden
+          className={[
+            'absolute left-0 top-1 bottom-1 w-[3px] rounded-full transition-colors',
+            isActive
+              ? 'bg-[hsl(var(--primary))]'
+              : 'bg-transparent group-hover:bg-[hsl(var(--primary))]/60',
+          ].join(' ')}
+        />
         <l.icon className="h-4 w-4" />
         <span className="text-fluid-sm">{l.label}</span>
       </Link>
@@ -225,7 +246,7 @@ export function TenantNavbar() {
             <GalenaXPLogo className="text-fluid-xl" />
           </Link>
 
-          <nav className="hidden md:flex xl:hidden items-center gap-6" aria-label="Main">
+          <nav className="hidden md:flex xl:hidden items-center gap-1" aria-label="Main">
             {primaryInlineMid.map((l) => {
               const isActive = pathname === l.href;
               return (
@@ -233,12 +254,7 @@ export function TenantNavbar() {
                   key={l.href}
                   href={l.href}
                   aria-current={isActive ? 'page' : undefined}
-                  className={[
-                    'text-fluid-sm font-medium transition-colors',
-                    isActive
-                      ? 'text-[hsl(var(--primary))]'
-                      : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]',
-                  ].join(' ')}
+                  className={[NAV_LINK_CLASS, isActive ? NAV_LINK_ACTIVE : NAV_LINK_IDLE].join(' ')}
                 >
                   {l.label}
                 </Link>
@@ -246,7 +262,7 @@ export function TenantNavbar() {
             })}
           </nav>
 
-          <nav className="hidden xl:flex items-center gap-6" aria-label="Main">
+          <nav className="hidden xl:flex items-center gap-1" aria-label="Main">
             {visiblePrimary.map((l) => {
               const isActive = pathname === l.href;
               return (
@@ -254,12 +270,7 @@ export function TenantNavbar() {
                   key={l.href}
                   href={l.href}
                   aria-current={isActive ? 'page' : undefined}
-                  className={[
-                    'text-fluid-sm font-medium transition-colors',
-                    isActive
-                      ? 'text-[hsl(var(--primary))]'
-                      : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]',
-                  ].join(' ')}
+                  className={[NAV_LINK_CLASS, isActive ? NAV_LINK_ACTIVE : NAV_LINK_IDLE].join(' ')}
                 >
                   {l.label}
                 </Link>
@@ -409,12 +420,22 @@ export function TenantNavbar() {
                       onClick={() => setIsMobileMenuOpen(false)}
                       aria-current={isActive ? 'page' : undefined}
                       className={[
-                        'flex items-center gap-3 p-2 rounded-md transition-colors',
+                        'group relative flex items-center gap-3 rounded-md p-2 pl-3 transition-colors',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
                         isActive
                           ? 'bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))]'
                           : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))]',
                       ].join(' ')}
                     >
+                      <span
+                        aria-hidden
+                        className={[
+                          'absolute left-0 top-1 bottom-1 w-[3px] rounded-full transition-colors',
+                          isActive
+                            ? 'bg-[hsl(var(--primary))]'
+                            : 'bg-transparent group-hover:bg-[hsl(var(--primary))]/60',
+                        ].join(' ')}
+                      />
                       <l.icon className="h-4 w-4" />
                       <span className="text-fluid-sm">{l.label}</span>
                     </Link>
