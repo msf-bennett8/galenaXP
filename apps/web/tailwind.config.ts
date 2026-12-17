@@ -1,5 +1,6 @@
 import type { Config } from 'tailwindcss';
 import containerQueries from '@tailwindcss/container-queries';
+import typography from '@tailwindcss/typography';
 
 const config: Config = {
   content: [
@@ -79,12 +80,13 @@ const config: Config = {
         'fluid-xl': 'clamp(1.25rem, 1.1rem + 0.75vw, 1.5rem)',
         'fluid-2xl': 'clamp(1.5rem, 1.3rem + 1vw, 2rem)',
         'fluid-3xl': 'clamp(1.875rem, 1.6rem + 1.4vw, 2.5rem)',
+        'fluid-4xl': 'clamp(2.5rem, 2rem + 2.5vw, 4rem)',
         'pos-display': 'clamp(1.75rem, 1.4rem + 1.75vw, 2.75rem)',
         'pos-body': 'clamp(1rem, 0.95rem + 0.25vw, 1.125rem)',
         'pos-caption': 'clamp(0.75rem, 0.7rem + 0.2vw, 0.875rem)',
       },
     },
   },
-  plugins: [containerQueries],
+  plugins: [containerQueries, typography],
 };
 export default config;

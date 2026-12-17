@@ -15,6 +15,12 @@ enum Role {
   superadmin
 }
 
+enum HubNoteScope {
+  PERSONAL
+  TEAM
+  PUBLIC
+}
+
 model Tenant {
   id        String   @id @default(uuid())
   slug      String   @unique
@@ -36,6 +42,7 @@ model Tenant {
   matches        Match[]
   tournaments    Tournament[]
   notes          Note[]
+  hubNotes       HubNote[]
   threads        Thread[]
   messages       Message[]
   handoffNotes   HandoffNote[]
@@ -342,6 +349,26 @@ model Note {
   @@index([tenantId, roleScope])
   @@index([tenantId, authorId])
   @@map("notes")
+}
+
+model HubNote {
+  id        String       @id @default(uuid())
+  tenantId  String       @default("galena-xp-pilot")
+  scope     HubNoteScope @default(PERSONAL)
+  title     String
+  body      String
+  slug      String?
+  authorId  String
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, scope])
+  @@index([tenantId, authorId])
+  @@index([tenantId, updatedAt])
+  @@map("hub_notes")
 }
 
 model Thread {

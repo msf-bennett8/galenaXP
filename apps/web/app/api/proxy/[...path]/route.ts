@@ -4,21 +4,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { bffHeaders } from '@/lib/server/bff-headers';
 
 const API_BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
-// The BFF proxy targets the API's versioned root. `API_INTERNAL_URL` is a pure
-// origin (e.g. http://localhost:3001); the prefix lives here so that the env
-// stays portable across environments and does not have to be edited per deploy.
 const API_PREFIX = '/api/v1';
 
 /**
  * Anonymous GETs allowed through the proxy. Product-required public reads:
- *   - /offers/presets        (public price card)
- *   - /players/leaderboard   (public top 5)
- *   - /status/issues         (public status page)
- *   - /players/:id/matches   (public recent match history for player profiles)
- *
- * Staff and player paths are unchanged — they still supply a Bearer token,
- * which the API verifies. These GETs simply bypass the proxy's credential gate
- * because the API itself exposes them as public routes.
+ *   - /offers/presets          (public price card)
+ *   - /players/leaderboard     (public top 5)
+ *   - /status/issues           (public status page)
+ *   - /players/:id/matches     (public recent match history for player profiles)
+ *   - /health/ready, /health/live (status + reachability probes)
+ *   - /hub-notes, /hub-notes/:id, /hub-notes/public/:slug (optional-auth reads;
+ *     the API's OptionalAdminJwtGuard enforces PUBLIC-only for anon)
  */
 const PUBLIC_GET_PATHS = [
   /^offers\/presets$/,
@@ -27,6 +23,9 @@ const PUBLIC_GET_PATHS = [
   /^players\/[^/]+\/matches$/,
   /^health\/ready$/,
   /^health\/live$/,
+  /^hub-notes$/,
+  /^hub-notes\/[^/]+$/,
+  /^hub-notes\/public\/[^/]+$/,
 ] as const;
 
 function isPublicGet(method: string, path: string): boolean {
@@ -64,6 +63,10 @@ async function handler(
     if (!bearer) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+  } else {
+    // Public GET, but still forward the Bearer if one exists (optional-auth
+    // endpoints return the scope-aware view for authenticated callers).
+    bearer = await resolveBearer();
   }
 
   const searchParams = request.nextUrl.searchParams.toString();

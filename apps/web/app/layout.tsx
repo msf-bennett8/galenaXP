@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
+import { Toaster } from 'sonner';
 import './globals.css';
 import { tenantConfig } from '@/lib/tenant.config';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
@@ -48,11 +49,7 @@ const NFOT_SCRIPT = `
 })();
 `;
 
-export default async function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   const messages = await getMessages();
 
@@ -82,6 +79,7 @@ export default async function RootLayout({
             <ServiceWorkerRegister />
             <PostHogProvider />
             {children}
+            <Toaster position="bottom-right" richColors closeButton />
           </ClerkProvider>
         </NextIntlClientProvider>
       </body>

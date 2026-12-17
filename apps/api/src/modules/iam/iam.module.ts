@@ -3,6 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { IamService } from './iam.service';
 import { IamController } from './iam.controller';
 import { AdminJwtGuard } from './admin-jwt.guard';
+import { OptionalAdminJwtGuard } from './optional-admin-jwt.guard';
 import { RolesGuard } from './roles.guard';
 import { SuperIdentityGuard } from './super-identity.guard';
 
@@ -16,7 +17,7 @@ import { SuperIdentityGuard } from './super-identity.guard';
     }),
   ],
   controllers: [IamController],
-  providers: [IamService, AdminJwtGuard, RolesGuard, SuperIdentityGuard],
-  exports: [IamService, JwtModule, AdminJwtGuard, RolesGuard, SuperIdentityGuard],
+  providers: [IamService, AdminJwtGuard, OptionalAdminJwtGuard, RolesGuard, SuperIdentityGuard],
+  exports: [IamService, JwtModule, AdminJwtGuard, OptionalAdminJwtGuard, RolesGuard, SuperIdentityGuard],
 })
 export class IamModule {}
