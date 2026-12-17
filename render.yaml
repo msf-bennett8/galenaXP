@@ -7,7 +7,7 @@ services:
     dockerfilePath: ./infra/docker/Dockerfile.api
     dockerContext: .
     buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @galena-xp/database db:generate && pnpm --filter @galena-xp/database db:deploy && pnpm --filter @galena-xp/api build
-    healthCheckPath: /health/ready
+    healthCheckPath: /api/v1/health/live
     autoDeploy: true
     envVars:
       - key: NODE_ENV
