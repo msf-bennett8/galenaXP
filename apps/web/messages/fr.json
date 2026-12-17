@@ -1,7 +1,8 @@
 {
   "Footer": {
     "heading": "Pied de page",
-    "tagline": "Gestion de salon PlayStation — Étude de cas Galena n°1.",
+    "tagline": "Galena XP est le salon pilote en production sur Galena — de vraies sessions, un vrai rapprochement M-Pesa, de vrais tournois. Le système d'exploitation des salles de jeu des marchés émergents, éprouvé chaque jour.",
+    "settings": "Paramètres",
     "groups": {
       "operations": "Opérations",
       "players": "Joueurs",

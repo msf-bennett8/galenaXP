@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { Settings } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { GalenaXPLogo } from '../logo';
 import { FooterStatusBadge } from './FooterStatusBadge';
@@ -22,6 +24,8 @@ type FooterGroup = {
 
 /**
  * 4×5 grid: Operations · Players · Company · Legal.
+ * Layout parity with GalenaHub's HubFooter (grid breakpoints, link column
+ * markup, bottom row, max-w-[1920px] shell).
  *
  * ROUTE NOTE: several hrefs below do not yet exist as App Router pages
  * (/about, /contact, /community, /docs, /lounge-in-a-box, /tournaments,
@@ -95,51 +99,55 @@ export function Footer({ role = null, version }: FooterProps) {
     <footer
       role="contentinfo"
       aria-labelledby="footer-heading"
-      className="w-full border-t border-[hsl(var(--border))] bg-[hsl(var(--background))] text-[hsl(var(--foreground))]"
+      className="border-t border-border/60"
+      style={{ backgroundColor: 'hsl(var(--background))' }}
     >
       <h2 id="footer-heading" className="sr-only">
         {t('heading')}
       </h2>
 
-      <div className="mx-auto w-full max-w-[1920px] px-4 sm:px-6 lg:px-8 3xl:px-12 py-10 sm:py-12">
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="lg:col-span-1 space-y-3">
-            <GalenaXPLogo className="text-fluid-xl" />
-            <p className="text-fluid-xs text-[hsl(var(--muted-foreground))] max-w-prose leading-relaxed">
+      <div className="mx-auto max-w-[1920px] px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+        {/*
+          Grid breakpoints (GalenaHub parity):
+            grid-cols-1        : < 360     — very tiny phones only
+            min-[360px]:cols-2 : ≥ 360     — phones and tablets, 2×2 grid
+            lg:grid-cols-4     : ≥ 1024    — laptops, 4 link columns
+            xl:grid-cols-5     : ≥ 1280    — brand + 4 links in one row
+        */}
+        <div className="grid grid-cols-1 gap-x-6 gap-y-8 min-[360px]:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 xl:gap-10">
+          {/* Brand block */}
+          <div className="col-span-full xl:col-span-1">
+            <Link
+              href="/"
+              aria-label="Galena XP home"
+              className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              <GalenaXPLogo className="text-xl" />
+            </Link>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
               {t('tagline')}
             </p>
           </div>
 
+          {/* Link columns */}
           {GROUPS.map((group) => {
             const visibleLinks = group.links.filter((l) => isVisible(l, role));
             if (visibleLinks.length === 0) return null;
 
             return (
-              <nav
-                key={group.id}
-                aria-labelledby={`footer-group-${group.id}`}
-                className="space-y-3"
-              >
-                <h3
-                  id={`footer-group-${group.id}`}
-                  className="text-fluid-xs font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]"
-                >
+              <nav key={group.id} aria-label={t(`groups.${group.id}`)}>
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-foreground">
                   {t(`groups.${group.id}`)}
-                </h3>
-                <ul className="space-y-1">
+                </h2>
+                <ul className="mt-3 space-y-2">
                   {visibleLinks.map((link) => (
                     <li key={`${group.id}-${link.labelKey}`}>
-                      <a
+                      <Link
                         href={link.href}
-                        className={[
-                          'inline-flex min-h-[44px] items-center',
-                          'text-fluid-sm text-[hsl(var(--muted-foreground))]',
-                          'transition-colors hover:text-[hsl(var(--primary))]',
-                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--background))]',
-                        ].join(' ')}
+                        className="inline-flex min-h-[44px] items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                       >
                         {t(`links.${link.labelKey}`)}
-                      </a>
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -148,7 +156,8 @@ export function Footer({ role = null, version }: FooterProps) {
           })}
         </div>
 
-        <div className="mt-8 border-t border-[hsl(var(--border))] pt-6">
+        {/* Footer islands: status, preferences, consent, install */}
+        <div className="mt-10 border-t border-border/60 pt-6">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div className="space-y-4">
               <FooterStatusBadge
@@ -178,11 +187,24 @@ export function Footer({ role = null, version }: FooterProps) {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col gap-2 border-t border-[hsl(var(--border))] pt-6 text-fluid-xs text-[hsl(var(--muted-foreground))] sm:flex-row sm:items-center sm:justify-between">
-          <p>{t('meta.copyright', { year })}</p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {version ? <span>{t('meta.version', { version })}</span> : null}
-            <span>{t('meta.builtOn')}</span>
+        {/* Bottom row */}
+        <div className="mt-10 border-t border-border/60 pt-6">
+          <div className="flex flex-wrap items-center justify-between gap-y-3 text-xs text-muted-foreground">
+            <p className="order-1">{t('meta.copyright', { year })}</p>
+            <span className="order-2 sm:order-3">{t('meta.builtOn')}</span>
+            <span className="order-3 flex w-full justify-center pt-3 sm:order-2 sm:w-auto sm:justify-start sm:pt-0">
+              <Link
+                href="/settings"
+                aria-label={t('settings')}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                <Settings className="h-3.5 w-3.5" aria-hidden />
+                <span className="uppercase tracking-widest">{t('settings')}</span>
+              </Link>
+            </span>
+            {version ? (
+              <span className="order-4">{t('meta.version', { version })}</span>
+            ) : null}
           </div>
         </div>
       </div>
