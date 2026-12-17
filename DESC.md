@@ -606,3 +606,4 @@ Before any code/file creation, please confirm:
 □ Confirm acceptance of WCAG 2.2 AA + 44×44 target size -industry best, secure and scalable
 □ Confirm acceptance of offline-first PWA as hard requirement - industry best, secure and scalable 
 □ Confirm acceptance of tenantId field in all tables (fixed galena-xp-pilot) - industry best, secure and scalable . in all this above, lets stick to industryy best options, the secure option and the scalable onces.
+ 
