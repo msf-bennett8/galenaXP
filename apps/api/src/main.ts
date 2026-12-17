@@ -43,7 +43,7 @@ async function bootstrap() {
     credentials: true,
   });
 
-  app.setGlobalPrefix('api/v1', { exclude: ['health/live', 'health/ready'] });
+  app.setGlobalPrefix('api/v1');
   app.enableShutdownHooks();
 
   const port = Number(process.env.PORT ?? 3001);
