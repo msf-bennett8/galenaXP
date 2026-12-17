@@ -14,33 +14,6 @@ import type {
   UpdateHubNoteInput,
 } from '@galena-xp/shared';
 
-/**
- * HubNotesService — personal / team / public notes with scope enforcement.
- * Ported 1:1 from GalenaHub's NotesService, adapted to XP's prisma singleton
- * and tenant scoping (tenantId = PILOT_TENANT_ID on every query/write).
- *
- * Visibility rules (enforced in every query and every access check):
- *
- *   Scope     Author      Other auth user     Anonymous
- *   --------  ----------  ------------------  ----------
- *   PERSONAL  see / edit  cannot see          cannot see
- *   TEAM      see / edit  see                 cannot see
- *   PUBLIC    see / edit  see                 see
- *
- * Write rules:
- *   - Author can update/delete own notes
- *   - admin/superadmin can update/delete any note (moderation)
- *   - Everyone else gets 403
- *
- * Query strategy (list):
- *   - admin/superadmin → no scope filter (sees everything)
- *   - Auth             → PERSONAL (own) OR TEAM OR PUBLIC
- *   - Anon             → PUBLIC only
- *   - Optional `scope` filter ANDs on top
- *
- * authorId is a polymorphic id (StaffUser or Player); authorName is resolved
- * from the staff row first, then the player row, on read.
- */
 @Injectable()
 export class HubNotesService {
   private readonly logger = new Logger(HubNotesService.name);
@@ -91,7 +64,9 @@ export class HubNotesService {
     const authorNames = await this.resolveAuthorNames(authorIds);
 
     return {
-      items: page.map((r) => this.toPublic(r, authorNames.get(r.authorId) ?? null)),
+      items: page.map((r) =>
+        this.toPublic(r, authorNames.get(r.authorId) ?? null, viewerId, isAdmin),
+      ),
       nextCursor,
     };
   }
@@ -113,7 +88,7 @@ export class HubNotesService {
       throw new NotFoundException('Note not found');
     }
     const name = (await this.resolveAuthorNames([note.authorId])).get(note.authorId) ?? null;
-    return this.toPublic(note, name);
+    return this.toPublic(note, name, viewerId, isAdmin);
   }
 
   async create(viewerId: string, input: CreateHubNoteInput): Promise<HubNotePublic> {
@@ -129,7 +104,7 @@ export class HubNotesService {
     });
     this.logger.log(`[hub-note:created] id=${created.id} scope=${created.scope}`);
     const name = (await this.resolveAuthorNames([viewerId])).get(viewerId) ?? null;
-    return this.toPublic(created, name);
+    return this.toPublic(created, name, viewerId, false);
   }
 
   async update(
@@ -146,9 +121,6 @@ export class HubNotesService {
       throw new ForbiddenException('You do not have permission to edit this note');
     }
 
-    // Slug lifecycle on scope transitions (matches Hub's "slug only on PUBLIC"):
-    //   - becoming PUBLIC without a slug → generate one
-    //   - leaving PUBLIC → clear the slug
     let slug = note.slug;
     if (input.scope !== undefined) {
       if (input.scope === 'PUBLIC' && !note.slug) {
@@ -169,7 +141,7 @@ export class HubNotesService {
     });
     this.logger.log(`[hub-note:updated] id=${id}`);
     const name = (await this.resolveAuthorNames([updated.authorId])).get(updated.authorId) ?? null;
-    return this.toPublic(updated, name);
+    return this.toPublic(updated, name, viewerId, isAdmin);
   }
 
   async deleteById(viewerId: string, isAdmin: boolean, id: string): Promise<void> {
@@ -192,7 +164,7 @@ export class HubNotesService {
       throw new NotFoundException('Public note not found');
     }
     const name = (await this.resolveAuthorNames([note.authorId])).get(note.authorId) ?? null;
-    return this.toPublic(note, name);
+    return this.toPublic(note, name, null, false);
   }
 
   private canView(
@@ -234,7 +206,9 @@ export class HubNotesService {
     return `note-${randomBytes(8).toString('hex')}`;
   }
 
-  /** Resolve display names for a set of authorIds (staff first, then players). */
+  /** Resolve author handles for a set of authorIds (staff first, then players).
+   *  Prefers username over displayName: displayName is often a role label
+   *  ("Superadmin") while username is the person's handle. */
   private async resolveAuthorNames(ids: string[]): Promise<Map<string, string | null>> {
     const map = new Map<string, string | null>();
     if (ids.length === 0) return map;
@@ -248,7 +222,7 @@ export class HubNotesService {
         select: { id: true, username: true },
       }),
     ]);
-    for (const s of staff) map.set(s.id, s.displayName ?? s.username ?? null);
+    for (const s of staff) map.set(s.id, s.username ?? s.displayName ?? null);
     for (const p of players) if (!map.has(p.id)) map.set(p.id, p.username ?? null);
     return map;
   }
@@ -265,6 +239,8 @@ export class HubNotesService {
       updatedAt: Date;
     },
     authorName: string | null,
+    viewerId: string | null,
+    isAdmin: boolean,
   ): HubNotePublic {
     return {
       id: row.id,
@@ -274,6 +250,7 @@ export class HubNotesService {
       slug: row.slug,
       authorId: row.authorId,
       authorName,
+      canEdit: isAdmin || (viewerId !== null && row.authorId === viewerId),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };

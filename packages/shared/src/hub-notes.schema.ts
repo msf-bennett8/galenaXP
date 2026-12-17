@@ -32,6 +32,11 @@ export const HubNotePublicSchema = z.object({
   slug: z.string().nullable(),
   authorId: z.string().uuid(),
   authorName: z.string().nullable(),
+  /**
+   * Whether the current caller may edit/delete this note (author or admin).
+   * Computed by the API from the authenticated request; additive to Hub's shape.
+   */
+  canEdit: z.boolean().optional(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });

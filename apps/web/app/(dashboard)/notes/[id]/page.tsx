@@ -33,8 +33,11 @@ export default async function NoteDetailPage({ params }: { params: Promise<{ id:
   if (!note) notFound();
 
   const canEdit =
-    !!identity &&
-    (identity.userId === note.authorId || identity.role === 'admin' || identity.role === 'superadmin');
+    note.canEdit ??
+    (!!identity &&
+      (identity.userId === note.authorId ||
+        identity.role === 'admin' ||
+        identity.role === 'superadmin'));
 
   return <NoteDetailClientWrapper note={note} canEdit={canEdit} />;
 }

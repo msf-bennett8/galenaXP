@@ -113,11 +113,15 @@ export function NotesPageClient() {
     [notes, focusedId]
   );
 
-  const canEdit = !!user && (
-    user.id === focusedNote?.authorId ||
-    user.role === 'admin' ||
-    user.role === 'superadmin'
-  );
+  // Edit/Delete capability comes from the API (computed from the authenticated
+  // request): author or admin/superadmin. This avoids a separate iam/me call
+  // that can be stale or expired while the notes request itself succeeded.
+  const canEdit =
+    focusedNote?.canEdit ??
+    (!!user &&
+      (user.id === focusedNote?.authorId ||
+        user.role === 'admin' ||
+        user.role === 'superadmin'));
 
   function handleSelect(id: string) {
     // If we're in the editor with unsaved changes, intercept
@@ -206,10 +210,7 @@ export function NotesPageClient() {
     <div className="flex flex-col h-full bg-background">
       <div className="sticky top-0 z-10 p-4 border-b border-border/60 bg-background/95 backdrop-blur-md">
         <div className="flex items-center justify-between mb-4">
-          <span className="inline-flex items-baseline font-display tracking-tight text-base">
-            <span className="font-semibold text-foreground">galena</span>
-            <span className="font-bold text-primary">XP</span>
-          </span>
+          <GalenaXPLogo size="sm" />
           <button
             onClick={handleStartCreate}
             className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-secondary transition-colors"
