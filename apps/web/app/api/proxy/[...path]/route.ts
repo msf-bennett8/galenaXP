@@ -6,16 +6,6 @@ import { bffHeaders } from '@/lib/server/bff-headers';
 const API_BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
 const API_PREFIX = '/api/v1';
 
-/**
- * Anonymous GETs allowed through the proxy. Product-required public reads:
- *   - /offers/presets          (public price card)
- *   - /players/leaderboard     (public top 5)
- *   - /status/issues           (public status page)
- *   - /players/:id/matches     (public recent match history for player profiles)
- *   - /health/ready, /health/live (status + reachability probes)
- *   - /hub-notes, /hub-notes/:id, /hub-notes/public/:slug (optional-auth reads;
- *     the API's OptionalAdminJwtGuard enforces PUBLIC-only for anon)
- */
 const PUBLIC_GET_PATHS = [
   /^offers\/presets$/,
   /^players\/leaderboard$/,
@@ -64,8 +54,6 @@ async function handler(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
   } else {
-    // Public GET, but still forward the Bearer if one exists (optional-auth
-    // endpoints return the scope-aware view for authenticated callers).
     bearer = await resolveBearer();
   }
 
@@ -95,10 +83,24 @@ async function handler(
     duplex: 'half',
   });
 
+  const upstreamContentType = upstream.headers.get('content-type') ?? '';
+
+  // SSE: stream the body straight through instead of buffering with .text().
+  if (upstreamContentType.includes('text/event-stream')) {
+    const sseHeaders: Record<string, string> = {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    };
+    return new NextResponse(upstream.body, {
+      status: upstream.status,
+      headers: sseHeaders,
+    });
+  }
+
   const responseData = await upstream.text();
   const responseHeaders: Record<string, string> = {};
-
-  const upstreamContentType = upstream.headers.get('content-type');
   if (upstreamContentType) responseHeaders['Content-Type'] = upstreamContentType;
 
   return new NextResponse(responseData, {

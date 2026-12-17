@@ -21,6 +21,22 @@ enum HubNoteScope {
   PUBLIC
 }
 
+enum HubConversationKind {
+  DIRECT
+  GROUP
+}
+
+enum HubConversationMemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum HubMessageKind {
+  TEXT
+  SYSTEM
+}
+
 model Tenant {
   id        String   @id @default(uuid())
   slug      String   @unique
@@ -45,6 +61,8 @@ model Tenant {
   hubNotes       HubNote[]
   threads        Thread[]
   messages       Message[]
+  hubConversations HubConversation[]
+  hubMessages      HubMessage[]
   handoffNotes   HandoffNote[]
   pricingPresets PricingPreset[]
   helpdeskTickets HelpdeskTicket[]
@@ -369,6 +387,85 @@ model HubNote {
   @@index([tenantId, authorId])
   @@index([tenantId, updatedAt])
   @@map("hub_notes")
+}
+
+model HubConversation {
+  id            String              @id @default(uuid())
+  tenantId      String              @default("galena-xp-pilot")
+  kind          HubConversationKind
+  title         String?
+  description   String?
+  createdById   String
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  lastMessageAt DateTime?
+
+  tenant   Tenant                  @relation(fields: [tenantId], references: [id])
+  members  HubConversationMember[]
+  messages HubMessage[]
+
+  @@index([tenantId, kind])
+  @@index([tenantId, lastMessageAt])
+  @@index([tenantId, createdById])
+  @@map("hub_conversations")
+}
+
+model HubConversationMember {
+  id             String                    @id @default(uuid())
+  tenantId       String                    @default("galena-xp-pilot")
+  conversationId String
+  conversation   HubConversation           @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  role           HubConversationMemberRole @default(MEMBER)
+  lastReadAt     DateTime?
+  joinedAt       DateTime                  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([conversationId, userId])
+  @@index([tenantId, userId])
+  @@index([conversationId])
+  @@map("hub_conversation_members")
+}
+
+model HubMessage {
+  id             String          @id @default(uuid())
+  tenantId       String          @default("galena-xp-pilot")
+  conversationId String
+  conversation   HubConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  kind           HubMessageKind  @default(TEXT)
+  body           String
+  replyToId      String?
+  replyTo        HubMessage?     @relation("HubMessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies        HubMessage[]    @relation("HubMessageReplies")
+  editedAt       DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime        @default(now())
+
+  tenant    Tenant               @relation(fields: [tenantId], references: [id])
+  reactions HubMessageReaction[]
+
+  @@index([tenantId, conversationId, createdAt])
+  @@index([tenantId, senderId])
+  @@index([tenantId, replyToId])
+  @@map("hub_messages")
+}
+
+model HubMessageReaction {
+  id        String     @id @default(uuid())
+  tenantId  String     @default("galena-xp-pilot")
+  messageId String
+  message   HubMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  emoji     String
+  createdAt DateTime   @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+  @@map("hub_message_reactions")
 }
 
 model Thread {

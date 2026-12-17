@@ -12,13 +12,9 @@ import { usePathname } from 'next/navigation';
 
 /**
  * FullscreenProvider — global "focus mode" state (ported from GalenaHub).
- * Any page can call `enter()` to hide the chrome and fill the viewport.
- * State is persisted to localStorage; navigating away from an allowed
- * route auto-exits.
- *
- * XP routes allowed to hold focus mode: `/notes` only.
+ * XP routes allowed to hold focus mode: `/notes` and `/messages`.
  */
-const FOCUS_MODE_ROUTES = ['/notes'];
+const FOCUS_MODE_ROUTES = ['/notes', '/messages'];
 
 interface FullscreenContextValue {
   active: boolean;

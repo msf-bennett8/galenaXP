@@ -19,6 +19,7 @@ import { TournamentsModule } from './modules/tournaments/tournaments.module';
 import { MessagingModule } from './modules/messaging/messaging.module';
 import { NotesModule } from './modules/notes/notes.module';
 import { HubNotesModule } from './modules/hub-notes/hub-notes.module';
+import { HubMessagesModule } from './modules/hub-messages/hub-messages.module';
 import { HandoffModule } from './modules/handoff/handoff.module';
 import { OffersModule } from './modules/offers/offers.module';
 import { StatusModule } from './modules/status/status.module';
@@ -52,6 +53,7 @@ import { LoginThrottleGuard } from './shared/guards/login-throttle.guard';
     MessagingModule,
     NotesModule,
     HubNotesModule,
+    HubMessagesModule,
     HandoffModule,
     OffersModule,
     StatusModule,
