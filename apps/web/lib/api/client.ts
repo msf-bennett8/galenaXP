@@ -24,13 +24,21 @@ import type { paths } from './schema';
 const API_VERSION_PREFIX = '/api/v1';
 
 const stripVersionPrefix: Middleware = {
-  onRequest({ request }) {
+  async onRequest({ request }) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith(API_VERSION_PREFIX + '/')) {
-      url.pathname = url.pathname.slice(API_VERSION_PREFIX.length);
-      return new Request(url.toString(), request);
-    }
-    return request;
+    const versioned = `${API_VERSION_PREFIX}/`;
+    if (!url.pathname.includes(versioned)) return request;
+
+    url.pathname = url.pathname.replace(versioned, '/');
+    // Buffer the body: passing a streaming body into a new Request fails in some browsers.
+    const hasBody = !['GET', 'HEAD'].includes(request.method);
+    return new Request(url.toString(), {
+      method: request.method,
+      headers: request.headers,
+      body: hasBody ? await request.blob() : undefined,
+      credentials: request.credentials,
+      signal: request.signal,
+    });
   },
 };
 

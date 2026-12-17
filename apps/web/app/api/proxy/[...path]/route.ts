@@ -99,7 +99,8 @@ async function handler(
     });
   }
 
-  const responseData = await upstream.text();
+  // 204, 205 and 304 must not carry a body, not even an empty string.
+  const responseData = [204, 205, 304].includes(upstream.status) ? null : await upstream.text();
   const responseHeaders: Record<string, string> = {};
   if (upstreamContentType) responseHeaders['Content-Type'] = upstreamContentType;
 
