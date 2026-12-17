@@ -35,16 +35,19 @@ export function FooterPreferences({
   } = usePreferencesStore();
 
   const selectClass = [
-    'min-h-[44px] rounded-md border border-[hsl(var(--border))]',
-    'bg-[hsl(var(--background))] px-2 text-fluid-xs text-[hsl(var(--foreground))]',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
+    'min-h-[44px] rounded-md border border-border/60',
+    'bg-background px-2 text-fluid-xs text-foreground',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
   ].join(' ');
+
+  const labelClass =
+    'flex flex-col gap-1 text-fluid-xs font-semibold uppercase tracking-widest text-foreground/80';
 
   return (
     <fieldset aria-label={label} className="space-y-3">
       <legend className="sr-only">{label}</legend>
       <div className="flex flex-wrap items-end gap-4">
-        <label className="flex flex-col gap-1 text-fluid-xs text-[hsl(var(--muted-foreground))]">
+        <label className={labelClass}>
           {themeLabel}
           <select
             className={selectClass}
@@ -60,7 +63,7 @@ export function FooterPreferences({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-fluid-xs text-[hsl(var(--muted-foreground))]">
+        <label className={labelClass}>
           {fontScaleLabel}
           <select
             className={selectClass}
@@ -75,7 +78,7 @@ export function FooterPreferences({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-fluid-xs text-[hsl(var(--muted-foreground))]">
+        <label className={labelClass}>
           {languageLabel}
           <select
             className={selectClass}
@@ -95,7 +98,7 @@ export function FooterPreferences({
         </label>
       </div>
 
-      <div className="flex flex-wrap gap-4">
+      <div className="flex flex-wrap gap-2">
         <Toggle label={reduceMotionLabel} checked={reduceMotion} onChange={setReduceMotion} />
         <Toggle label={highContrastLabel} checked={highContrast} onChange={setHighContrast} />
       </div>
@@ -120,16 +123,14 @@ function Toggle({
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={[
-        'inline-flex min-h-[44px] items-center gap-2 rounded-md border px-3 text-fluid-xs',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
-        checked
-          ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))]/10 text-[hsl(var(--foreground))]'
-          : 'border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]',
+        'inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border/60 px-3 text-fluid-xs text-foreground/80',
+        'transition-colors hover:bg-secondary',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
       ].join(' ')}
     >
       <span
         aria-hidden
-        className={`inline-block h-3 w-3 rounded-full ${checked ? 'bg-[hsl(var(--primary))]' : 'bg-[hsl(var(--muted-foreground))]'}`}
+        className={`inline-block h-2.5 w-2.5 rounded-full ${checked ? 'bg-primary' : 'bg-muted-foreground/50'}`}
       />
       {label}
     </button>

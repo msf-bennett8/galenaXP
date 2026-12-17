@@ -1,7 +1,7 @@
 {
   "Footer": {
     "heading": "Footer",
-    "tagline": "Galena XP is the live pilot lounge running on Galena — real sessions, real M-Pesa reconciliation, real tournaments. The operating system for frontier-market gaming lounges, proven daily.",
+    "tagline": "Galena XP is the live control room for a real PlayStation lounge — the pilot tenant proving Galena’s Business Operating System in frontier markets. Sessions, cash and M-Pesa reconciliation, tournaments, player accounts, offline-first PWA.",
     "settings": "Settings",
     "groups": {
       "operations": "Operations",
@@ -56,7 +56,9 @@
       "action": "Install Galena XP"
     },
     "meta": {
-      "copyright": "© {year} Galena XP. A Galena Case Study.",
+      "copyright": "© {year} GalenaXP. All rights reserved.",
+      "group": "Galena Group",
+      "demo": "Demo it or it didn't happen.",
       "version": "Version {version}",
       "builtOn": "Built on Galena"
     },

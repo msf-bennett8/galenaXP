@@ -1,7 +1,7 @@
 {
   "Footer": {
     "heading": "Kijachini",
-    "tagline": "Galena XP ni chumba cha majaribio hai kinachoendeshwa kwenye Galena — vipindi halisi, upatanisho halisi wa M-Pesa, mashindano halisi. Mfumo wa uendeshaji wa vyumba vya michezo katika masoko ya mipaka, unaothibitishwa kila siku.",
+    "tagline": "Galena XP ni chumba cha udhibiti hai cha chumba halisi cha PlayStation — mteja wa majaribio anayethibitisha Mfumo wa Uendeshaji wa Biashara wa Galena katika masoko ya mipaka. Vipindi, upatanisho wa fedha taslimu na M-Pesa, mashindano, akaunti za wachezaji, PWA inayofanya kazi nje ya mtandao.",
     "settings": "Mipangilio",
     "groups": {
       "operations": "Uendeshaji",
@@ -56,7 +56,9 @@
       "action": "Sakinisha Galena XP"
     },
     "meta": {
-      "copyright": "© {year} Galena XP. Utafiti wa Galena.",
+      "copyright": "© {year} GalenaXP. Haki zote zimehifadhiwa.",
+      "group": "Galena Group",
+      "demo": "Ionyeshe au haikutokea.",
       "version": "Toleo {version}",
       "builtOn": "Imejengwa kwenye Galena"
     },

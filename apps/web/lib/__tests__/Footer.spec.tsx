@@ -19,9 +19,9 @@ describe('Footer', () => {
     expect(footer).toHaveAttribute('aria-labelledby', 'footer-heading');
   });
 
-  it('renders the brand tagline', () => {
+  it('renders the product-description brand tagline', () => {
     renderFooter();
-    expect(screen.getByText(/live pilot lounge running on Galena/i)).toBeInTheDocument();
+    expect(screen.getByText(/live control room for a real PlayStation lounge/i)).toBeInTheDocument();
   });
 
   it('renders exactly four navigation groups', () => {
@@ -34,14 +34,10 @@ describe('Footer', () => {
 
   it('renders five links per group for superadmin', () => {
     renderFooter('superadmin');
-    const ops = screen.getByRole('navigation', { name: 'Operations' });
-    expect(within(ops).getAllByRole('link')).toHaveLength(5);
-    const players = screen.getByRole('navigation', { name: 'Players' });
-    expect(within(players).getAllByRole('link')).toHaveLength(5);
-    const company = screen.getByRole('navigation', { name: 'Company' });
-    expect(within(company).getAllByRole('link')).toHaveLength(5);
-    const legal = screen.getByRole('navigation', { name: 'Legal' });
-    expect(within(legal).getAllByRole('link')).toHaveLength(5);
+    for (const group of ['Operations', 'Players', 'Company', 'Legal']) {
+      const nav = screen.getByRole('navigation', { name: group });
+      expect(within(nav).getAllByRole('link')).toHaveLength(5);
+    }
   });
 
   it('hides the Lounge-in-a-Box playbook for non-superadmin', () => {
@@ -51,10 +47,20 @@ describe('Footer', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('renders the settings link with accessible label', () => {
+  it('places the settings link inside the preferences island cell', () => {
     renderFooter();
     const settingsLink = screen.getByRole('link', { name: /settings/i });
     expect(settingsLink).toHaveAttribute('href', '/settings');
+    const preferencesFieldset = screen.getByRole('group', { name: /preferences/i });
+    // Settings link and the Preferences fieldset share the same parent cell
+    expect(settingsLink.parentElement).toBe(preferencesFieldset.parentElement);
+  });
+
+  it('uses foreground link color and primary hover (GalenaHub parity)', () => {
+    renderFooter();
+    const link = screen.getByRole('link', { name: /lounge status/i });
+    expect(link.className).toContain('text-foreground/70');
+    expect(link.className).toContain('hover:text-primary');
   });
 
   it('applies focus-visible ring and 44px target to links', () => {
@@ -71,5 +77,17 @@ describe('Footer', () => {
     expect(screen.getByLabelText(/language/i)).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: /reduce motion/i })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: /high contrast/i })).toBeInTheDocument();
+  });
+
+  it('renders the bottom row with copyright, group pill, and demo line', () => {
+    renderFooter();
+    expect(screen.getByText(/GalenaXP\. All rights reserved\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Galena Group/i)).toBeInTheDocument();
+    expect(screen.getByText(/Demo it or it didn't happen\./i)).toBeInTheDocument();
+  });
+
+  it('renders the Built on Galena lower section', () => {
+    renderFooter();
+    expect(screen.getByText(/Built on Galena/i)).toBeInTheDocument();
   });
 });

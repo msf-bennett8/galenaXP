@@ -1,7 +1,7 @@
 {
   "Footer": {
     "heading": "Pied de page",
-    "tagline": "Galena XP est le salon pilote en production sur Galena — de vraies sessions, un vrai rapprochement M-Pesa, de vrais tournois. Le système d'exploitation des salles de jeu des marchés émergents, éprouvé chaque jour.",
+    "tagline": "Galena XP est la salle de contrôle en direct d’un vrai salon PlayStation — le locataire pilote qui prouve le système d’exploitation commercial de Galena sur les marchés émergents. Sessions, rapprochement espèces et M-Pesa, tournois, comptes joueurs, PWA hors ligne.",
     "settings": "Paramètres",
     "groups": {
       "operations": "Opérations",
@@ -56,7 +56,9 @@
       "action": "Installer Galena XP"
     },
     "meta": {
-      "copyright": "© {year} Galena XP. Étude de cas Galena.",
+      "copyright": "© {year} GalenaXP. Tous droits réservés.",
+      "group": "Galena Group",
+      "demo": "Montrez-le ou ça n'a pas eu lieu.",
       "version": "Version {version}",
       "builtOn": "Construit sur Galena"
     },

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Settings } from 'lucide-react';
+import { Copy, Settings } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { GalenaXPLogo } from '../logo';
 import { FooterStatusBadge } from './FooterStatusBadge';
@@ -22,17 +22,6 @@ type FooterGroup = {
   links: ReadonlyArray<FooterLink>;
 };
 
-/**
- * 4×5 grid: Operations · Players · Company · Legal.
- * Layout parity with GalenaHub's HubFooter (grid breakpoints, link column
- * markup, bottom row, max-w-[1920px] shell).
- *
- * ROUTE NOTE: several hrefs below do not yet exist as App Router pages
- * (/about, /contact, /community, /docs, /lounge-in-a-box, /tournaments,
- * /discovery, /legal/*). They are the canonical targets referenced by
- * TenantNavbar as well. The pages must be created before launch; the
- * footer intentionally links to the canonical paths (no silent omission).
- */
 const GROUPS: ReadonlyArray<FooterGroup> = [
   {
     id: 'operations',
@@ -91,6 +80,13 @@ function isVisible(link: FooterLink, role: FooterProps['role']): boolean {
   return link.roles.includes(role);
 }
 
+const linkClass = [
+  'inline-flex min-h-[44px] items-center',
+  'text-sm text-foreground/70',
+  'transition-colors hover:text-primary',
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+].join(' ');
+
 export function Footer({ role = null, version }: FooterProps) {
   const t = useTranslations('Footer');
   const year = new Date().getFullYear();
@@ -107,15 +103,8 @@ export function Footer({ role = null, version }: FooterProps) {
       </h2>
 
       <div className="mx-auto max-w-[1920px] px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
-        {/*
-          Grid breakpoints (GalenaHub parity):
-            grid-cols-1        : < 360     — very tiny phones only
-            min-[360px]:cols-2 : ≥ 360     — phones and tablets, 2×2 grid
-            lg:grid-cols-4     : ≥ 1024    — laptops, 4 link columns
-            xl:grid-cols-5     : ≥ 1280    — brand + 4 links in one row
-        */}
+        {/* 4×5 navigation grid — GalenaHub breakpoint parity */}
         <div className="grid grid-cols-1 gap-x-6 gap-y-8 min-[360px]:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 xl:gap-10">
-          {/* Brand block */}
           <div className="col-span-full xl:col-span-1">
             <Link
               href="/"
@@ -129,7 +118,6 @@ export function Footer({ role = null, version }: FooterProps) {
             </p>
           </div>
 
-          {/* Link columns */}
           {GROUPS.map((group) => {
             const visibleLinks = group.links.filter((l) => isVisible(l, role));
             if (visibleLinks.length === 0) return null;
@@ -142,10 +130,7 @@ export function Footer({ role = null, version }: FooterProps) {
                 <ul className="mt-3 space-y-2">
                   {visibleLinks.map((link) => (
                     <li key={`${group.id}-${link.labelKey}`}>
-                      <Link
-                        href={link.href}
-                        className="inline-flex min-h-[44px] items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                      >
+                      <Link href={link.href} className={linkClass}>
                         {t(`links.${link.labelKey}`)}
                       </Link>
                     </li>
@@ -156,17 +141,11 @@ export function Footer({ role = null, version }: FooterProps) {
           })}
         </div>
 
-        {/* Footer islands: status, preferences, consent, install */}
+        {/* Islands — balanced 3-cell grid, no empty column at any breakpoint */}
         <div className="mt-10 border-t border-border/60 pt-6">
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-6 min-[360px]:grid-cols-2 lg:grid-cols-3">
+            {/* Cell 1: Preferences + Settings */}
             <div className="space-y-4">
-              <FooterStatusBadge
-                label={t('status.label')}
-                readyLabel={t('status.ready')}
-                notReadyLabel={t('status.notReady')}
-                unknownLabel={t('status.unknown')}
-                offlineLabel={t('status.offline')}
-              />
               <FooterPreferences
                 label={t('preferences.label')}
                 themeLabel={t('preferences.theme')}
@@ -175,36 +154,56 @@ export function Footer({ role = null, version }: FooterProps) {
                 reduceMotionLabel={t('preferences.reduceMotion')}
                 highContrastLabel={t('preferences.highContrast')}
               />
+              <Link
+                href="/settings"
+                aria-label={t('settings')}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border/60 bg-secondary/40 px-3 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                <Settings className="h-3.5 w-3.5 text-primary" aria-hidden />
+                {t('settings')}
+              </Link>
             </div>
+
+            {/* Cell 2: Analytics consent */}
             <div className="space-y-4">
               <FooterConsent
                 label={t('consent.label')}
                 description={t('consent.description')}
                 toggleLabel={t('consent.toggle')}
               />
+            </div>
+
+            {/* Cell 3: Status + Install (stacked so the column is not empty) */}
+            <div className="space-y-4">
+              <FooterStatusBadge
+                label={t('status.label')}
+                readyLabel={t('status.ready')}
+                notReadyLabel={t('status.notReady')}
+                unknownLabel={t('status.unknown')}
+                offlineLabel={t('status.offline')}
+              />
               <FooterInstall label={t('install.label')} action={t('install.action')} />
             </div>
           </div>
         </div>
 
-        {/* Bottom row */}
+        {/* Bottom row — copyright · Galena Group pill · demo line */}
         <div className="mt-10 border-t border-border/60 pt-6">
-          <div className="flex flex-wrap items-center justify-between gap-y-3 text-xs text-muted-foreground">
-            <p className="order-1">{t('meta.copyright', { year })}</p>
-            <span className="order-2 sm:order-3">{t('meta.builtOn')}</span>
-            <span className="order-3 flex w-full justify-center pt-3 sm:order-2 sm:w-auto sm:justify-start sm:pt-0">
-              <Link
-                href="/settings"
-                aria-label={t('settings')}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                <Settings className="h-3.5 w-3.5" aria-hidden />
-                <span className="uppercase tracking-widest">{t('settings')}</span>
-              </Link>
-            </span>
-            {version ? (
-              <span className="order-4">{t('meta.version', { version })}</span>
-            ) : null}
+          <div className="grid grid-cols-1 items-center gap-y-3 text-xs text-muted-foreground sm:grid-cols-3">
+            <p className="text-center sm:text-left">
+              {t('meta.copyright', { year })}
+            </p>
+
+            <div className="flex justify-center">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1">
+                <Copy className="h-3.5 w-3.5 text-primary" aria-hidden />
+                <span className="uppercase tracking-widest text-foreground/80">
+                  {t('meta.group')}
+                </span>
+              </span>
+            </div>
+
+            <p className="text-center sm:text-right">{t('meta.demo')}</p>
           </div>
         </div>
       </div>

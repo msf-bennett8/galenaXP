@@ -1,7 +1,7 @@
 {
   "Footer": {
     "heading": "التذييل",
-    "tagline": "Galena XP هي الصالة التجريبية الحية التي تعمل على Galena — جلسات حقيقية، تسوية M-Pesa حقيقية، بطولات حقيقية. نظام التشغيل لصالات الألعاب في الأسواق الناشئة، مُثبت يومياً.",
+    "tagline": "Galena XP هي غرفة التحكم الحية لصالة PlayStation حقيقية — المستأجر التجريبي الذي يثبت نظام تشغيل الأعمال من Galena في الأسواق الناشئة. الجلسات، تسوية النقد و M-Pesa، البطولات، حسابات اللاعبين، تطبيق PWA يعمل دون اتصال.",
     "settings": "الإعدادات",
     "groups": {
       "operations": "العمليات",
@@ -56,7 +56,9 @@
       "action": "تثبيت Galena XP"
     },
     "meta": {
-      "copyright": "© {year} Galena XP. دراسة حالة Galena.",
+      "copyright": "© {year} GalenaXP. جميع الحقوق محفوظة.",
+      "group": "Galena Group",
+      "demo": "أثبته أو لم يحدث.",
       "version": "الإصدار {version}",
       "builtOn": "مبني على Galena"
     },

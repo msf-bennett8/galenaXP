@@ -32,16 +32,17 @@ export function FooterConsent({
     } catch {
       /* ignore */
     }
-    // PostHog opt-in/opt-out is handled by the provider reading this key.
     window.dispatchEvent(
       new CustomEvent('galena-xp-analytics-consent', { detail: next }),
     );
   };
 
   return (
-    <div className="space-y-1">
-      <p className="text-fluid-xs font-semibold text-[hsl(var(--foreground))]">{label}</p>
-      <p className="text-fluid-xs text-[hsl(var(--muted-foreground))] max-w-prose">
+    <div className="space-y-2">
+      <p className="text-xs font-semibold uppercase tracking-widest text-foreground">
+        {label}
+      </p>
+      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
         {description}
       </p>
       <button
@@ -51,16 +52,16 @@ export function FooterConsent({
         aria-label={toggleLabel}
         onClick={() => update(!(consent === true))}
         className={[
-          'inline-flex min-h-[44px] items-center gap-2 rounded-md border px-3 text-fluid-xs',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
+          'inline-flex min-h-[44px] items-center gap-2 rounded-md border px-3 text-xs font-semibold uppercase tracking-widest',
+          'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           consent === true
-            ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))]/10 text-[hsl(var(--foreground))]'
-            : 'border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]',
+            ? 'border-primary/60 bg-primary/10 text-foreground'
+            : 'border-border/60 text-foreground/80 hover:bg-secondary',
         ].join(' ')}
       >
         <span
           aria-hidden
-          className={`inline-block h-3 w-3 rounded-full ${consent === true ? 'bg-[hsl(var(--primary))]' : 'bg-[hsl(var(--muted-foreground))]'}`}
+          className={`inline-block h-2.5 w-2.5 rounded-full ${consent === true ? 'bg-primary' : 'bg-muted-foreground/50'}`}
         />
         {consent === true ? 'On' : 'Off'}
       </button>
