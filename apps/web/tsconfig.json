@@ -17,6 +17,7 @@
     "incremental": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "types": ["node", "jest", "@testing-library/jest-dom"],
     "plugins": [
       {
         "name": "next"

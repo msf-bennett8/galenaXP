@@ -1,0 +1,66 @@
+{
+  "Footer": {
+    "heading": "Төменгі бөлік",
+    "tagline": "PlayStation ойын залын басқару — Galena №1 кейс.",
+    "groups": {
+      "operations": "Операциялар",
+      "players": "Ойыншылар",
+      "company": "Компания",
+      "legal": "Құқықтық"
+    },
+    "links": {
+      "loungeStatus": "Зал күйі",
+      "bookings": "Брондаулар",
+      "sessionsPricing": "Сессиялар мен бағалар",
+      "offersDiscounts": "Ұсыныстар мен жеңілдіктер",
+      "knownIssues": "Белгілі мәселелер",
+      "accountSignIn": "Аккаунт / кіру",
+      "leaderboard": "Көшбасшылар тақтасы",
+      "tournamentsHistory": "Турнирлер мен матч тарихы",
+      "playerDiscovery": "Ойыншыларды табу",
+      "helpSupport": "Көмек және қолдау",
+      "about": "Galena XP туралы",
+      "contact": "Байланыс",
+      "community": "Қауымдастық",
+      "loungeInABox": "Lounge-in-a-Box нұсқаулығы",
+      "docs": "Құжаттама",
+      "terms": "Қызмет шарттары",
+      "privacy": "Құпиялылық саясаты",
+      "refund": "Қайтару саясаты",
+      "childProtection": "Балаларды қорғау",
+      "communityGuidelines": "Қауымдастық ережелері және қауіпсіздік"
+    },
+    "status": {
+      "label": "Жүйе күйі",
+      "ready": "Барлық жүйелер жұмыс істеп тұр",
+      "notReady": "Нашарлаған",
+      "unknown": "Күйі белгісіз",
+      "offline": "Желіден тыс — өзгерістер күтуде"
+    },
+    "preferences": {
+      "label": "Қалаулар",
+      "theme": "Тақырып",
+      "fontScale": "Мәтін өлшемі",
+      "language": "Тіл",
+      "reduceMotion": "Қозғалысты азайту",
+      "highContrast": "Жоғары контраст"
+    },
+    "consent": {
+      "label": "Аналитика",
+      "description": "Зал тәжірибесін жақсарту үшін анонимді қолдану аналитикасына рұқсат беру.",
+      "toggle": "Аналитика келісімі"
+    },
+    "install": {
+      "label": "Қолданбаны орнату",
+      "action": "Galena XP орнату"
+    },
+    "meta": {
+      "copyright": "© {year} Galena XP. Galena кейсі.",
+      "version": "Нұсқа {version}",
+      "builtOn": "Galena негізінде жасалған"
+    },
+    "external": {
+      "opensInNewTab": "жаңа қойындыда ашылады"
+    }
+  }
+}

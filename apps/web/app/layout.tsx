@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
+import { NextIntlClientProvider } from 'next-intl';
+import { getLocale, getMessages } from 'next-intl/server';
 import './globals.css';
 import { tenantConfig } from '@/lib/tenant.config';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
@@ -47,34 +49,43 @@ const NFOT_SCRIPT = `
 })();
 `;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const locale = await getLocale();
+  const messages = await getMessages();
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: NFOT_SCRIPT }} />
       </head>
       <body>
-        <ClerkProvider
-          publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
-          appearance={{
-            variables: {
-              colorPrimary: 'hsl(var(--primary))',
-              colorBackground: 'hsl(var(--background))',
-              colorForeground: 'hsl(var(--foreground))',
-              colorMutedForeground: 'hsl(var(--muted-foreground))',
-              colorInput: 'hsl(var(--background))',
-              colorInputForeground: 'hsl(var(--foreground))',
-              colorDanger: 'hsl(var(--destructive))',
-              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-              borderRadius: '0.375rem',
-            },
-          }}
-        >
-          <OnlineIndicator />
-          <ServiceWorkerRegister />
-          <PostHogProvider />
-          {children}
-        </ClerkProvider>
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          <ClerkProvider
+            publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+            appearance={{
+              variables: {
+                colorPrimary: 'hsl(var(--primary))',
+                colorBackground: 'hsl(var(--background))',
+                colorForeground: 'hsl(var(--foreground))',
+                colorMutedForeground: 'hsl(var(--muted-foreground))',
+                colorInput: 'hsl(var(--background))',
+                colorInputForeground: 'hsl(var(--foreground))',
+                colorDanger: 'hsl(var(--destructive))',
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                borderRadius: '0.375rem',
+              },
+            }}
+          >
+            <OnlineIndicator />
+            <ServiceWorkerRegister />
+            <PostHogProvider />
+            {children}
+          </ClerkProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

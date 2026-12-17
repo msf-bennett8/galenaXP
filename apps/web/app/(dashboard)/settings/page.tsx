@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { auth } from '@clerk/nextjs/server';
-import { TenantLayout, TenantNavbar, Card, AppearanceSection } from '@galena-xp/ui';
+import { TenantLayout, TenantNavbar, Footer, Card, AppearanceSection } from '@galena-xp/ui';
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
 
@@ -70,7 +70,7 @@ export default async function SettingsPage() {
   const emailLabel = identity.email ?? 'not signed in';
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} dense>
+    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="max-w-4xl mx-auto py-8 space-y-6">
         <header className="space-y-2">
           <div className="text-sm font-semibold tracking-widest text-[hsl(var(--primary))] uppercase">Account</div>

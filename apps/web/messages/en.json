@@ -1,0 +1,66 @@
+{
+  "Footer": {
+    "heading": "Footer",
+    "tagline": "PlayStation gaming lounge management — a Galena Case Study.",
+    "groups": {
+      "operations": "Operations",
+      "players": "Players",
+      "company": "Company",
+      "legal": "Legal"
+    },
+    "links": {
+      "loungeStatus": "Lounge status",
+      "bookings": "Bookings",
+      "sessionsPricing": "Sessions & pricing",
+      "offersDiscounts": "Offers & discounts",
+      "knownIssues": "Known issues",
+      "accountSignIn": "Account / sign in",
+      "leaderboard": "Leaderboard",
+      "tournamentsHistory": "Tournaments & match history",
+      "playerDiscovery": "Player discovery",
+      "helpSupport": "Help & support",
+      "about": "About Galena XP",
+      "contact": "Contact",
+      "community": "Community",
+      "loungeInABox": "Lounge-in-a-Box playbook",
+      "docs": "Docs",
+      "terms": "Terms of Service",
+      "privacy": "Privacy Policy",
+      "refund": "Refund Policy",
+      "childProtection": "Child protection",
+      "communityGuidelines": "Community guidelines & safety"
+    },
+    "status": {
+      "label": "System status",
+      "ready": "All systems operational",
+      "notReady": "Degraded",
+      "unknown": "Status unavailable",
+      "offline": "Offline — changes queued"
+    },
+    "preferences": {
+      "label": "Preferences",
+      "theme": "Theme",
+      "fontScale": "Text size",
+      "language": "Language",
+      "reduceMotion": "Reduce motion",
+      "highContrast": "High contrast"
+    },
+    "consent": {
+      "label": "Analytics",
+      "description": "Allow anonymous usage analytics to improve the lounge experience.",
+      "toggle": "Analytics consent"
+    },
+    "install": {
+      "label": "Install app",
+      "action": "Install Galena XP"
+    },
+    "meta": {
+      "copyright": "© {year} Galena XP. A Galena Case Study.",
+      "version": "Version {version}",
+      "builtOn": "Built on Galena"
+    },
+    "external": {
+      "opensInNewTab": "opens in a new tab"
+    }
+  }
+}

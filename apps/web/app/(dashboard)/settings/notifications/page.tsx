@@ -1,12 +1,12 @@
 'use client';
 
-import { TenantLayout, TenantNavbar, Card } from '@galena-xp/ui';
+import { TenantLayout, TenantNavbar, Footer, Card } from '@galena-xp/ui';
 import Link from 'next/link';
 import { ArrowLeft, Bell, Monitor, Mail, Smartphone, MessageSquare } from 'lucide-react';
 
 export default function NotificationsPage() {
   return (
-    <TenantLayout navbar={<TenantNavbar />} dense>
+    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="max-w-4xl mx-auto py-8 space-y-8">
         <header className="space-y-2">
           <Link href="/settings" className="inline-flex items-center gap-2 text-sm text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]">

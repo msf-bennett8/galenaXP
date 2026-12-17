@@ -1,0 +1,66 @@
+{
+  "Footer": {
+    "heading": "التذييل",
+    "tagline": "إدارة صالة ألعاب PlayStation — دراسة حالة Galena رقم 1.",
+    "groups": {
+      "operations": "العمليات",
+      "players": "اللاعبون",
+      "company": "الشركة",
+      "legal": "قانوني"
+    },
+    "links": {
+      "loungeStatus": "حالة الصالة",
+      "bookings": "الحجوزات",
+      "sessionsPricing": "الجلسات والأسعار",
+      "offersDiscounts": "العروض والخصومات",
+      "knownIssues": "المشكلات المعروفة",
+      "accountSignIn": "الحساب / تسجيل الدخول",
+      "leaderboard": "لوحة المتصدرين",
+      "tournamentsHistory": "البطولات وسجل المباريات",
+      "playerDiscovery": "اكتشاف اللاعبين",
+      "helpSupport": "المساعدة والدعم",
+      "about": "حول Galena XP",
+      "contact": "اتصل بنا",
+      "community": "المجتمع",
+      "loungeInABox": "دليل Lounge-in-a-Box",
+      "docs": "الوثائق",
+      "terms": "شروط الخدمة",
+      "privacy": "سياسة الخصوصية",
+      "refund": "سياسة الاسترداد",
+      "childProtection": "حماية الطفل",
+      "communityGuidelines": "إرشادات المجتمع والسلامة"
+    },
+    "status": {
+      "label": "حالة النظام",
+      "ready": "جميع الأنظمة تعمل",
+      "notReady": "متدهور",
+      "unknown": "الحالة غير متاحة",
+      "offline": "غير متصل — التغييرات في الانتظار"
+    },
+    "preferences": {
+      "label": "التفضيلات",
+      "theme": "السمة",
+      "fontScale": "حجم الخط",
+      "language": "اللغة",
+      "reduceMotion": "تقليل الحركة",
+      "highContrast": "تباين عالٍ"
+    },
+    "consent": {
+      "label": "التحليلات",
+      "description": "السماح بتحليلات الاستخدام المجهولة لتحسين تجربة الصالة.",
+      "toggle": "موافقة التحليلات"
+    },
+    "install": {
+      "label": "تثبيت التطبيق",
+      "action": "تثبيت Galena XP"
+    },
+    "meta": {
+      "copyright": "© {year} Galena XP. دراسة حالة Galena.",
+      "version": "الإصدار {version}",
+      "builtOn": "مبني على Galena"
+    },
+    "external": {
+      "opensInNewTab": "يفتح في علامة تبويب جديدة"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Inject } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
-import { EventBusPort } from '../../shared/ports/event-bus.port';
+import type { EventBusPort } from '../../shared/ports/event-bus.port';
 
 const PILOT_TENANT_ID = 'galena-xp-pilot';
 

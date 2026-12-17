@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, Button, Input, Badge } from '@galena-xp/ui';
+import { TenantLayout, TenantNavbar, Footer, Card, CardHeader, CardTitle, CardContent, Button, Input, Badge } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
 import { mutate } from '@/lib/offline/mutate';
 import { useDraft } from '@/lib/hooks/useDraft';
@@ -76,7 +76,7 @@ export default function HelpdeskPage() {
   }, [tickets]);
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} dense>
+    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
         
         {/* Left: Create Ticket */}

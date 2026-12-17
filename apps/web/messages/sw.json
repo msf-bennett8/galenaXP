@@ -1,0 +1,66 @@
+{
+  "Footer": {
+    "heading": "Kijachini",
+    "tagline": "Usimamizi wa chumba cha michezo ya PlayStation — Utafiti wa Galena #1.",
+    "groups": {
+      "operations": "Uendeshaji",
+      "players": "Wachezaji",
+      "company": "Kampuni",
+      "legal": "Kisheria"
+    },
+    "links": {
+      "loungeStatus": "Hali ya chumba",
+      "bookings": "Uhifadhi",
+      "sessionsPricing": "Vipindi na bei",
+      "offersDiscounts": "Ofa na punguzo",
+      "knownIssues": "Matatizo yanayojulikana",
+      "accountSignIn": "Akaunti / ingia",
+      "leaderboard": "Orodha ya washindi",
+      "tournamentsHistory": "Mashindano na historia ya mechi",
+      "playerDiscovery": "Ugunduzi wa wachezaji",
+      "helpSupport": "Msaada",
+      "about": "Kuhusu Galena XP",
+      "contact": "Mawasiliano",
+      "community": "Jamii",
+      "loungeInABox": "Mwongozo wa Lounge-in-a-Box",
+      "docs": "Nyaraka",
+      "terms": "Masharti ya Huduma",
+      "privacy": "Sera ya Faragha",
+      "refund": "Sera ya Marejesho",
+      "childProtection": "Ulinzi wa watoto",
+      "communityGuidelines": "Miongozo ya jamii na usalama"
+    },
+    "status": {
+      "label": "Hali ya mfumo",
+      "ready": "Mifumo yote inafanya kazi",
+      "notReady": "Imepungua",
+      "unknown": "Hali haipatikani",
+      "offline": "Nje ya mtandao — mabadiliko yamesubiri"
+    },
+    "preferences": {
+      "label": "Mapendeleo",
+      "theme": "Mandhari",
+      "fontScale": "Ukubwa wa maandishi",
+      "language": "Lugha",
+      "reduceMotion": "Punguza mwendo",
+      "highContrast": "Utofautishaji wa juu"
+    },
+    "consent": {
+      "label": "Uchambuzi",
+      "description": "Ruhusu uchambuzi wa matumizi bila jina kuboresha uzoefu wa chumba.",
+      "toggle": "Idhini ya uchambuzi"
+    },
+    "install": {
+      "label": "Sakinisha programu",
+      "action": "Sakinisha Galena XP"
+    },
+    "meta": {
+      "copyright": "© {year} Galena XP. Utafiti wa Galena.",
+      "version": "Toleo {version}",
+      "builtOn": "Imejengwa kwenye Galena"
+    },
+    "external": {
+      "opensInNewTab": "inafunguka kwenye kichupo kipya"
+    }
+  }
+}

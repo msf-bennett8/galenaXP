@@ -23,6 +23,7 @@
     "dexie-react-hooks": "^1.1.7",
     "lucide-react": "^1.88.0",
     "next": "16.5.1",
+    "next-intl": "^4.17.4",
     "openapi-fetch": "^0.13.0",
     "posthog-js": "^1.199.0",
     "react": "19.0.0",
@@ -31,6 +32,8 @@
   "devDependencies": {
     "@tailwindcss/container-queries": "^0.1.1",
     "@testing-library/dom": "^10.4.0",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
     "@types/jest": "^29.5.14",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",

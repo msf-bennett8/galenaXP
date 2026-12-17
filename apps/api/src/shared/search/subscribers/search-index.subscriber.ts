@@ -1,5 +1,5 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
-import { EventBusPort, DomainEvent } from '../../ports/event-bus.port';
+import type { EventBusPort, DomainEvent } from '../../ports/event-bus.port';
 import { SearchService, INDEXES } from '../search.service';
 
 @Injectable()

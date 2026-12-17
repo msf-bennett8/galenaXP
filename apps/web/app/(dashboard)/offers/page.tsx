@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   TenantLayout,
   TenantNavbar,
+  Footer,
   Card,
   CardHeader,
   CardTitle,
@@ -101,7 +102,7 @@ export default function OffersPage() {
   }
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} dense>
+    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
         <div className="lg:col-span-8 xl:col-span-9 3xl:col-span-10 4xl:col-span-10 space-y-6">
           <header className="space-y-1">

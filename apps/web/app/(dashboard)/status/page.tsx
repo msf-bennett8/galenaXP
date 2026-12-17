@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   TenantLayout,
   TenantNavbar,
+  Footer,
   Card,
   CardHeader,
   CardTitle,
@@ -49,7 +50,7 @@ export default function StatusPage() {
   }, [load]);
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} dense>
+    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="space-y-8 h-full flex flex-col">
         <header className="space-y-2">
           <h1 className="text-3xl font-bold tracking-tight text-[hsl(var(--foreground))]">

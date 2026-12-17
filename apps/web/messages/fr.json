@@ -1,0 +1,66 @@
+{
+  "Footer": {
+    "heading": "Pied de page",
+    "tagline": "Gestion de salon PlayStation — Étude de cas Galena n°1.",
+    "groups": {
+      "operations": "Opérations",
+      "players": "Joueurs",
+      "company": "Entreprise",
+      "legal": "Mentions légales"
+    },
+    "links": {
+      "loungeStatus": "Statut du salon",
+      "bookings": "Réservations",
+      "sessionsPricing": "Sessions et tarifs",
+      "offersDiscounts": "Offres et réductions",
+      "knownIssues": "Problèmes connus",
+      "accountSignIn": "Compte / connexion",
+      "leaderboard": "Classement",
+      "tournamentsHistory": "Tournois et historique des matchs",
+      "playerDiscovery": "Découverte des joueurs",
+      "helpSupport": "Aide et assistance",
+      "about": "À propos de Galena XP",
+      "contact": "Contact",
+      "community": "Communauté",
+      "loungeInABox": "Guide Lounge-in-a-Box",
+      "docs": "Documentation",
+      "terms": "Conditions d'utilisation",
+      "privacy": "Politique de confidentialité",
+      "refund": "Politique de remboursement",
+      "childProtection": "Protection des mineurs",
+      "communityGuidelines": "Règles communautaires et sécurité"
+    },
+    "status": {
+      "label": "État du système",
+      "ready": "Tous les systèmes opérationnels",
+      "notReady": "Dégradé",
+      "unknown": "État indisponible",
+      "offline": "Hors ligne — modifications en attente"
+    },
+    "preferences": {
+      "label": "Préférences",
+      "theme": "Thème",
+      "fontScale": "Taille du texte",
+      "language": "Langue",
+      "reduceMotion": "Réduire les animations",
+      "highContrast": "Contraste élevé"
+    },
+    "consent": {
+      "label": "Analytique",
+      "description": "Autoriser les analyses d'utilisation anonymes pour améliorer l'expérience du salon.",
+      "toggle": "Consentement analytique"
+    },
+    "install": {
+      "label": "Installer l'application",
+      "action": "Installer Galena XP"
+    },
+    "meta": {
+      "copyright": "© {year} Galena XP. Étude de cas Galena.",
+      "version": "Version {version}",
+      "builtOn": "Construit sur Galena"
+    },
+    "external": {
+      "opensInNewTab": "s'ouvre dans un nouvel onglet"
+    }
+  }
+}

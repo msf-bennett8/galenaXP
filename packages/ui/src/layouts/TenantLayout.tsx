@@ -5,10 +5,16 @@ import type { ReactNode } from 'react';
 interface TenantLayoutProps {
   children: ReactNode;
   navbar?: ReactNode;
+  footer?: ReactNode;
   dense?: boolean;
 }
 
-export function TenantLayout({ children, navbar, dense = false }: TenantLayoutProps) {
+export function TenantLayout({
+  children,
+  navbar,
+  footer,
+  dense = false,
+}: TenantLayoutProps) {
   const mainPadding = dense
     ? 'px-2 sm:px-4 lg:px-6 3xl:px-8 py-3'
     : 'px-4 sm:px-6 lg:px-8 3xl:px-12 py-6';
@@ -36,6 +42,7 @@ export function TenantLayout({ children, navbar, dense = false }: TenantLayoutPr
       >
         {children}
       </main>
+      {footer}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   TenantLayout,
   TenantNavbar,
+  Footer,
   Card,
   CardHeader,
   CardTitle,
@@ -200,7 +201,7 @@ export default function OperatorPage() {
   const lastHandoff = handoffs[0] ?? null;
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} dense>
+    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="space-y-6 h-full flex flex-col">
         <header className="space-y-1">
           <h1 className="text-pos-display font-bold uppercase tracking-tight">Operator</h1>

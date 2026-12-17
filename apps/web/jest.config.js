@@ -4,21 +4,24 @@ module.exports = {
   testEnvironment: 'jsdom',
   roots: ['<rootDir>/lib'],
   testMatch: ['**/*.spec.ts', '**/*.spec.tsx'],
-  moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
+  moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'mjs'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',
   },
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   transform: {
-    '^.+\\.tsx?$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.json' }],
+    '^.+\\.(ts|tsx|js|jsx|mjs)$': [
+      'ts-jest',
+      { tsconfig: '<rootDir>/tsconfig.json', allowJs: true },
+    ],
   },
+  transformIgnorePatterns: [
+    'node_modules/(?!(next-intl|use-intl|intl-messageformat|@formatjs)/)',
+  ],
   collectCoverageFrom: [
     'lib/**/*.ts',
     '!lib/**/*.spec.ts',
     '!lib/api/schema.d.ts',
-    // Browser-only files that require real IndexedDB / fetch / DOM APIs and are
-    // not meaningfully covered by JSDOM — their behavior is exercised via E2E
-    // and integration flows, not unit tests.
     '!lib/offline/db.ts',
     '!lib/logout.ts',
     '!lib/api/client.ts',

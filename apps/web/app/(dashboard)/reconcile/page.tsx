@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Input, Badge } from '@galena-xp/ui';
+import { TenantLayout, TenantNavbar, Footer, Card,  CardHeader, CardTitle, CardContent, CardFooter, Button, Input, Badge } from '@galena-xp/ui';
 import { useDraft } from '@/lib/hooks/useDraft';
 import { mutate } from '@/lib/offline/mutate';
 import { createApiClient } from '@/lib/api/client';
@@ -100,12 +100,12 @@ export default function ReconcilePage() {
   }
 
   if (!roleLoaded) {
-    return <TenantLayout navbar={<TenantNavbar />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
+    return <TenantLayout navbar={<TenantNavbar />} footer={<Footer />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
   }
 
   if (!isStaff) {
     return (
-      <TenantLayout navbar={<TenantNavbar />} dense>
+      <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
         <div className="max-w-xl mx-auto py-16 space-y-4 text-center">
           <h1 className="text-pos-display font-bold uppercase tracking-tight">Close Shift</h1>
           <p className="text-pos-body text-[var(--textSecondary)]">This screen is for lounge staff. Ask an attendant to close the shift.</p>
@@ -118,7 +118,7 @@ export default function ReconcilePage() {
   const varianceTone = !state.actualTotal || varianceCents === 0 ? 'text-[hsl(var(--muted-foreground))]' : 'text-[hsl(var(--pos-variance-negative))]';
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} dense>
+    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
         <div className="lg:col-span-7 xl:col-span-8 3xl:col-span-9 4xl:col-span-9 space-y-6">
           <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

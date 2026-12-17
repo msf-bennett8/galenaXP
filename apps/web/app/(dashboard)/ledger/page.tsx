@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { TenantLayout, TenantNavbar, Card, CardHeader, CardTitle, CardContent, Badge, Button } from '@galena-xp/ui';
+import { TenantLayout, TenantNavbar, Footer, Card, CardHeader, CardTitle, CardContent, Badge, Button } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
 import { StationCard } from '../_components/StationCard';
 
@@ -77,12 +77,12 @@ export default function LedgerPage() {
   }
 
   if (!roleLoaded) {
-    return <TenantLayout navbar={<TenantNavbar />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
+    return <TenantLayout navbar={<TenantNavbar />} footer={<Footer />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
   }
 
   if (!isStaff) {
     return (
-      <TenantLayout navbar={<TenantNavbar />} dense>
+      <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
         <div className="max-w-xl mx-auto py-16 space-y-4 text-center">
           <h1 className="text-pos-display font-bold uppercase tracking-tight">Pilot Ledger</h1>
           <p className="text-pos-body text-[var(--textSecondary)]">This screen is for lounge staff. Ask an attendant to start your session at the counter.</p>
@@ -95,7 +95,7 @@ export default function LedgerPage() {
   const activeCount = Object.values(activeSessions).filter(Boolean).length;
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} dense>
+    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
         <div className="lg:col-span-8 xl:col-span-9 3xl:col-span-10 4xl:col-span-10 space-y-6 flex flex-col">
           <header className="space-y-1">
