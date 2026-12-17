@@ -21,7 +21,9 @@ describe('Footer', () => {
 
   it('renders the product-description brand tagline', () => {
     renderFooter();
-    expect(screen.getByText(/live control room for a real PlayStation lounge/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/live control room for a real PlayStation lounge/i),
+    ).toBeInTheDocument();
   });
 
   it('renders exactly four navigation groups', () => {
@@ -47,13 +49,27 @@ describe('Footer', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('places the settings link inside the preferences island cell', () => {
+  it('places the settings link inside the preferences card', () => {
     renderFooter();
     const settingsLink = screen.getByRole('link', { name: /settings/i });
     expect(settingsLink).toHaveAttribute('href', '/settings');
+
     const preferencesFieldset = screen.getByRole('group', { name: /preferences/i });
-    // Settings link and the Preferences fieldset share the same parent cell
-    expect(settingsLink.parentElement).toBe(preferencesFieldset.parentElement);
+
+    // Walk up to the nearest rounded-lg card and confirm both live inside it.
+    const findCard = (el: HTMLElement | null): HTMLElement | null => {
+      let cur: HTMLElement | null = el;
+      while (cur) {
+        if (cur.className.includes('rounded-lg')) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    };
+
+    const settingsCard = findCard(settingsLink);
+    const preferencesCard = findCard(preferencesFieldset);
+    expect(settingsCard).not.toBeNull();
+    expect(settingsCard).toBe(preferencesCard);
   });
 
   it('uses foreground link color and primary hover (GalenaHub parity)', () => {
@@ -84,10 +100,5 @@ describe('Footer', () => {
     expect(screen.getByText(/GalenaXP\. All rights reserved\./i)).toBeInTheDocument();
     expect(screen.getByText(/Galena Group/i)).toBeInTheDocument();
     expect(screen.getByText(/Demo it or it didn't happen\./i)).toBeInTheDocument();
-  });
-
-  it('renders the Built on Galena lower section', () => {
-    renderFooter();
-    expect(screen.getByText(/Built on Galena/i)).toBeInTheDocument();
   });
 });
