@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useFocusInside, useHideOnScroll } from './useHideOnScroll';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useClerk } from '@clerk/nextjs';
@@ -96,6 +97,9 @@ export function TenantNavbar() {
   const { signOut } = useClerk();
   const pathname = usePathname();
   const panelRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const focusInside = useFocusInside(headerRef);
+  const hidden = useHideOnScroll(64, isMobileMenuOpen || focusInside);
 
   useEffect(() => {
     let active = true;
@@ -207,7 +211,15 @@ export function TenantNavbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur-md">
+      <header
+        ref={headerRef}
+        className={[
+          'sticky top-0 z-40 w-full border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur-md',
+          'transition-transform duration-200 ease-out',
+          'motion-reduce:transition-none',
+          hidden ? '-translate-y-full' : 'translate-y-0',
+        ].join(' ')}
+      >
         <div className="w-full px-4 sm:px-6 lg:px-8 3xl:px-12 flex items-center justify-between h-16 gap-4">
           <Link href="/" className="flex items-center" aria-label="Galena XP home">
             <GalenaXPLogo className="text-fluid-xl" />

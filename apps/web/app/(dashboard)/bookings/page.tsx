@@ -1,5 +1,7 @@
 'use client';
 
+import { OnlineIndicator } from '@/components/OnlineIndicator';
+
 import { useEffect, useState } from 'react';
 import { TenantLayout, TenantNavbar, Footer, Card, CardHeader, CardTitle, CardContent, Button, Input, Badge } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
@@ -59,14 +61,14 @@ export default function BookingsPage() {
   }
 
   if (!roleLoaded) {
-    return <TenantLayout navbar={<TenantNavbar />} footer={<Footer />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
+    return <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
   }
 
   const isStaff = me ? STAFF.includes(me.role) : false;
 
   if (!isStaff) {
     return (
-      <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
+      <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
         <div className="max-w-xl mx-auto py-16 space-y-4 text-center">
           <h1 className="text-pos-display font-bold uppercase tracking-tight">Verify Booking</h1>
           <p className="text-pos-body text-[var(--textSecondary)]">
@@ -79,7 +81,7 @@ export default function BookingsPage() {
   }
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
         <div className="lg:col-span-7 xl:col-span-8 3xl:col-span-9 4xl:col-span-9 space-y-6">
           <header className="space-y-1">

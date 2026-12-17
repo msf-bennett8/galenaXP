@@ -6,6 +6,7 @@ interface TenantLayoutProps {
   children: ReactNode;
   navbar?: ReactNode;
   footer?: ReactNode;
+  banner?: ReactNode;
   dense?: boolean;
 }
 
@@ -13,6 +14,7 @@ export function TenantLayout({
   children,
   navbar,
   footer,
+  banner,
   dense = false,
 }: TenantLayoutProps) {
   const mainPadding = dense
@@ -27,6 +29,7 @@ export function TenantLayout({
       >
         Skip to content
       </a>
+      {banner}
       {navbar}
       <main
         id="main-content"

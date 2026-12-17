@@ -1,5 +1,7 @@
 'use client';
 
+import { OnlineIndicator } from '@/components/OnlineIndicator';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TenantLayout, TenantNavbar, Footer, Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Input, Badge } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
@@ -108,10 +110,10 @@ export default function MessagesPage() {
     }
   }
 
-  if (!me) return <TenantLayout navbar={<TenantNavbar />} footer={<Footer />}><div className="p-8 text-center text-[var(--textMuted)]">Loading...</div></TenantLayout>;
+  if (!me) return <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />}><div className="p-8 text-center text-[var(--textMuted)]">Loading...</div></TenantLayout>;
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div
         className="grid grid-cols-1 md:grid-cols-12 gap-4"
         style={{ height: 'calc(100dvh - env(safe-area-inset-top, 0px) - 4rem)' }}

@@ -1,3 +1,4 @@
+import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { auth } from '@clerk/nextjs/server';
@@ -70,7 +71,7 @@ export default async function SettingsPage() {
   const emailLabel = identity.email ?? 'not signed in';
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="max-w-4xl mx-auto py-8 space-y-6">
         <header className="space-y-2">
           <div className="text-sm font-semibold tracking-widest text-[hsl(var(--primary))] uppercase">Account</div>

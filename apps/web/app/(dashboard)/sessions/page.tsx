@@ -1,5 +1,7 @@
 'use client';
 
+import { OnlineIndicator } from '@/components/OnlineIndicator';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TenantLayout, TenantNavbar, Footer, Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Badge } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
@@ -84,12 +86,12 @@ export default function SessionsPage() {
   }
 
   if (!roleLoaded) {
-    return <TenantLayout navbar={<TenantNavbar />} footer={<Footer />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
+    return <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
   }
 
   if (!isStaff) {
     return (
-      <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
+      <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
         <div className="max-w-xl mx-auto py-16 space-y-4 text-center">
           <h1 className="text-pos-display font-bold uppercase tracking-tight">Sessions</h1>
           <p className="text-pos-body text-[var(--textSecondary)]">This screen is for lounge staff. Ask an attendant to view or end your session.</p>
@@ -102,7 +104,7 @@ export default function SessionsPage() {
   const paymentVariant = (method: string) => method === 'mpesa' ? 'mpesa' : method === 'cash' ? 'cash' : 'split';
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div aria-live="assertive" className="sr-only">{announcement}</div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
         <div className="lg:col-span-8 xl:col-span-9 3xl:col-span-10 4xl:col-span-10 space-y-6">

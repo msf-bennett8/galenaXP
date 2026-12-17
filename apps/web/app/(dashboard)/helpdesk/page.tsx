@@ -1,5 +1,7 @@
 'use client';
 
+import { OnlineIndicator } from '@/components/OnlineIndicator';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { TenantLayout, TenantNavbar, Footer, Card, CardHeader, CardTitle, CardContent, Button, Input, Badge } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
@@ -76,7 +78,7 @@ export default function HelpdeskPage() {
   }, [tickets]);
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
         
         {/* Left: Create Ticket */}

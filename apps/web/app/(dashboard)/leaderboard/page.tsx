@@ -1,5 +1,7 @@
 'use client';
 
+import { OnlineIndicator } from '@/components/OnlineIndicator';
+
 import { useCallback, useEffect, useState } from 'react';
 import {
   TenantLayout,
@@ -42,7 +44,7 @@ export default function LeaderboardPage() {
   }, [load]);
 
   return (
-    <TenantLayout navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="space-y-6 h-full flex flex-col">
         <header className="space-y-1">
           <h1 className="text-pos-display font-bold uppercase tracking-tight">Leaderboard</h1>

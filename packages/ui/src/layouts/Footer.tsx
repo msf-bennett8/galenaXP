@@ -114,7 +114,7 @@ export function Footer({ role = null, version }: FooterProps) {
               aria-label="Galena XP home"
               className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
-              <GalenaXPLogo className="text-xl" />
+              <GalenaXPLogo className="text-fluid-xl" />
             </Link>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
               {t('tagline')}

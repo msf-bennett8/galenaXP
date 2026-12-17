@@ -6,7 +6,6 @@ import './globals.css';
 import { tenantConfig } from '@/lib/tenant.config';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 import { PostHogProvider } from '@/components/PostHogProvider';
-import { OnlineIndicator } from '@/components/OnlineIndicator';
 
 export const metadata: Metadata = {
   title: 'Galena XP - Pilot Lounge',
@@ -80,7 +79,6 @@ export default async function RootLayout({
               },
             }}
           >
-            <OnlineIndicator />
             <ServiceWorkerRegister />
             <PostHogProvider />
             {children}

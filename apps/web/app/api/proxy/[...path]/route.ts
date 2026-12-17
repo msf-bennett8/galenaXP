@@ -26,6 +26,7 @@ const PUBLIC_GET_PATHS = [
   /^status\/issues$/,
   /^players\/[^/]+\/matches$/,
   /^health\/ready$/,
+  /^health\/live$/,
 ] as const;
 
 function isPublicGet(method: string, path: string): boolean {
