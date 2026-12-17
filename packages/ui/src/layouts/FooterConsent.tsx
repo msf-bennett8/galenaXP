@@ -38,11 +38,11 @@ export function FooterConsent({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <p className="text-xs font-semibold uppercase tracking-widest text-foreground">
         {label}
       </p>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+      <p className="text-sm leading-relaxed text-muted-foreground">
         {description}
       </p>
       <button

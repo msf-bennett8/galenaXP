@@ -87,6 +87,9 @@ const linkClass = [
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
 ].join(' ');
 
+const cellClass =
+  'rounded-lg border border-border/60 bg-card/40 p-4 sm:p-5 h-full';
+
 export function Footer({ role = null, version }: FooterProps) {
   const t = useTranslations('Footer');
   const year = new Date().getFullYear();
@@ -141,11 +144,11 @@ export function Footer({ role = null, version }: FooterProps) {
           })}
         </div>
 
-        {/* Islands — balanced 3-cell grid, no empty column at any breakpoint */}
+        {/* Islands — width-filling, height-balanced 12-col grid */}
         <div className="mt-10 border-t border-border/60 pt-6">
-          <div className="grid grid-cols-1 items-start gap-6 min-[360px]:grid-cols-2 lg:grid-cols-3">
-            {/* Cell 1: Preferences + Settings */}
-            <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-12">
+            {/* Preferences + Settings: half width at xl, full row at md */}
+            <div className={`${cellClass} md:col-span-2 xl:col-span-6`}>
               <FooterPreferences
                 label={t('preferences.label')}
                 themeLabel={t('preferences.theme')}
@@ -154,18 +157,20 @@ export function Footer({ role = null, version }: FooterProps) {
                 reduceMotionLabel={t('preferences.reduceMotion')}
                 highContrastLabel={t('preferences.highContrast')}
               />
-              <Link
-                href="/settings"
-                aria-label={t('settings')}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border/60 bg-secondary/40 px-3 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                <Settings className="h-3.5 w-3.5 text-primary" aria-hidden />
-                {t('settings')}
-              </Link>
+              <div className="mt-4 border-t border-border/60 pt-4">
+                <Link
+                  href="/settings"
+                  aria-label={t('settings')}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border/60 bg-secondary/40 px-3 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <Settings className="h-3.5 w-3.5 text-primary" aria-hidden />
+                  {t('settings')}
+                </Link>
+              </div>
             </div>
 
-            {/* Cell 2: Analytics consent */}
-            <div className="space-y-4">
+            {/* Analytics: quarter width at xl */}
+            <div className={`${cellClass} xl:col-span-3`}>
               <FooterConsent
                 label={t('consent.label')}
                 description={t('consent.description')}
@@ -173,8 +178,8 @@ export function Footer({ role = null, version }: FooterProps) {
               />
             </div>
 
-            {/* Cell 3: Status + Install (stacked so the column is not empty) */}
-            <div className="space-y-4">
+            {/* Status + Install: quarter width at xl, stacked */}
+            <div className={`${cellClass} xl:col-span-3 flex flex-col gap-4`}>
               <FooterStatusBadge
                 label={t('status.label')}
                 readyLabel={t('status.ready')}
@@ -189,7 +194,7 @@ export function Footer({ role = null, version }: FooterProps) {
 
         {/* Bottom row — copyright · Galena Group pill · demo line */}
         <div className="mt-10 border-t border-border/60 pt-6">
-          <div className="grid grid-cols-1 items-center gap-y-3 text-xs text-muted-foreground sm:grid-cols-3">
+          <div className="grid grid-cols-1 items-center gap-y-3 text-xs text-muted-foreground sm:grid-cols-[1fr_auto_1fr]">
             <p className="text-center sm:text-left">
               {t('meta.copyright', { year })}
             </p>
@@ -203,7 +208,7 @@ export function Footer({ role = null, version }: FooterProps) {
               </span>
             </div>
 
-            <p className="text-center sm:text-right">{t('meta.demo')}</p>
+            <p className="text-center sm:pr-16 sm:text-right">{t('meta.demo')}</p>
           </div>
         </div>
       </div>

@@ -35,18 +35,22 @@ export function FooterPreferences({
   } = usePreferencesStore();
 
   const selectClass = [
-    'min-h-[44px] rounded-md border border-border/60',
+    'w-full min-h-[44px] rounded-md border border-border/60',
     'bg-background px-2 text-fluid-xs text-foreground',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
   ].join(' ');
 
   const labelClass =
-    'flex flex-col gap-1 text-fluid-xs font-semibold uppercase tracking-widest text-foreground/80';
+    'flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-widest text-foreground/80';
 
   return (
-    <fieldset aria-label={label} className="space-y-3">
-      <legend className="sr-only">{label}</legend>
-      <div className="flex flex-wrap items-end gap-4">
+    <fieldset aria-label={label} className="space-y-4">
+      <legend className="text-xs font-semibold uppercase tracking-widest text-foreground">
+        {label}
+      </legend>
+
+      {/* 3-column control grid — no ragged wrap */}
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-3">
         <label className={labelClass}>
           {themeLabel}
           <select
@@ -98,7 +102,8 @@ export function FooterPreferences({
         </label>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      {/* Accessibility toggles — one row */}
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
         <Toggle label={reduceMotionLabel} checked={reduceMotion} onChange={setReduceMotion} />
         <Toggle label={highContrastLabel} checked={highContrast} onChange={setHighContrast} />
       </div>
@@ -123,16 +128,16 @@ function Toggle({
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={[
-        'inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border/60 px-3 text-fluid-xs text-foreground/80',
+        'inline-flex min-h-[44px] w-full items-center gap-2 rounded-md border border-border/60 px-3 text-fluid-xs text-foreground/80',
         'transition-colors hover:bg-secondary',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
       ].join(' ')}
     >
       <span
         aria-hidden
-        className={`inline-block h-2.5 w-2.5 rounded-full ${checked ? 'bg-primary' : 'bg-muted-foreground/50'}`}
+        className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${checked ? 'bg-primary' : 'bg-muted-foreground/50'}`}
       />
-      {label}
+      <span className="truncate">{label}</span>
     </button>
   );
 }
