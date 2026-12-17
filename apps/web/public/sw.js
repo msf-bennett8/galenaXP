@@ -1,9 +1,9 @@
 /// <reference lib="webworker" />
 
-importScripts('/workbox/workbox-sw.js');
+importScripts('/workbox/workbox-v7.4.1/workbox-sw.js');
 
 if (typeof workbox !== 'undefined') {
-  workbox.setConfig({ modulePathPrefix: '/workbox/' });
+  workbox.setConfig({ modulePathPrefix: '/workbox/workbox-v7.4.1/' });
   const { registerRoute } = workbox.routing;
   const { CacheFirst, NetworkFirst } = workbox.strategies;
   const { ExpirationPlugin } = workbox.expiration;

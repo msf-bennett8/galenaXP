@@ -104,6 +104,7 @@ export class IamController {
     }
 
     return {
+      userId: user.userId,
       role: user.role,
       email: user.email,
       username,
