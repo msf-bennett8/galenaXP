@@ -20,6 +20,10 @@ const endSchema = z.object({
 
 const tagSchema = z.object({ sessionId: z.string().uuid(), method: z.enum(['mpesa', 'cash', 'split']) });
 
+function isStaffRole(role: AuthUser['role']): boolean {
+  return role === 'attendant' || role === 'admin' || role === 'superadmin';
+}
+
 @ApiTags('sessions')
 @ApiBearerAuth()
 @Controller('sessions')
@@ -51,10 +55,24 @@ export class SessionsController {
     return this.sessions.tagPaymentMethod(tagSchema.parse(body)) as unknown as Promise<SessionResponse>;
   }
 
+  /**
+   * Active session for a station. Readable by players too — a player sees
+   * live station availability/countdown. For non-staff callers the response
+   * is redacted: `playerId` is nulled so one player cannot read another
+   * player's identifier.
+   */
   @Get('active/:stationId')
-  @RequireRoles('attendant', 'admin', 'superadmin')
+  @RequireRoles('player', 'attendant', 'admin', 'superadmin')
   @ApiResponse({ status: 200, type: SessionResponse, isArray: false, description: 'Active session or null' })
-  active(@Param('stationId') stationId: string): Promise<SessionResponse | null> {
-    return this.sessions.activeForStation(stationId) as unknown as Promise<SessionResponse | null>;
+  async active(
+    @Param('stationId') stationId: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<SessionResponse | null> {
+    const session = await this.sessions.activeForStation(stationId);
+    if (!session) return null;
+    if (isStaffRole(user.role)) {
+      return session as unknown as SessionResponse;
+    }
+    return { ...(session as unknown as Record<string, unknown>), playerId: null } as unknown as SessionResponse;
   }
 }

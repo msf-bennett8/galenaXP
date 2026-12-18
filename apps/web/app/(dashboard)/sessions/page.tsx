@@ -41,7 +41,7 @@ export default function SessionsPage() {
   const isStaff = me ? STAFF.includes(me.role) : false;
 
   const refresh = useCallback(async () => {
-    if (!isStaff) return;
+    if (!me) return;
     const client = createApiClient();
     const next: Record<string, ActiveSession | null> = {};
     for (const st of STATIONS) {
@@ -50,12 +50,13 @@ export default function SessionsPage() {
       next[st.id] = (data as ActiveSession | null) ?? null;
     }
     setSessions(next); setError(null);
-  }, [isStaff]);
+  }, [me]);
 
-  useEffect(() => { if (!isStaff) return; queueMicrotask(() => void refresh()); const t = setInterval(() => void refresh(), 15000); return () => clearInterval(t); }, [refresh, isStaff]);
+  useEffect(() => { if (!me) return; queueMicrotask(() => void refresh()); const t = setInterval(() => void refresh(), 15000); return () => clearInterval(t); }, [refresh, me]);
   useEffect(() => { const tick = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(tick); }, []);
 
   useEffect(() => {
+    if (!isStaff) return;
     for (const st of STATIONS) {
       const s = sessions[st.id];
       if (!s?.startTime) continue;
@@ -73,7 +74,7 @@ export default function SessionsPage() {
       }
       if (elapsed < BUZZ_MS) buzzedRef.current[st.id] = false;
     }
-  }, [now, sessions]);
+  }, [now, sessions, isStaff]);
 
   async function endSession(stationId: string) {
     if (!isStaff) return;
@@ -89,28 +90,20 @@ export default function SessionsPage() {
     return <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
   }
 
-  if (!isStaff) {
-    return (
-      <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
-        <div className="max-w-xl mx-auto py-16 space-y-4 text-center">
-          <h1 className="text-pos-display font-bold uppercase tracking-tight">Sessions</h1>
-          <p className="text-pos-body text-[var(--textSecondary)]">This screen is for lounge staff. Ask an attendant to view or end your session.</p>
-          <Button variant="outline" size="lg" onClick={() => (window.location.href = '/book')}>Go to Booking</Button>
-        </div>
-      </TenantLayout>
-    );
-  }
-
   const paymentVariant = (method: string) => method === 'mpesa' ? 'mpesa' : method === 'cash' ? 'cash' : 'split';
 
   return (
     <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
-      <div aria-live="assertive" className="sr-only">{announcement}</div>
+      {isStaff ? <div aria-live="assertive" className="sr-only">{announcement}</div> : null}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
-        <div className="lg:col-span-8 xl:col-span-9 3xl:col-span-10 4xl:col-span-10 space-y-6">
+        <div className={isStaff ? 'lg:col-span-8 xl:col-span-9 3xl:col-span-10 4xl:col-span-10 space-y-6' : 'lg:col-span-12 space-y-6'}>
           <header className="space-y-1">
             <h1 className="text-pos-display font-bold uppercase tracking-tight">Sessions</h1>
-            <p className="text-pos-body text-[var(--textSecondary)]">Live countdown. Buzzes at the {BUZZ_MS / 60000}-minute mark.</p>
+            <p className="text-pos-body text-[var(--textSecondary)]">
+              {isStaff
+                ? `Live countdown. Buzzes at the ${BUZZ_MS / 60000}-minute mark.`
+                : 'Live station status — see which stations are in session and when they free up.'}
+            </p>
           </header>
 
           {error && <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>}
@@ -149,27 +142,33 @@ export default function SessionsPage() {
                       <div className="py-6 text-center text-pos-body text-[var(--textMuted)] italic">No active session.</div>
                     )}
                   </CardContent>
-                  {s && <CardFooter><Button variant="outline" size="lg" onClick={() => endSession(st.id)} className="w-full">End Session</Button></CardFooter>}
+                  {s && isStaff && (
+                    <CardFooter>
+                      <Button variant="outline" size="lg" onClick={() => endSession(st.id)} className="w-full">End Session</Button>
+                    </CardFooter>
+                  )}
                 </Card>
               );
             })}
           </section>
         </div>
 
-        <aside className="lg:col-span-4 xl:col-span-3 3xl:col-span-2 4xl:col-span-2 flex flex-col gap-4 3xl:max-w-[360px]">
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
-            <CardHeader><CardTitle className="text-fluid-lg font-bold">Quick Actions</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              <Button variant="outline" size="lg" className="w-full justify-start">+ Add Walk-in</Button>
-              <Button variant="outline" size="lg" className="w-full justify-start">+ Extend Time</Button>
-              <Button variant="outline" size="lg" className="w-full justify-start">+ Record Expense</Button>
-              <div className="mt-4 pt-4 border-t border-[var(--border)]">
-                <div className="text-pos-caption uppercase text-[var(--textMuted)] mb-2">System Status</div>
-                <div className="flex justify-between text-pos-body"><span>Stations</span><span>2 / 2 Online</span></div>
-              </div>
-            </CardContent>
-          </Card>
-        </aside>
+        {isStaff ? (
+          <aside className="lg:col-span-4 xl:col-span-3 3xl:col-span-2 4xl:col-span-2 flex flex-col gap-4 3xl:max-w-[360px]">
+            <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex-1">
+              <CardHeader><CardTitle className="text-fluid-lg font-bold">Quick Actions</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <Button variant="outline" size="lg" className="w-full justify-start">+ Add Walk-in</Button>
+                <Button variant="outline" size="lg" className="w-full justify-start">+ Extend Time</Button>
+                <Button variant="outline" size="lg" className="w-full justify-start">+ Record Expense</Button>
+                <div className="mt-4 pt-4 border-t border-[var(--border)]">
+                  <div className="text-pos-caption uppercase text-[var(--textMuted)] mb-2">System Status</div>
+                  <div className="flex justify-between text-pos-body"><span>Stations</span><span>2 / 2 Online</span></div>
+                </div>
+              </CardContent>
+            </Card>
+          </aside>
+        ) : null}
       </div>
     </TenantLayout>
   );

@@ -32,7 +32,7 @@ interface PanelLink { href: string; label: string; icon: React.ElementType; role
 
 const PRIMARY_LINKS: NavLink[] = [
   { href: '/teams', label: 'Teams', panelLabel: 'Teams and Training', icon: Users, roles: ['player', 'attendant', 'admin', 'superadmin'] },
-  { href: '/sessions', label: 'Sessions', icon: Gamepad2, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/sessions', label: 'Sessions', icon: Gamepad2, roles: ['player', 'attendant', 'admin', 'superadmin'] },
   { href: '/bookings', label: 'Bookings', icon: CalendarDays, roles: ['player', 'admin', 'superadmin'] },
   { href: '/status', label: 'Status', icon: Activity, roles: ['player', 'attendant', 'admin', 'superadmin'] },
   { href: '/offers', label: 'Pricing', icon: Wallet, roles: ['player', 'attendant', 'admin', 'superadmin'] },
