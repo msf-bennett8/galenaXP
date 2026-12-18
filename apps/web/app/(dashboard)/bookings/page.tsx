@@ -74,7 +74,7 @@ export default function BookingsPage() {
           <p className="text-pos-body text-[var(--textSecondary)]">
             This screen is for lounge staff. Ask an attendant to verify your ticket at the counter.
           </p>
-          <Button variant="outline" size="lg" onClick={() => (window.location.href = '/book')}>Go to Booking</Button>
+          <Button variant="outline" size="lg" onClick={() => (window.location.href = '/bookings')}>Go to Bookings</Button>
         </div>
       </TenantLayout>
     );

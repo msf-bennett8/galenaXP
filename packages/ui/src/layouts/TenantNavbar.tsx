@@ -9,7 +9,7 @@ import {
   Menu, X, Trophy, CalendarDays, Gamepad2,
   HelpCircle, Activity, Bell, Search, FileText, Users,
   Shield, Swords, QrCode, Gift, BookOpen, AlertTriangle,
-  Briefcase, MessageSquare, PlusCircle, CheckCircle, Wallet, Home,
+  Briefcase, MessageSquare, PlusCircle, CheckCircle, Wallet,
   Ellipsis, ChevronDown,
 } from 'lucide-react';
 import { Button } from '../button';
@@ -20,13 +20,20 @@ import { TeamSwitcherModal } from './TeamSwitcherModal';
 
 type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
 
-interface NavLink { href: string; label: string; icon: React.ElementType; roles: Role[]; }
+interface NavLink {
+  href: string;
+  label: string;
+  /** Longer label used in the nav panel only (e.g. "Teams and Training"). */
+  panelLabel?: string;
+  icon: React.ElementType;
+  roles: Role[];
+}
 interface PanelLink { href: string; label: string; icon: React.ElementType; roles: Role[]; }
 
 const PRIMARY_LINKS: NavLink[] = [
-  { href: '/', label: 'Home', icon: Home, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/teams', label: 'Teams', panelLabel: 'Teams and Training', icon: Users, roles: ['player', 'attendant', 'admin', 'superadmin'] },
   { href: '/sessions', label: 'Sessions', icon: Gamepad2, roles: ['attendant', 'admin', 'superadmin'] },
-  { href: '/book', label: 'Book', icon: CalendarDays, roles: ['player', 'admin', 'superadmin'] },
+  { href: '/bookings', label: 'Bookings', icon: CalendarDays, roles: ['player', 'admin', 'superadmin'] },
   { href: '/status', label: 'Status', icon: Activity, roles: ['player', 'attendant', 'admin', 'superadmin'] },
   { href: '/offers', label: 'Pricing', icon: Wallet, roles: ['player', 'attendant', 'admin', 'superadmin'] },
   { href: '/leaderboard', label: 'Leaderboard', icon: Trophy, roles: ['player', 'attendant', 'admin', 'superadmin'] },
@@ -297,7 +304,7 @@ export function TenantNavbar() {
             </Link>
 
             {role === 'player' && (
-              <Link href="/book" className="hidden sm:block">
+              <Link href="/bookings" className="hidden sm:block">
                 <Button size="sm" className="font-semibold">Book Session</Button>
               </Link>
             )}
@@ -403,7 +410,7 @@ export function TenantNavbar() {
                         ].join(' ')}
                       />
                       <l.icon className="h-4 w-4" />
-                      <span className="text-fluid-sm">{l.label}</span>
+                      <span className="text-fluid-sm">{l.panelLabel ?? l.label}</span>
                     </Link>
                   );
                 })}
@@ -432,7 +439,6 @@ export function TenantNavbar() {
               </div>
             </div>
 
-            {/* Footer: username + ellipsis (account modal) + bell (notifications modal) */}
             <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[hsl(var(--border))] px-3 py-3 bg-[hsl(var(--background))]">
               <p
                 className="min-w-0 flex-1 truncate px-1 text-fluid-sm font-medium text-[hsl(var(--foreground))]"
