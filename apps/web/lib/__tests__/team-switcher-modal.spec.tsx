@@ -35,7 +35,9 @@ describe('TeamSwitcherModal', () => {
 
   it('shows the current team name derived from the user', () => {
     renderModal();
-    expect(screen.getByText(/zablonbennett's workspace/i)).toBeInTheDocument();
+    // useMockTeams: first token of username/email local-part + "'s workspace".
+    // username "zablonbennett.nextgen" has no space/@ → whole token is used.
+    expect(screen.getByText("zablonbennett.nextgen's workspace")).toBeInTheDocument();
   });
 
   it('renders the Active role block when showRoleSwitcher is true', () => {
@@ -50,7 +52,9 @@ describe('TeamSwitcherModal', () => {
 
   it('switches role via the listbox', () => {
     const { onSwitchRole } = renderModal();
-    fireEvent.click(screen.getByRole('button', { name: /superadmin/i }));
+    // The trigger has aria-label="Active role" — unambiguous (the current
+    // team row also contains the role text, so query by the label).
+    fireEvent.click(screen.getByRole('button', { name: /active role/i }));
     fireEvent.click(screen.getByRole('button', { name: /^admin$/i }));
     expect(onSwitchRole).toHaveBeenCalledWith('admin');
   });

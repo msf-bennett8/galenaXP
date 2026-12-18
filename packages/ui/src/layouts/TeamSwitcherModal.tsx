@@ -238,6 +238,7 @@ export function TeamSwitcherModal({
               onClick={() => setRoleOpen((v) => !v)}
               aria-haspopup="listbox"
               aria-expanded={roleOpen}
+              aria-label="Active role"
               disabled={switchingRole}
               className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-fluid-sm text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
