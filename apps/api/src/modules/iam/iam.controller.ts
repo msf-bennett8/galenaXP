@@ -7,6 +7,7 @@ import { RequireRoles, RolesGuard } from './roles.guard';
 import { RequireSuperIdentity, SuperIdentityGuard } from './super-identity.guard';
 import type { AuthUser } from './roles';
 import { prisma } from '@galena-xp/database';
+import { playerLoginSchema } from '@galena-xp/shared';
 
 const attendantPinSchema = z.object({
   attendantId: z.string().min(1),
@@ -36,6 +37,16 @@ export class IamController {
     });
   }
 
+  @Post('player/login')
+  async playerLogin(@Body() body: unknown) {
+    const input = playerLoginSchema.parse(body);
+    return this.iam.playerLogin({
+      username: input.username,
+      pin: input.pin,
+      tenantId: 'galena-xp-pilot',
+    });
+  }
+
   @Post('admin/login')
   async adminLogin(@Body() body: unknown) {
     const input = superadminLoginSchema.parse(body);
@@ -47,8 +58,6 @@ export class IamController {
       });
     } catch (err) {
       if (err instanceof PlayerRequiresClerkError) {
-        // 200 with a redirect hint: the BFF turns this into a JSON body the
-        // login page uses to route the player to Clerk. Not an error state.
         return { redirect: '/player/login' as const };
       }
       throw err;
@@ -70,19 +79,12 @@ export class IamController {
     return user;
   }
 
-  /**
-   * Identity for both populations. `AdminJwtGuard` accepts either a staff
-   * JWT (path 1) or a Clerk Bearer token (path 2, resolving the Player row
-   * by clerkUserId), so this endpoint behaves identically whether the caller
-   * is staff or a player — and matches what `/api/proxy/iam/me` forwards.
-   */
   @Post('me')
   @UseGuards(AdminJwtGuard)
   async anyAuthenticated(
     @CurrentUser() user: AuthUser,
     @Req() req: { cookies?: Record<string, string> },
   ) {
-    // Determine superadmin identity once, in one place.
     let impersonatingSuper = user.role === 'superadmin';
     if (!impersonatingSuper && req.cookies?.['gxp_impersonating_super'] === '1') {
       const staff = await prisma.staffUser.findFirst({
@@ -92,8 +94,6 @@ export class IamController {
       impersonatingSuper = staff?.role === 'superadmin';
     }
 
-    // Resolve a real username: staff usernames live on StaffUser; players
-    // already carry `username` from the guard.
     let username = user.username ?? user.email?.split('@')[0];
     if (user.role !== 'player') {
       const staffRow = await prisma.staffUser.findFirst({
@@ -103,12 +103,6 @@ export class IamController {
       username = staffRow?.username ?? username;
     }
 
-    return {
-      userId: user.userId,
-      role: user.role,
-      email: user.email,
-      username,
-      impersonatingSuper,
-    };
+    return { role: user.role, email: user.email, username, impersonatingSuper };
   }
 }

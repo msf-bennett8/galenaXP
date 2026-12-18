@@ -16,6 +16,7 @@ import { SessionsModule } from './modules/sessions/sessions.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
 import { TournamentsModule } from './modules/tournaments/tournaments.module';
+import { MatchesModule } from './modules/matches/matches.module';
 import { MessagingModule } from './modules/messaging/messaging.module';
 import { NotesModule } from './modules/notes/notes.module';
 import { HubNotesModule } from './modules/hub-notes/hub-notes.module';
@@ -50,6 +51,7 @@ import { LoginThrottleGuard } from './shared/guards/login-throttle.guard';
     PaymentsModule,
     ReconciliationModule,
     TournamentsModule,
+    MatchesModule,
     MessagingModule,
     NotesModule,
     HubNotesModule,

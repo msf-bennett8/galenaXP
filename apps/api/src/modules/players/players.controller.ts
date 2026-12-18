@@ -1,10 +1,25 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { PlayersService } from './players.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
-import { CreatePlayerBody, PlayerSearchResponse, LeaderboardEntryResponse, PlayerResponse } from './players.dto';
+import {
+  CreatePlayerBody,
+  CreateManagedPlayerBody,
+  UpdateManagedPlayerBody,
+  ResetPlayerPinBody,
+  ClaimManagedPlayerBody,
+  PlayerSearchResponse,
+  LeaderboardEntryResponse,
+  PlayerResponse,
+} from './players.dto';
+import {
+  createManagedPlayerSchema,
+  updateManagedPlayerSchema,
+  resetPlayerPinSchema,
+  claimManagedPlayerSchema,
+} from '@galena-xp/shared';
 
 const createPlayerSchema = z.object({
   clerkUserId: z.string().min(1),
@@ -46,5 +61,73 @@ export class PlayersController {
   @ApiResponse({ status: 200, isArray: true })
   recent(@Param('id') id: string): Promise<unknown[]> {
     return this.players.recentMatches(id) as unknown as Promise<unknown[]>;
+  }
+
+  // ─── Managed players (staff-only) ────────────────────────────────────────
+
+  @Post('managed')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiBody({ type: CreateManagedPlayerBody })
+  createManaged(@Body() body: unknown) {
+    const parsed = createManagedPlayerSchema.parse(body);
+    return this.players.createManaged(parsed);
+  }
+
+  @Get('managed')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiQuery({ name: 'q', required: false, type: String })
+  listManaged(@Query('q') q?: string) {
+    return this.players.listManaged(q ?? '');
+  }
+
+  @Get()
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiQuery({ name: 'q', required: false, type: String })
+  listAll(@Query('q') q?: string) {
+    return this.players.listAll(q ?? '');
+  }
+
+  @Patch('managed/:id')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiBody({ type: UpdateManagedPlayerBody })
+  updateManaged(@Param('id') id: string, @Body() body: unknown) {
+    const parsed = updateManagedPlayerSchema.parse(body);
+    return this.players.updateManaged(id, parsed);
+  }
+
+  @Post('managed/:id/reset-pin')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiBody({ type: ResetPlayerPinBody })
+  resetPin(@Param('id') id: string, @Body() body: unknown) {
+    const parsed = resetPlayerPinSchema.parse(body);
+    return this.players.resetPin(id, parsed.pin);
+  }
+
+  @Delete('managed/:id')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('admin', 'superadmin')
+  softDeleteManaged(@Param('id') id: string) {
+    return this.players.softDeleteManaged(id);
+  }
+
+  @Post('managed/:id/claim')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('admin', 'superadmin')
+  @ApiBody({ type: ClaimManagedPlayerBody })
+  claim(@Param('id') id: string, @Body() body: unknown) {
+    const parsed = claimManagedPlayerSchema.parse(body);
+    return this.players.claim(id, parsed.clerkUserId, parsed.email);
   }
 }

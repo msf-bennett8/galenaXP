@@ -1,0 +1,44 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { prisma } from '@galena-xp/database';
+
+const PILOT_TENANT_ID = 'galena-xp-pilot';
+
+export type MatchResult = 'p1win' | 'p2win' | 'draw';
+
+@Injectable()
+export class MatchesService {
+  async record(input: {
+    player1Id: string;
+    player2Id: string;
+    stationId: string;
+    result: MatchResult;
+  }) {
+    if (input.player1Id === input.player2Id) {
+      throw new BadRequestException('A player cannot play against themselves');
+    }
+
+    const [p1, p2, station] = await Promise.all([
+      prisma.player.findFirst({ where: { tenantId: PILOT_TENANT_ID, id: input.player1Id, deletedAt: null }, select: { id: true } }),
+      prisma.player.findFirst({ where: { tenantId: PILOT_TENANT_ID, id: input.player2Id, deletedAt: null }, select: { id: true } }),
+      prisma.station.findFirst({ where: { tenantId: PILOT_TENANT_ID, id: input.stationId }, select: { id: true } }),
+    ]);
+    if (!p1) throw new NotFoundException('Player 1 not found');
+    if (!p2) throw new NotFoundException('Player 2 not found');
+    if (!station) throw new NotFoundException('Station not found');
+
+    return prisma.match.create({
+      data: {
+        tenantId: PILOT_TENANT_ID,
+        player1Id: input.player1Id,
+        player2Id: input.player2Id,
+        stationId: input.stationId,
+        result: input.result,
+      },
+      include: {
+        player1: { select: { id: true, username: true } },
+        player2: { select: { id: true, username: true } },
+        station: { select: { id: true, name: true } },
+      },
+    });
+  }
+}
