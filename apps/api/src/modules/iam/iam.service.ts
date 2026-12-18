@@ -40,8 +40,53 @@ export class IamService {
       return { ...issued, role: staff.role as Role };
     }
 
+    // Managed player — username + PIN (no Clerk, no email). Same lockout
+    // semantics as attendantLogin/playerLogin: 10 failed attempts → 15-min lock.
+    // The secret here is the 4-digit PIN, entered in the unified form's
+    // "PIN or password" field.
+    const managed = await prisma.player.findFirst({
+      where: { tenantId, username: identifier, isManaged: true, deletedAt: null },
+    });
+    if (managed) {
+      if (!managed.pinHash) throw new UnauthorizedException('Invalid credentials');
+      const now = new Date();
+      if (managed.pinLockedUntil && managed.pinLockedUntil > now) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
+      const clear = { pinFailedAttempts: 0, pinLockedUntil: null };
+      const lock = { pinLockedUntil: new Date(now.getTime() + 15 * 60_000) };
+      if (managed.pinLockedUntil) {
+        await prisma.player.update({ where: { id: managed.id }, data: clear });
+      }
+      const { pinFailedAttempts } = await prisma.player.update({
+        where: { id: managed.id },
+        data: { pinFailedAttempts: { increment: 1 } },
+        select: { pinFailedAttempts: true },
+      });
+      const valid =
+        pinFailedAttempts <= 10 && (await argonVerify(managed.pinHash, input.password).catch(() => false));
+      if (!valid) {
+        if (pinFailedAttempts >= 10) {
+          await prisma.player.update({ where: { id: managed.id }, data: lock });
+        }
+        throw new UnauthorizedException('Invalid credentials');
+      }
+      await prisma.player.update({ where: { id: managed.id }, data: clear });
+      const issued = await this.issuePlayerToken({
+        userId: managed.id,
+        tenantId: managed.tenantId,
+      });
+      return { ...issued, role: 'player' as Role };
+    }
+
+    // Clerk-backed player — hand off to Clerk (the page forwards to /player/login).
     const player = await prisma.player.findFirst({
-      where: { tenantId, OR: [{ email: identifier }, { username: identifier }], deletedAt: null },
+      where: {
+        tenantId,
+        OR: [{ email: identifier }, { username: identifier }],
+        isManaged: false,
+        deletedAt: null,
+      },
       select: { id: true },
     });
     if (player) throw new PlayerRequiresClerkError();
@@ -119,9 +164,26 @@ export class IamService {
     }
     await prisma.player.update({ where: { id: player.id }, data: clear });
 
-    const payload = { sub: player.id, tenantId: player.tenantId, role: 'player' as Role };
+    const issued = await this.issuePlayerToken({
+      userId: player.id,
+      tenantId: player.tenantId,
+    });
+    return { accessToken: issued.accessToken };
+  }
+
+  /**
+   * Player JWT issuance — shared by playerLogin and the unified adminLogin
+   * managed-player branch so both produce identical tokens (role: 'player',
+   * 4h expiry). AdminJwtGuard's third path resolves role === 'player' to the
+   * Player row.
+   */
+  private async issuePlayerToken(input: {
+    userId: string;
+    tenantId: string;
+  }): Promise<{ accessToken: string; expiresIn: string }> {
+    const payload = { sub: input.userId, tenantId: input.tenantId, role: 'player' as Role };
     const accessToken = await this.jwt.signAsync(payload, { expiresIn: '4h' });
-    return { accessToken };
+    return { accessToken, expiresIn: '4h' };
   }
 
   async switchRole(caller: AuthUser, requestedRole: Role): Promise<{ accessToken: string; expiresIn: string }> {

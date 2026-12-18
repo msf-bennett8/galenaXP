@@ -128,14 +128,25 @@ function PlayerPinLogin() {
   );
 }
 
-export default function PlayerLoginPage() {
+function PlayerLoginContent() {
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
-  const [mode, setMode] = useState<'pin' | 'clerk'>('pin');
+  const searchParams = useSearchParams();
+  const identifier = (searchParams.get('identifier') ?? '').trim();
+  const fromUnifiedLogin = identifier.length > 0;
+  const [mode, setMode] = useState<'pin' | 'clerk'>(fromUnifiedLogin ? 'clerk' : 'pin');
 
   if (!mounted) {
     return (
       <div className="w-full flex justify-center p-8 text-center text-[var(--textMuted)]">
         Loading authentication...
+      </div>
+    );
+  }
+
+  if (fromUnifiedLogin) {
+    return (
+      <div className="w-full max-w-[400px]">
+        <PlayerSignInClerk />
       </div>
     );
   }
@@ -167,9 +178,7 @@ export default function PlayerLoginPage() {
         {mode === 'pin' ? (
           <PlayerPinLogin />
         ) : (
-          <Suspense fallback={<div className="w-full flex justify-center p-8 text-center text-[var(--textMuted)]">Loading authentication...</div>}>
-            <PlayerSignInClerk />
-          </Suspense>
+          <PlayerSignInClerk />
         )}
       </div>
 
@@ -180,5 +189,19 @@ export default function PlayerLoginPage() {
         Staff sign in
       </Link>
     </div>
+  );
+}
+
+export default function PlayerLoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full flex justify-center p-8 text-center text-[var(--textMuted)]">
+          Loading authentication...
+        </div>
+      }
+    >
+      <PlayerLoginContent />
+    </Suspense>
   );
 }

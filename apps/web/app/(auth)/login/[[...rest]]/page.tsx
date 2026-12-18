@@ -61,7 +61,7 @@ export default function UnifiedLoginPage() {
         | { error: string };
 
       if (!res.ok || 'error' in data) {
-        setError('Invalid email/username or password.');
+        setError('Invalid email/username or PIN/password.');
         return;
       }
       if ('redirect' in data && data.redirect) {
@@ -125,7 +125,7 @@ export default function UnifiedLoginPage() {
                 htmlFor="password"
                 className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[hsl(var(--muted-foreground))]"
               >
-                Password
+                PIN or password
               </label>
               <Link
                 href="/player/forgot-password"
@@ -145,6 +145,7 @@ export default function UnifiedLoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={loading || checking}
+                placeholder="Password or 4-digit PIN"
                 className="h-12 rounded-xl border-[hsl(var(--border))] bg-[hsl(var(--background))]/70 pl-4 pr-12 text-sm text-[hsl(var(--foreground))] focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))]"
               />
               <button
@@ -204,7 +205,7 @@ export default function UnifiedLoginPage() {
               href="/staff/pin"
               className="text-[11px] font-medium text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] underline underline-offset-4 transition-colors"
             >
-              Sign in with PIN
+              Attendant quick PIN sign-in
             </Link>
           </div>
         </CardFooter>
