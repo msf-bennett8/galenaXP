@@ -24,8 +24,8 @@ const PALETTE = [
   'bg-rose-500/20 text-rose-400',
   'bg-teal-500/20 text-teal-400',
 ];
-function initialsFor(name: string | null, email: string): string {
-  const src = name ?? email;
+function initialsFor(name: string | null, email: string | null): string {
+  const src = name ?? email ?? '';
   return src
     .split(/[\s@._-]/)
     .filter(Boolean)

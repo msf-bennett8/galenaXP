@@ -24,7 +24,7 @@ import type {
 } from '@galena-xp/shared';
 import { HubMessagesEvents } from './hub-messages.events';
 
-type UserProfile = { name: string | null; email: string };
+type UserProfile = { name: string | null; email: string | null };
 
 /**
  * HubMessagesService — conversation + message domain (port of Hub's MessagesService).
@@ -109,7 +109,7 @@ export class HubMessagesService {
             ? '[deleted]'
             : last.body.slice(0, 140)
           : null,
-        lastMessageSenderName: lastProfile ? lastProfile.name ?? lastProfile.email : null,
+        lastMessageSenderName: lastProfile ? lastProfile.name ?? lastProfile.email ?? null : null,
         members: c.members.map((m) => {
           const p = profiles.get(m.userId);
           return {
@@ -166,7 +166,7 @@ export class HubMessagesService {
       memberCount: c._count.members,
       unreadCount: unread,
       lastMessagePreview: last ? (last.deletedAt ? '[deleted]' : last.body.slice(0, 140)) : null,
-      lastMessageSenderName: lastProfile ? lastProfile.name ?? lastProfile.email : null,
+      lastMessageSenderName: lastProfile ? lastProfile.name ?? lastProfile.email ?? null : null,
       members: c.members.map((m) => {
         const p = profiles.get(m.userId);
         return { userId: m.userId, name: p?.name ?? null, email: p?.email ?? '', role: m.role };
@@ -529,7 +529,7 @@ export class HubMessagesService {
     ]);
 
     const seen = new Set<string>();
-    const out: Array<{ id: string; name: string | null; email: string; kind: 'staff' | 'player' }> = [];
+    const out: Array<{ id: string; name: string | null; email: string | null; kind: 'staff' | 'player' }> = [];
     for (const s of staff) {
       if (seen.has(s.id)) continue;
       seen.add(s.id);
@@ -561,7 +561,7 @@ export class HubMessagesService {
     const other = members.find((m) => m.userId !== actorId);
     if (!other) return null;
     const p = profiles.get(other.userId);
-    return p ? p.name ?? p.email : null;
+    return p ? p.name ?? p.email ?? null : null;
   }
 
   /**

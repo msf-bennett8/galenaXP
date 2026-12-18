@@ -42,14 +42,14 @@ export const HubMessagePublicSchema = z.object({
   conversationId: z.string().uuid(),
   senderId: z.string().uuid(),
   senderName: z.string().nullable(),
-  senderEmail: z.string(),
+  senderEmail: z.string().nullable(),
   kind: HubMessageKindSchema,
   body: z.string(),
   replyTo: z
     .object({
       id: z.string().uuid(),
       senderName: z.string().nullable(),
-      senderEmail: z.string(),
+      senderEmail: z.string().nullable(),
       body: z.string(),
     })
     .nullable(),
