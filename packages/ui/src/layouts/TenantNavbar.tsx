@@ -6,15 +6,17 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useClerk } from '@clerk/nextjs';
 import {
-  Settings, Menu, X, LogOut, Trophy, CalendarDays, Gamepad2,
-  HelpCircle, Activity, User, Bell, Search, FileText, Users,
+  Menu, X, Trophy, CalendarDays, Gamepad2,
+  HelpCircle, Activity, Bell, Search, FileText, Users,
   Shield, Swords, QrCode, Gift, BookOpen, AlertTriangle,
   Briefcase, MessageSquare, PlusCircle, CheckCircle, Wallet, Home,
-  ChevronDown,
+  Ellipsis,
 } from 'lucide-react';
 import { Button } from '../button';
 import { Badge } from '../badge';
 import { GalenaXPLogo } from '../logo';
+import { NotificationModal } from './NotificationModal';
+import { AccountMenuModal } from './AccountMenuModal';
 
 type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
 
@@ -85,7 +87,6 @@ const ROLE_LABEL: Record<Role, string> = {
 
 const ALL_ROLES: Role[] = ['player', 'attendant', 'admin', 'superadmin'];
 
-/** Desktop primary link classes: hover pill + animated underline. */
 const NAV_LINK_CLASS =
   'relative inline-flex min-h-[44px] items-center rounded-md px-2 text-fluid-sm font-medium transition-colors ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ' +
@@ -102,22 +103,23 @@ export function TenantNavbar() {
   const [username, setUsername] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [rolePickerOpen, setRolePickerOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const { signOut } = useClerk();
   const pathname = usePathname();
   const panelRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement | null>(null);
+  const notifTriggerRef = useRef<HTMLButtonElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
   const focusInside = useFocusInside(headerRef);
-  const hidden = useHideOnScroll(64, isMobileMenuOpen || focusInside);
+  const hidden = useHideOnScroll(64, isMobileMenuOpen || focusInside || notifOpen || accountOpen);
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        // Identity is served by the BFF proxy so the httpOnly `gxp_token` cookie
-        // (staff) and the Clerk session (players) are both respected.
         const res = await fetch('/api/proxy/iam/me', { method: 'POST', credentials: 'same-origin' });
         if (!res.ok) return;
         const json = (await res.json()) as {
@@ -190,7 +192,6 @@ export function TenantNavbar() {
       setSwitchError('Failed to switch role');
     } finally {
       setSwitching(false);
-      setRolePickerOpen(false);
     }
   };
 
@@ -198,6 +199,7 @@ export function TenantNavbar() {
   const primaryInlineMid = visiblePrimary.slice(0, PRIMARY_INLINE_MD_LIMIT);
 
   const showSwitcher = role === 'superadmin' || impersonatingSuper;
+  const usernameDisplay = username || email.split('@')[0] || '';
 
   const renderPanelLink = (l: PanelLink) => {
     const isActive = pathname === l.href || (l.href !== '/' && pathname.startsWith(l.href));
@@ -279,13 +281,18 @@ export function TenantNavbar() {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-4">
-            <Link href="/notifications" className="p-2 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]" aria-label="Notifications">
+            <button
+              type="button"
+              onClick={() => setNotifOpen(true)}
+              aria-label="Notifications"
+              className="p-2 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
+            >
               <Bell className="h-5 w-5" />
-            </Link>
+            </button>
 
             <Link href="/settings" className="hidden sm:flex items-center gap-2 p-1 rounded-full hover:bg-[hsl(var(--secondary))]" aria-label="Settings">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[hsl(var(--primary))]/20 text-[hsl(var(--primary))]">
-                <User className="h-4 w-4" />
+                <Users className="h-4 w-4" />
               </div>
             </Link>
 
@@ -338,58 +345,11 @@ export function TenantNavbar() {
                   <div className="text-fluid-xs text-[hsl(var(--muted-foreground))] truncate">
                     {email || 'not signed in'}
                   </div>
-                  <div className="mt-2 relative inline-block">
-                    {showSwitcher ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setRolePickerOpen((v) => !v)}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] px-2.5 py-1 text-fluid-xs font-medium uppercase tracking-wider text-[hsl(var(--foreground))] hover:bg-[hsl(var(--secondary))]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
-                          aria-haspopup="listbox"
-                          aria-expanded={rolePickerOpen}
-                          aria-label="Switch active role"
-                          disabled={switching}
-                        >
-                          {role ? ROLE_LABEL[role] : 'Guest'}
-                          <ChevronDown className="h-3 w-3" />
-                        </button>
-                        {rolePickerOpen && (
-                          <ul
-                            role="listbox"
-                            aria-label="Choose role"
-                            className="absolute z-10 mt-1 w-40 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--background))] shadow-lg py-1"
-                          >
-                            {ALL_ROLES.map((r) => (
-                              <li key={r} role="option" aria-selected={r === role}>
-                                <button
-                                  type="button"
-                                  onClick={() => void handleSwitchRole(r)}
-                                  disabled={switching || r === role}
-                                  className={[
-                                    'w-full text-left px-3 py-1.5 text-fluid-xs uppercase tracking-wider',
-                                    r === role
-                                      ? 'text-[hsl(var(--primary))] font-semibold'
-                                      : 'text-[hsl(var(--foreground))] hover:bg-[hsl(var(--secondary))]',
-                                  ].join(' ')}
-                                >
-                                  {ROLE_LABEL[r]}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </>
-                    ) : (
-                      <Badge variant="muted" className="uppercase tracking-wider">
-                        {role ? ROLE_LABEL[role] : 'Guest'}
-                      </Badge>
-                    )}
+                  <div className="mt-2">
+                    <Badge variant="muted" className="uppercase tracking-wider">
+                      {role ? ROLE_LABEL[role] : 'Guest'}
+                    </Badge>
                   </div>
-                  {switchError && (
-                    <div role="alert" className="mt-1 text-fluid-xs text-[hsl(var(--destructive))]">
-                      {switchError}
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
@@ -466,26 +426,61 @@ export function TenantNavbar() {
               </div>
             </div>
 
-            <div className="p-4 border-t border-[hsl(var(--border))] space-y-2">
-              <Link
-                href="/settings"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="flex items-center gap-3 p-2 rounded-md hover:bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))] font-medium focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+            {/* Footer: username + ellipsis (account modal) + bell (notifications modal) */}
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[hsl(var(--border))] px-3 py-3 bg-[hsl(var(--background))]">
+              <p
+                className="min-w-0 flex-1 truncate px-1 text-fluid-sm font-medium text-[hsl(var(--foreground))]"
+                title={usernameDisplay}
               >
-                <Settings className="h-4 w-4" />
-                Settings
-              </Link>
+                {usernameDisplay || 'Not signed in'}
+              </p>
               <button
-                onClick={handleSignOut}
-                className="flex items-center w-full gap-3 p-2 rounded-md hover:bg-[hsl(var(--destructive))]/10 text-[hsl(var(--destructive))] font-medium focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                ref={accountTriggerRef}
+                type="button"
+                onClick={() => setAccountOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={accountOpen}
+                aria-label="Open account menu"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
               >
-                <LogOut className="h-4 w-4" />
-                Sign out
+                <Ellipsis className="h-4 w-4" aria-hidden />
+              </button>
+              <button
+                ref={notifTriggerRef}
+                type="button"
+                onClick={() => setNotifOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={notifOpen}
+                aria-label="Open notifications"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+              >
+                <Bell className="h-4 w-4" aria-hidden />
               </button>
             </div>
           </div>
         </div>
       )}
+
+      <NotificationModal
+        open={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        returnFocusRef={notifTriggerRef}
+      />
+      <AccountMenuModal
+        open={accountOpen}
+        onClose={() => setAccountOpen(false)}
+        user={
+          role
+            ? { role, email: email || undefined, username: username || undefined }
+            : null
+        }
+        showRoleSwitcher={showSwitcher}
+        onSwitchRole={handleSwitchRole}
+        switchingRole={switching}
+        roleSwitchError={switchError}
+        onLogout={handleSignOut}
+        returnFocusRef={accountTriggerRef}
+      />
     </>
   );
 }

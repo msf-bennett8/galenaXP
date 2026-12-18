@@ -1,5 +1,6 @@
 export * from './theme';
 export * from './layouts';
+export * from './notifications';
 export { usePreferencesStore, FONT_SCALE_VALUES, RTL_LANGUAGES } from './stores/preferencesStore';
 export type { FontScale, Language } from './stores/preferencesStore';
 
@@ -15,5 +16,7 @@ export { Input } from './input';
 export type { InputProps } from './input';
 
 export { AppearanceSection } from './settings/AppearanceSection';
+export { PrivacySection } from './settings/PrivacySection';
+export { LanguageSection } from './settings/LanguageSection';
 
 export { GalenaXPLogo } from './logo';
