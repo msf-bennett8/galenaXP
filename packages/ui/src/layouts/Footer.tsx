@@ -200,7 +200,12 @@ export function Footer({ role = null, version }: FooterProps) {
             </p>
 
             <div className="flex justify-center">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1">
+              <a
+                href="https://galenahub.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1 transition-colors hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <svg
                   className="h-3.5 w-3.5"
                   viewBox="0 0 24 24"
@@ -216,7 +221,7 @@ export function Footer({ role = null, version }: FooterProps) {
                 <span className="uppercase tracking-widest text-foreground/80">
                   {t('meta.group')}
                 </span>
-              </span>
+              </a>
             </div>
 
             <p className="text-center sm:pr-16 sm:text-right">{t('meta.demo')}</p>
