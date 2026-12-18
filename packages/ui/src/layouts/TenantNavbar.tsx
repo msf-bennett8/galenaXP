@@ -19,11 +19,11 @@ import { AccountMenuModal } from './AccountMenuModal';
 import { TeamSwitcherModal } from './TeamSwitcherModal';
 
 type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+type AuthStatus = 'loading' | 'authenticated' | 'anonymous' | 'error';
 
 interface NavLink {
   href: string;
   label: string;
-  /** Longer label used in the nav panel only (e.g. "Teams and Training"). */
   panelLabel?: string;
   icon: React.ElementType;
   roles: Role[];
@@ -104,6 +104,7 @@ const NAV_LINK_IDLE = 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(-
 
 export function TenantNavbar() {
   const [role, setRole] = useState<Role | null>(null);
+  const [authStatus, setAuthStatus] = useState<AuthStatus>('loading');
   const [impersonatingSuper, setImpersonatingSuper] = useState(false);
   const [username, setUsername] = useState<string>('');
   const [email, setEmail] = useState<string>('');
@@ -128,7 +129,15 @@ export function TenantNavbar() {
     (async () => {
       try {
         const res = await fetch('/api/proxy/iam/me', { method: 'POST', credentials: 'same-origin' });
-        if (!res.ok) return;
+        if (active && res.status === 401) {
+          setAuthStatus('anonymous');
+          setRole(null);
+          return;
+        }
+        if (!res.ok) {
+          if (active) setAuthStatus('anonymous');
+          return;
+        }
         const json = (await res.json()) as {
           role?: Role;
           email?: string;
@@ -136,12 +145,20 @@ export function TenantNavbar() {
           impersonatingSuper?: boolean;
         };
         if (active) {
-          if (json.role) setRole(json.role);
+          if (json.role) {
+            setRole(json.role);
+            setAuthStatus('authenticated');
+          } else {
+            setRole(null);
+            setAuthStatus('anonymous');
+          }
           setImpersonatingSuper(json.impersonatingSuper === true);
           setUsername(json.username || json.email?.split('@')[0] || 'undefined');
           setEmail(json.email || '');
         }
-      } catch {}
+      } catch {
+        if (active) setAuthStatus('anonymous');
+      }
     })();
     return () => { active = false; };
   }, []);
@@ -174,10 +191,21 @@ export function TenantNavbar() {
 
   const handleSignOut = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-      await signOut({ redirectUrl: '/login' });
-      window.location.href = '/login';
-    } catch {}
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_CACHES' });
+      }
+      await new Promise<void>((resolve) => {
+        try {
+          const req = indexedDB.deleteDatabase('galena-xp-offline');
+          req.onsuccess = req.onerror = req.onblocked = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    } catch { /* ignore */ }
+    try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { /* ignore */ }
+    try { await signOut({ redirectUrl: '/login' }); } catch { /* ignore */ }
+    window.location.href = '/login';
   };
 
   const handleSwitchRole = async (next: Role) => {
@@ -207,6 +235,7 @@ export function TenantNavbar() {
 
   const showSwitcher = role === 'superadmin' || impersonatingSuper;
   const usernameDisplay = username || email.split('@')[0] || '';
+  const isAuthenticated = authStatus === 'authenticated';
 
   const renderPanelLink = (l: PanelLink) => {
     const isActive = pathname === l.href || (l.href !== '/' && pathname.startsWith(l.href));
@@ -347,22 +376,28 @@ export function TenantNavbar() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-fluid-sm font-semibold text-[hsl(var(--foreground))] truncate">
-                    {username || 'Guest'}
+                    {isAuthenticated ? username || 'Guest' : 'Guest'}
                   </div>
                   <div className="text-fluid-xs text-[hsl(var(--muted-foreground))] truncate">
-                    {email || 'not signed in'}
+                    {isAuthenticated ? email || 'not signed in' : 'not signed in'}
                   </div>
-                  <button
-                    ref={teamTriggerRef}
-                    type="button"
-                    onClick={() => setTeamSwitcherOpen(true)}
-                    aria-haspopup="dialog"
-                    aria-expanded={teamSwitcherOpen}
-                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] px-2.5 py-1 text-fluid-xs font-medium uppercase tracking-wider text-[hsl(var(--foreground))] hover:bg-[hsl(var(--secondary))]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
-                  >
-                    {role ? ROLE_LABEL[role] : 'Guest'}
-                    <ChevronDown className="h-3 w-3" aria-hidden />
-                  </button>
+                  {isAuthenticated ? (
+                    <button
+                      ref={teamTriggerRef}
+                      type="button"
+                      onClick={() => setTeamSwitcherOpen(true)}
+                      aria-haspopup="dialog"
+                      aria-expanded={teamSwitcherOpen}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] px-2.5 py-1 text-fluid-xs font-medium uppercase tracking-wider text-[hsl(var(--foreground))] hover:bg-[hsl(var(--secondary))]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                    >
+                      {role ? ROLE_LABEL[role] : 'Guest'}
+                      <ChevronDown className="h-3 w-3" aria-hidden />
+                    </button>
+                  ) : (
+                    <span className="mt-2 inline-flex items-center rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] px-2.5 py-1 text-fluid-xs font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+                      Guest
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -439,70 +474,88 @@ export function TenantNavbar() {
               </div>
             </div>
 
+            {/* Footer */}
             <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[hsl(var(--border))] px-3 py-3 bg-[hsl(var(--background))]">
-              <p
-                className="min-w-0 flex-1 truncate px-1 text-fluid-sm font-medium text-[hsl(var(--foreground))]"
-                title={usernameDisplay}
-              >
-                {usernameDisplay || 'Not signed in'}
-              </p>
-              <button
-                ref={accountTriggerRef}
-                type="button"
-                onClick={() => setAccountOpen(true)}
-                aria-haspopup="dialog"
-                aria-expanded={accountOpen}
-                aria-label="Open account menu"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
-              >
-                <Ellipsis className="h-4 w-4" aria-hidden />
-              </button>
-              <button
-                ref={notifTriggerRef}
-                type="button"
-                onClick={() => setNotifOpen(true)}
-                aria-haspopup="dialog"
-                aria-expanded={notifOpen}
-                aria-label="Open notifications"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
-              >
-                <Bell className="h-4 w-4" aria-hidden />
-              </button>
+              {isAuthenticated ? (
+                <>
+                  <p
+                    className="min-w-0 flex-1 truncate px-1 text-fluid-sm font-medium text-[hsl(var(--foreground))]"
+                    title={usernameDisplay}
+                  >
+                    {usernameDisplay}
+                  </p>
+                  <button
+                    ref={accountTriggerRef}
+                    type="button"
+                    onClick={() => setAccountOpen(true)}
+                    aria-haspopup="dialog"
+                    aria-expanded={accountOpen}
+                    aria-label="Open account menu"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                  >
+                    <Ellipsis className="h-4 w-4" aria-hidden />
+                  </button>
+                  <button
+                    ref={notifTriggerRef}
+                    type="button"
+                    onClick={() => setNotifOpen(true)}
+                    aria-haspopup="dialog"
+                    aria-expanded={notifOpen}
+                    aria-label="Open notifications"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                  >
+                    <Bell className="h-4 w-4" aria-hidden />
+                  </button>
+                </>
+              ) : authStatus === 'loading' ? (
+                <div className="h-9 w-full animate-pulse rounded-md bg-[hsl(var(--secondary))]/40" aria-hidden />
+              ) : (
+                <Link
+                  href="/login"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md bg-[hsl(var(--primary))] px-4 py-2 text-fluid-sm font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                >
+                  Sign in
+                </Link>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      <NotificationModal
-        open={notifOpen}
-        onClose={() => setNotifOpen(false)}
-        returnFocusRef={notifTriggerRef}
-      />
-      <AccountMenuModal
-        open={accountOpen}
-        onClose={() => setAccountOpen(false)}
-        user={
-          role
-            ? { role, email: email || undefined, username: username || undefined }
-            : null
-        }
-        onLogout={handleSignOut}
-        returnFocusRef={accountTriggerRef}
-      />
-      <TeamSwitcherModal
-        open={teamSwitcherOpen}
-        onClose={() => setTeamSwitcherOpen(false)}
-        user={
-          role
-            ? { role, email: email || undefined, username: username || undefined }
-            : null
-        }
-        showRoleSwitcher={showSwitcher}
-        onSwitchRole={handleSwitchRole}
-        switchingRole={switching}
-        roleSwitchError={switchError}
-        returnFocusRef={teamTriggerRef}
-      />
+      {isAuthenticated ? (
+        <>
+          <NotificationModal
+            open={notifOpen}
+            onClose={() => setNotifOpen(false)}
+            returnFocusRef={notifTriggerRef}
+          />
+          <AccountMenuModal
+            open={accountOpen}
+            onClose={() => setAccountOpen(false)}
+            user={
+              role
+                ? { role, email: email || undefined, username: username || undefined }
+                : null
+            }
+            onLogout={handleSignOut}
+            returnFocusRef={accountTriggerRef}
+          />
+          <TeamSwitcherModal
+            open={teamSwitcherOpen}
+            onClose={() => setTeamSwitcherOpen(false)}
+            user={
+              role
+                ? { role, email: email || undefined, username: username || undefined }
+                : null
+            }
+            showRoleSwitcher={showSwitcher}
+            onSwitchRole={handleSwitchRole}
+            switchingRole={switching}
+            roleSwitchError={switchError}
+            returnFocusRef={teamTriggerRef}
+          />
+        </>
+      ) : null}
     </>
   );
 }
