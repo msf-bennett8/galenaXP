@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Copy, Settings } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { GalenaXPLogo } from '../logo';
 import { FooterStatusBadge } from './FooterStatusBadge';
@@ -201,7 +201,18 @@ export function Footer({ role = null, version }: FooterProps) {
 
             <div className="flex justify-center">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1">
-                <Copy className="h-3.5 w-3.5 text-primary" aria-hidden />
+                <svg
+                  className="h-3.5 w-3.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
+                  <path stroke="#22c55e" d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  <rect stroke="#f97316" x="8" y="8" width="14" height="14" rx="2" ry="2" />
+                </svg>
                 <span className="uppercase tracking-widest text-foreground/80">
                   {t('meta.group')}
                 </span>
