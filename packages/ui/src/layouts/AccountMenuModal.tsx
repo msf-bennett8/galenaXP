@@ -1,21 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef } from 'react';
 import Link from 'next/link';
 import {
-  Check,
-  ChevronDown,
   ChevronRight,
   LogOut,
-  Plus,
-  Search,
   Settings as SettingsIcon,
-  Users,
   X,
 } from 'lucide-react';
 import { usePreferencesStore } from '../stores/preferencesStore';
 import { DEFAULT_THEME, THEMES, type ThemeName } from '../theme/themes';
-import { useMockTeams } from '../notifications/teams';
 
 type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
 
@@ -36,12 +30,6 @@ export interface AccountMenuModalProps {
     email?: string;
     username?: string;
   } | null;
-  /** XP role switcher (superadmin / impersonating-super only). */
-  showRoleSwitcher?: boolean;
-  onSwitchRole?: (next: Role) => void | Promise<void>;
-  switchingRole?: boolean;
-  roleSwitchError?: string | null;
-  /** Logout action (web app passes `logout` from lib/logout.ts). */
   onLogout: () => void | Promise<void>;
   returnFocusRef?: React.RefObject<HTMLElement | null>;
 }
@@ -50,32 +38,15 @@ export function AccountMenuModal({
   open,
   onClose,
   user,
-  showRoleSwitcher = false,
-  onSwitchRole,
-  switchingRole = false,
-  roleSwitchError = null,
   onLogout,
   returnFocusRef,
 }: AccountMenuModalProps) {
   const { theme, setTheme } = usePreferencesStore();
   const modalRef = useRef<HTMLDivElement>(null);
-  const teamSearchRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
-
-  const [teamQuery, setTeamQuery] = useState('');
-  const [roleOpen, setRoleOpen] = useState(false);
 
   const isDark = THEMES[theme === 'system' ? DEFAULT_THEME : (theme as ThemeName)]?.isDark ?? true;
   const quickToggleTheme: ThemeName = isDark ? 'galena-light' : DEFAULT_THEME;
-
-  const { teams } = useMockTeams(
-    user ? { role: user.role, email: user.email, username: user.username } : null,
-  );
-  const filteredTeams = useMemo(() => {
-    const q = teamQuery.trim().toLowerCase();
-    if (!q) return teams;
-    return teams.filter((t) => t.name.toLowerCase().includes(q));
-  }, [teams, teamQuery]);
 
   const close = useCallback(() => {
     onClose();
@@ -88,22 +59,41 @@ export function AccountMenuModal({
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        if (roleOpen) {
-          setRoleOpen(false);
-          return;
-        }
         close();
       }
     };
     window.addEventListener('keydown', onKey, { capture: true });
     return () => window.removeEventListener('keydown', onKey, { capture: true });
-  }, [open, close, roleOpen]);
+  }, [open, close]);
 
   useEffect(() => {
-    if (!open) {
-      setTeamQuery('');
-      setRoleOpen(false);
-    }
+    if (!open || !modalRef.current) return;
+    const modal = modalRef.current;
+    const focusable = () =>
+      Array.from(
+        modal.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+    const first = focusable()[0];
+    first?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const items = focusable();
+      if (items.length === 0) return;
+      const firstEl = items[0]!;
+      const lastEl = items[items.length - 1]!;
+      if (e.shiftKey && document.activeElement === firstEl) {
+        e.preventDefault();
+        lastEl.focus();
+      } else if (!e.shiftKey && document.activeElement === lastEl) {
+        e.preventDefault();
+        firstEl.focus();
+      }
+    };
+    modal.addEventListener('keydown', onKey);
+    return () => modal.removeEventListener('keydown', onKey);
   }, [open]);
 
   if (!open || !user) return null;
@@ -118,8 +108,6 @@ export function AccountMenuModal({
     .join('')
     .toUpperCase();
 
-  const ALL_ROLES: Role[] = ['player', 'attendant', 'admin', 'superadmin'];
-
   return (
     <>
       <div aria-hidden onClick={close} className="fixed inset-0 z-[60]" />
@@ -130,13 +118,13 @@ export function AccountMenuModal({
         aria-modal="true"
         aria-labelledby={titleId}
         className={[
-          'fixed z-[61] flex max-h-[80dvh] w-[22rem] flex-col',
+          'fixed z-[61] flex max-h-[70dvh] w-[22rem] flex-col',
           'rounded-xl border border-border bg-background shadow-2xl',
           'end-4 bottom-20',
           'md:end-[max(1rem,calc((100vw-28rem)/2+1rem))]',
         ].join(' ')}
       >
-        {/* Header: avatar + name + email + role + gear/X */}
+        {/* Header */}
         <div className="flex items-start justify-between gap-2 border-b border-border/60 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <div
@@ -178,155 +166,6 @@ export function AccountMenuModal({
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          {/* Team switcher (Hub parity) */}
-          <div className="border-b border-border/60 p-3">
-            <p className="px-1 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-              Team switcher
-            </p>
-            <p className="mt-0.5 px-1 text-fluid-xs text-muted-foreground">Switch workspace</p>
-            <div className="relative mt-2">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <input
-                ref={teamSearchRef}
-                type="search"
-                value={teamQuery}
-                onChange={(e) => setTeamQuery(e.target.value)}
-                placeholder="Search teams…"
-                aria-label="Search teams"
-                className="w-full rounded-md border border-border bg-background py-1.5 pl-8 pr-8 text-fluid-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-              {teamQuery ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTeamQuery('');
-                    teamSearchRef.current?.focus();
-                  }}
-                  aria-label="Clear team search"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <X className="h-3 w-3" aria-hidden />
-                </button>
-              ) : null}
-            </div>
-            <ul className="mt-2 space-y-0.5">
-              {filteredTeams.length === 0 ? (
-                <li className="flex flex-col items-center gap-2 px-2 py-4 text-center">
-                  <Users className="h-6 w-6 text-muted-foreground/60" aria-hidden />
-                  <p className="text-fluid-xs text-muted-foreground">
-                    {teamQuery ? `No teams match "${teamQuery}".` : 'No teams yet.'}
-                  </p>
-                </li>
-              ) : (
-                filteredTeams.map((team) => (
-                  <li key={team.id}>
-                    <button
-                      type="button"
-                      className={[
-                        'flex min-h-[44px] w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left transition-colors',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        team.isCurrent ? 'bg-secondary text-foreground' : 'text-foreground hover:bg-secondary',
-                      ].join(' ')}
-                    >
-                      <span className="flex min-w-0 flex-1 items-center gap-2.5">
-                        <span
-                          aria-hidden
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/15 text-[11px] font-semibold text-primary"
-                        >
-                          {team.name.charAt(0).toUpperCase()}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-fluid-sm font-medium leading-tight">
-                            {team.name}
-                          </span>
-                          <span className="mt-0.5 block truncate text-[11px] leading-tight text-muted-foreground">
-                            {team.memberCount} member{team.memberCount === 1 ? '' : 's'} ·{' '}
-                            {ROLE_LABEL[team.role]}
-                          </span>
-                        </span>
-                      </span>
-                      {team.isCurrent ? (
-                        <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-                      ) : null}
-                    </button>
-                  </li>
-                ))
-              )}
-            </ul>
-            <Link
-              href="/helpdesk?topic=create-team"
-              onClick={close}
-              className="mt-2 flex w-full items-start gap-2.5 rounded-md border border-border px-3 py-2.5 text-left transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Plus className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="block text-fluid-sm font-medium leading-tight text-foreground">
-                  Create team
-                </span>
-                <span className="mt-1 block text-fluid-xs leading-relaxed text-muted-foreground">
-                  Collaborate with others in shared workspace(s).
-                </span>
-              </span>
-            </Link>
-          </div>
-
-          {/* Role switcher (XP — superadmin / impersonating-super only) */}
-          {showRoleSwitcher ? (
-            <div className="border-b border-border/60 p-2">
-              <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-                Active role
-              </p>
-              <button
-                type="button"
-                onClick={() => setRoleOpen((v) => !v)}
-                aria-haspopup="listbox"
-                aria-expanded={roleOpen}
-                disabled={switchingRole}
-                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-fluid-sm text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-              >
-                <span>{ROLE_LABEL[user.role]}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-              </button>
-              {roleOpen ? (
-                <ul
-                  role="listbox"
-                  aria-label="Choose role"
-                  className="mt-1 rounded-md border border-border bg-background py-1 shadow-lg"
-                >
-                  {ALL_ROLES.map((r) => (
-                    <li key={r} role="option" aria-selected={r === user.role}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRoleOpen(false);
-                          void onSwitchRole?.(r);
-                        }}
-                        disabled={switchingRole || r === user.role}
-                        className={[
-                          'w-full text-left px-3 py-1.5 text-fluid-xs uppercase tracking-wider',
-                          r === user.role
-                            ? 'text-primary font-semibold'
-                            : 'text-foreground hover:bg-secondary',
-                        ].join(' ')}
-                      >
-                        {ROLE_LABEL[r]}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {roleSwitchError ? (
-                <p role="alert" className="mt-1 px-2 text-fluid-xs text-destructive">
-                  {roleSwitchError}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-
-          {/* Menu items (Hub parity — text rows + right chevron) */}
           <div className="p-1.5">
             <MenuRow href="/" onClick={close} label="Homepage" />
             <button

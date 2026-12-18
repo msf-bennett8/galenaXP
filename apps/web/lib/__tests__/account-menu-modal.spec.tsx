@@ -10,19 +10,16 @@ const user = {
 function renderModal(over: Partial<React.ComponentProps<typeof AccountMenuModal>> = {}) {
   const onClose = jest.fn();
   const onLogout = jest.fn();
-  const onSwitchRole = jest.fn();
   render(
     <AccountMenuModal
       open
       onClose={onClose}
       user={user}
-      showRoleSwitcher
-      onSwitchRole={onSwitchRole}
       onLogout={onLogout}
       {...over}
     />,
   );
-  return { onClose, onLogout, onSwitchRole };
+  return { onClose, onLogout };
 }
 
 describe('AccountMenuModal', () => {
@@ -30,21 +27,13 @@ describe('AccountMenuModal', () => {
     renderModal();
     expect(screen.getByText('zablonbennett.nextgen')).toBeInTheDocument();
     expect(screen.getByText('zablonbennett.nextgen@gmail.com')).toBeInTheDocument();
-    // "Superadmin" appears twice: the header badge + the role-switcher trigger.
-    expect(screen.getAllByText('Superadmin').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Superadmin')).toBeInTheDocument();
   });
 
-  it('renders team switcher + teams', () => {
+  it('does not render the team switcher (moved to the panel header)', () => {
     renderModal();
-    expect(screen.getByText('Team switcher')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Search teams…')).toBeInTheDocument();
-    expect(screen.getByText('Acme Inc (demo team)')).toBeInTheDocument();
-    expect(screen.getByText('Create team')).toBeInTheDocument();
-  });
-
-  it('renders the role switcher when showRoleSwitcher is true', () => {
-    renderModal();
-    expect(screen.getByText('Active role')).toBeInTheDocument();
+    expect(screen.queryByText('Team switcher')).not.toBeInTheDocument();
+    expect(screen.queryByText('Switch workspace')).not.toBeInTheDocument();
   });
 
   it('calls onLogout when Logout is clicked', () => {

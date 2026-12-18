@@ -12,3 +12,5 @@ export { NotificationContextMenu } from './NotificationContextMenu';
 export type { NotificationContextAction } from './NotificationContextMenu';
 export { AccountMenuModal } from './AccountMenuModal';
 export type { AccountMenuModalProps } from './AccountMenuModal';
+export { TeamSwitcherModal } from './TeamSwitcherModal';
+export type { TeamSwitcherModalProps } from './TeamSwitcherModal';

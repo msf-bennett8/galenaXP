@@ -10,13 +10,13 @@ import {
   HelpCircle, Activity, Bell, Search, FileText, Users,
   Shield, Swords, QrCode, Gift, BookOpen, AlertTriangle,
   Briefcase, MessageSquare, PlusCircle, CheckCircle, Wallet, Home,
-  Ellipsis,
+  Ellipsis, ChevronDown,
 } from 'lucide-react';
 import { Button } from '../button';
-import { Badge } from '../badge';
 import { GalenaXPLogo } from '../logo';
 import { NotificationModal } from './NotificationModal';
 import { AccountMenuModal } from './AccountMenuModal';
+import { TeamSwitcherModal } from './TeamSwitcherModal';
 
 type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
 
@@ -85,8 +85,6 @@ const ROLE_LABEL: Record<Role, string> = {
   superadmin: 'Superadmin',
 };
 
-const ALL_ROLES: Role[] = ['player', 'attendant', 'admin', 'superadmin'];
-
 const NAV_LINK_CLASS =
   'relative inline-flex min-h-[44px] items-center rounded-md px-2 text-fluid-sm font-medium transition-colors ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ' +
@@ -107,14 +105,16 @@ export function TenantNavbar() {
   const [switchError, setSwitchError] = useState<string | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [teamSwitcherOpen, setTeamSwitcherOpen] = useState(false);
   const { signOut } = useClerk();
   const pathname = usePathname();
   const panelRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const notifTriggerRef = useRef<HTMLButtonElement>(null);
   const accountTriggerRef = useRef<HTMLButtonElement>(null);
+  const teamTriggerRef = useRef<HTMLButtonElement>(null);
   const focusInside = useFocusInside(headerRef);
-  const hidden = useHideOnScroll(64, isMobileMenuOpen || focusInside || notifOpen || accountOpen);
+  const hidden = useHideOnScroll(64, isMobileMenuOpen || focusInside || notifOpen || accountOpen || teamSwitcherOpen);
 
   useEffect(() => {
     let active = true;
@@ -345,11 +345,17 @@ export function TenantNavbar() {
                   <div className="text-fluid-xs text-[hsl(var(--muted-foreground))] truncate">
                     {email || 'not signed in'}
                   </div>
-                  <div className="mt-2">
-                    <Badge variant="muted" className="uppercase tracking-wider">
-                      {role ? ROLE_LABEL[role] : 'Guest'}
-                    </Badge>
-                  </div>
+                  <button
+                    ref={teamTriggerRef}
+                    type="button"
+                    onClick={() => setTeamSwitcherOpen(true)}
+                    aria-haspopup="dialog"
+                    aria-expanded={teamSwitcherOpen}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] px-2.5 py-1 text-fluid-xs font-medium uppercase tracking-wider text-[hsl(var(--foreground))] hover:bg-[hsl(var(--secondary))]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                  >
+                    {role ? ROLE_LABEL[role] : 'Guest'}
+                    <ChevronDown className="h-3 w-3" aria-hidden />
+                  </button>
                 </div>
               </div>
             </div>
@@ -474,12 +480,22 @@ export function TenantNavbar() {
             ? { role, email: email || undefined, username: username || undefined }
             : null
         }
+        onLogout={handleSignOut}
+        returnFocusRef={accountTriggerRef}
+      />
+      <TeamSwitcherModal
+        open={teamSwitcherOpen}
+        onClose={() => setTeamSwitcherOpen(false)}
+        user={
+          role
+            ? { role, email: email || undefined, username: username || undefined }
+            : null
+        }
         showRoleSwitcher={showSwitcher}
         onSwitchRole={handleSwitchRole}
         switchingRole={switching}
         roleSwitchError={switchError}
-        onLogout={handleSignOut}
-        returnFocusRef={accountTriggerRef}
+        returnFocusRef={teamTriggerRef}
       />
     </>
   );
