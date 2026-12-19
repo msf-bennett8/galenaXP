@@ -136,4 +136,41 @@ export class PaymentsService {
       summary: { totalCents, mpesaCents, cashCents, splitCents, mpesaMatchCount },
     };
   }
+
+  /**
+   * Today's confirmed payments — totals per method for the Pilot Ledger's
+   * "Today's Totals" cards. All staff roles can read it. Derived from the
+   * Payment model — no schema change.
+   */
+  async todaySummary() {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+
+    const rows = await prisma.payment.findMany({
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        status: 'confirmed',
+        createdAt: { gte: start, lt: end },
+      },
+      select: { method: true, amount: true },
+    });
+
+    let mpesaCents = 0;
+    let cashCents = 0;
+    let splitCents = 0;
+    for (const r of rows) {
+      if (r.method === 'mpesa') mpesaCents += r.amount;
+      else if (r.method === 'cash') cashCents += r.amount;
+      else if (r.method === 'split') splitCents += r.amount;
+    }
+    return {
+      mpesaCents,
+      cashCents,
+      splitCents,
+      totalCents: mpesaCents + cashCents + splitCents,
+      count: rows.length,
+    };
+  }
 }

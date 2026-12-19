@@ -12,6 +12,7 @@ import {
   PaymentResponse,
   MpesaCallbackResponse,
   MyPaymentsResponse,
+  TodayPaymentsSummary,
 } from './payments.dto';
 
 const cashSchema = z.object({
@@ -62,5 +63,14 @@ export class PaymentsController {
   @ApiResponse({ status: 200, type: MyPaymentsResponse })
   mine(@CurrentUser() user: AuthUser): Promise<MyPaymentsResponse> {
     return this.payments.mine(user.userId) as unknown as Promise<MyPaymentsResponse>;
+  }
+
+  /** Today's confirmed payments, totals per method — for the Pilot Ledger. */
+  @Get('today-summary')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiResponse({ status: 200, type: TodayPaymentsSummary })
+  todaySummary(): Promise<TodayPaymentsSummary> {
+    return this.payments.todaySummary() as unknown as Promise<TodayPaymentsSummary>;
   }
 }

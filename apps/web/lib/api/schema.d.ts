@@ -484,6 +484,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payments/today-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentsController_todaySummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reconciliation/close-shift": {
         parameters: {
             query?: never;
@@ -1586,6 +1602,13 @@ export interface components {
             payments: components["schemas"]["MyPaymentRow"][];
             summary: components["schemas"]["PaymentSummary"];
         };
+        TodayPaymentsSummary: {
+            mpesaCents: number;
+            cashCents: number;
+            splitCents: number;
+            totalCents: number;
+            count: number;
+        };
         CloseShiftBody: {
             openingFloat: number;
             mpesaTotal: number;
@@ -2565,6 +2588,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyPaymentsResponse"];
+                };
+            };
+        };
+    };
+    PaymentsController_todaySummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayPaymentsSummary"];
                 };
             };
         };

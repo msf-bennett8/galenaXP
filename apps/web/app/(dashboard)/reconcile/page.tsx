@@ -1,15 +1,35 @@
 'use client';
 
-import { OnlineIndicator } from '@/components/OnlineIndicator';
-
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { TenantLayout, TenantNavbar, Footer, Card,  CardHeader, CardTitle, CardContent, CardFooter, Button, Input, Badge } from '@galena-xp/ui';
+import Link from 'next/link';
+import {
+  Receipt,
+  ArrowRight,
+  Download,
+  AlertTriangle,
+  Info,
+  History,
+  RefreshCw,
+} from 'lucide-react';
+import {
+  TenantLayout,
+  TenantNavbar,
+  Footer,
+  Button,
+  Input,
+  Badge,
+} from '@galena-xp/ui';
+import { OnlineIndicator } from '@/components/OnlineIndicator';
+import { PageShell } from '@/components/marketing/PageShell';
+import { SectionCard } from '@/components/marketing/SectionCard';
+import { FaqSection } from '@/components/marketing/FaqSection';
+import { JsonLd } from '@/components/marketing/JsonLd';
 import { useDraft } from '@/lib/hooks/useDraft';
 import { mutate } from '@/lib/offline/mutate';
 import { createApiClient } from '@/lib/api/client';
 import { toCsv, downloadCsv, type CsvColumn } from '@/lib/csv';
 
-interface ShiftReport { id: string; openingFloat: number; mpesaTotal: number; cashTotal: number; expenses: number; expectedTotal: number; actualTotal: number; variance: number; status: string; }
+interface ShiftReport { id: string; openingFloat: number; mpesaTotal: number; cashTotal: number; expenses: number; expectedTotal: number; actualTotal: number; variance: number; status: string; closedAt?: string | null; createdAt?: string; }
 interface GhostSession { sessionId: string; stationId: string; startTime: string | null; endTime: string | null; paymentMethod: string; }
 type Step = 1 | 2 | 3;
 type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
@@ -21,10 +41,24 @@ const INITIAL = { openingFloat: '1000', mpesaTotal: '0', cashTotal: '0', expense
 function computeExpectedTotal(of: number, mt: number, ct: number, ex: number) { return of + mt + ct - ex; }
 function computeVariance(exp: number, act: number) { return exp - act; }
 
+const LEFT_NAV = [
+  { id: 'close', label: 'Close shift' },
+  { id: 'recent', label: 'Recent shifts' },
+  { id: 'faqs', label: 'FAQs' },
+];
+
+const FAQS = [
+  { q: 'What counts as the opening float?', a: 'Cash already in the box at the start of the shift — left by the previous attendant, e.g. KSh 1,000.' },
+  { q: 'How is variance calculated?', a: 'Expected = Opening Float + M-Pesa + Cash − Expenses. Variance = Expected − Actual. Zero variance means balanced.' },
+  { q: 'What are ghost sessions?', a: 'Completed sessions from the last 24 h with no payment recorded. Review them before closing the shift — otherwise they create a variance.' },
+  { q: 'Can I close the shift offline?', a: 'Yes — the close-shift call is queued locally and syncs automatically when the network returns.' },
+];
+
 export default function ReconcilePage() {
   const { state, update, clear, loaded } = useDraft('reconcile', INITIAL);
   const [step, setStep] = useState<Step>(1);
   const [report, setReport] = useState<ShiftReport | null>(null);
+  const [recent, setRecent] = useState<ShiftReport[]>([]);
   const [ghosts, setGhosts] = useState<GhostSession[]>([]);
   const [queued, setQueued] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +95,14 @@ export default function ReconcilePage() {
     if (data) setGhosts(data as GhostSession[]);
   }, [isStaff]);
 
+  const loadRecent = useCallback(async () => {
+    if (!isStaff) return;
+    const client = createApiClient();
+    const { data } = await client.GET('/api/v1/reconciliation/recent');
+    if (data) setRecent(data as ShiftReport[]);
+  }, [isStaff]);
+
+  useEffect(() => { if (isStaff) queueMicrotask(() => void loadRecent()); }, [isStaff, loadRecent]);
   useEffect(() => { if (step === 3 && isStaff) queueMicrotask(() => void loadGhosts()); }, [step, loadGhosts, isStaff]);
 
   async function exportRecentShifts() {
@@ -95,167 +137,236 @@ export default function ReconcilePage() {
       const result = await mutate<ShiftReport>('/api/v1/reconciliation/close-shift', 'POST', {
         openingFloat: toCents(state.openingFloat), mpesaTotal: toCents(state.mpesaTotal), cashTotal: toCents(state.cashTotal), expenses: toCents(state.expenses), actualTotal: toCents(state.actualTotal || '0'),
       });
-      if (result.ok) { setReport(result.data); setQueued(false); setConfirming(false); await clear(); setStep(1); }
+      if (result.ok) { setReport(result.data); setQueued(false); setConfirming(false); await clear(); setStep(1); await loadRecent(); }
       else if ('queued' in result && result.queued) { setQueued(true); setConfirming(false); await clear(); setStep(1); }
       else if ('error' in result) { setError(result.error); setConfirming(false); }
     } finally { setBusy(false); }
   }
 
   if (!roleLoaded) {
-    return <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />}><div className="p-8 text-center text-[var(--textMuted)]">Loading…</div></TenantLayout>;
+    return (
+      <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+        <div className="p-8 text-center text-fluid-sm text-muted-foreground">Loading…</div>
+      </TenantLayout>
+    );
   }
 
   if (!isStaff) {
     return (
       <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
-        <div className="max-w-xl mx-auto py-16 space-y-4 text-center">
-          <h1 className="text-pos-display font-bold uppercase tracking-tight">Close Shift</h1>
-          <p className="text-pos-body text-[var(--textSecondary)]">This screen is for lounge staff. Ask an attendant to close the shift.</p>
-        </div>
+        <PageShell
+          crumbs={[{ label: 'Home', href: '/' }, { label: 'Reconcile' }]}
+          eyebrow="Admin"
+          title="Close Shift"
+          description="This screen is for lounge staff. Ask an attendant to close the shift."
+          ctaTitle="Staff only"
+          ctaBody="Reconciliation is for attendants, admins and superadmins."
+          ctaHref="/accounts"
+          ctaLabel="Accounts"
+        >
+          <SectionCard
+            id="restricted"
+            eyebrow="Restricted"
+            title="Close Shift"
+            icon={<Receipt className="h-5 w-5" aria-hidden />}
+          >
+            <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-6 text-center text-fluid-sm text-destructive">
+              Staff sign-in required.
+            </div>
+          </SectionCard>
+        </PageShell>
       </TenantLayout>
     );
   }
 
   const varianceLabel = !state.actualTotal ? '—' : varianceCents === 0 ? 'Balanced' : varianceCents > 0 ? `Short by KSh ${(varianceCents / 100).toFixed(2)}` : `Over by KSh ${(Math.abs(varianceCents) / 100).toFixed(2)}`;
-  const varianceTone = !state.actualTotal || varianceCents === 0 ? 'text-[hsl(var(--muted-foreground))]' : 'text-[hsl(var(--pos-variance-negative))]';
+  const varianceTone = !state.actualTotal || varianceCents === 0 ? 'text-muted-foreground' : 'text-[hsl(var(--pos-variance-negative))]';
 
   return (
     <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
-        <div className="lg:col-span-7 xl:col-span-8 3xl:col-span-9 4xl:col-span-9 space-y-6">
-          <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-2">
-              <h1 className="text-3xl font-bold tracking-tight text-[hsl(var(--foreground))]">Close Shift</h1>
-              <p className="text-lg text-[hsl(var(--muted-foreground))]">Enter end-of-shift totals. Drafts are saved automatically.</p>
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: 'Galena XP — Reconcile',
+          description: 'Close the shift — opening float, totals, expenses, expected vs actual, variance.',
+          isPartOf: { '@type': 'WebSite', name: 'Galena XP', url: '/' },
+        }}
+      />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: FAQS.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+        }}
+      />
+      <PageShell
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Reconcile' }]}
+        eyebrow="Admin"
+        title="Close Shift"
+        description="Enter end-of-shift totals. Drafts are saved automatically."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => void loadRecent()} className="min-h-[44px]">
+              <RefreshCw className="h-4 w-4" aria-hidden /> Refresh
+            </Button>
+            {role ? (
+              <Button variant="outline" size="sm" onClick={exportRecentShifts} loading={exporting} aria-label="Export shift history as CSV" className="min-h-[44px]">
+                <Download className="h-4 w-4" aria-hidden /> Export CSV
+              </Button>
+            ) : null}
+          </div>
+        }
+        heroMeta={
+          <dl className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-border/60 bg-card/50 px-4 py-3">
+              <dt className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Expected</dt>
+              <dd className="mt-0.5 font-display text-fluid-xl font-bold text-foreground">KSh {(expectedCents / 100).toFixed(0)}</dd>
             </div>
-            {role && <Button variant="outline" size="lg" onClick={exportRecentShifts} loading={exporting} aria-label="Export shift history as CSV">Export CSV</Button>}
-          </header>
+            <div className="rounded-xl border border-border/60 bg-card/50 px-4 py-3">
+              <dt className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Variance</dt>
+              <dd className={`mt-0.5 font-display text-fluid-xl font-bold ${varianceTone}`}>{varianceLabel}</dd>
+            </div>
+          </dl>
+        }
+        leftHeading="On this page"
+        leftItems={LEFT_NAV}
+        rightSlot={
+          <div className="rounded-xl border border-border/60 bg-card/40 p-4">
+            <h2 className="flex items-center gap-2 text-fluid-sm font-semibold text-foreground">
+              <Info className="h-4 w-4 text-primary" aria-hidden />
+              The formula
+            </h2>
+            <p className="mt-1 text-fluid-xs leading-relaxed text-muted-foreground">
+              Expected = Opening Float + M-Pesa + Cash − Expenses. Variance = Expected − Actual. Zero variance means balanced.
+            </p>
+          </div>
+        }
+        related={recent.slice(0, 4).map((r) => ({
+          href: '/reconcile',
+          title: `Shift ${r.status}`,
+          summary: `Expected KSh ${(r.expectedTotal / 100).toFixed(2)} · Actual KSh ${(r.actualTotal / 100).toFixed(2)} · Variance KSh ${(r.variance / 100).toFixed(2)}`,
+        }))}
+        relatedHeading="Recent shifts"
+        ctaTitle="Back to the ledger"
+        ctaBody="Live sessions and today's totals on the Pilot Ledger."
+        ctaHref="/ledger"
+        ctaLabel="Open Ledger"
+      >
+        {ghosts.length > 0 && (
+          <div role="status" className="rounded-md border border-[hsl(var(--pos-station-maintenance))]/50 bg-[hsl(var(--pos-station-maintenance))]/10 px-4 py-3 text-fluid-sm text-[hsl(var(--pos-station-maintenance))]">
+            <strong>{ghosts.length}</strong> unlogged session{ghosts.length > 1 ? 's' : ''} detected.{' '}
+            <Link href="/sessions" className="font-semibold underline">Review sessions</Link> before closing.
+          </div>
+        )}
 
-          {ghosts.length > 0 && (
-            <div role="status" className="rounded-lg border border-[hsl(var(--pos-station-maintenance))]/50 bg-[hsl(var(--pos-station-maintenance))]/10 px-4 py-3 text-sm text-[hsl(var(--pos-station-maintenance))]">
-              <strong>{ghosts.length}</strong> unlogged session{ghosts.length > 1 ? 's' : ''} detected. <a href="/sessions" className="underline font-semibold">Review sessions</a> before closing.
+        {error && (
+          <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">
+            {error}
+          </div>
+        )}
+        {queued && (
+          <div role="status" className="rounded-md border border-[hsl(var(--pos-station-maintenance))]/50 bg-[hsl(var(--pos-station-maintenance))]/10 px-4 py-3 text-fluid-sm text-[hsl(var(--pos-station-maintenance))]">
+            Offline — shift queued. It will sync automatically when the connection returns.
+          </div>
+        )}
+
+        <SectionCard
+          id="close"
+          eyebrow={`Step ${step} of 3`}
+          title={step === 1 ? 'Opening float' : step === 2 ? 'Totals' : 'Close'}
+          icon={<Receipt className="h-5 w-5" aria-hidden />}
+        >
+          {step === 1 && (
+            <div className="space-y-3">
+              <label htmlFor="openingFloat" className="block text-fluid-sm font-medium text-foreground">Opening Float (KSh)</label>
+              <Input id="openingFloat" type="number" inputMode="decimal" step="0.01" min="0" value={state.openingFloat} onChange={(e) => update({ openingFloat: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} />
+              <p className="text-fluid-xs text-muted-foreground">Cash already in the box at the start of the shift.</p>
             </div>
           )}
-
-          <Card className="bg-[hsl(var(--card))] border-[hsl(var(--border))]">
-            <CardHeader className="border-b border-[hsl(var(--border))] pb-4">
-              <CardTitle className="flex items-center justify-between text-lg font-semibold">
-                <span className="text-[hsl(var(--foreground))]">Step {step} of 3</span>
-                <Badge variant="default" className="uppercase tracking-widest text-[10px]">{step === 1 ? 'Opening' : step === 2 ? 'Totals' : 'Close'}</Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-6 space-y-6">
-              {step === 1 && (
-                <div className="space-y-3">
-                  <label htmlFor="openingFloat" className="block text-sm font-medium text-[hsl(var(--foreground))]">Opening Float (KSh)</label>
-                  <Input id="openingFloat" type="number" inputMode="decimal" step="0.01" min="0" value={state.openingFloat} onChange={(e) => update({ openingFloat: e.target.value })} className="font-mono text-lg bg-[hsl(var(--background))]" disabled={busy || !loaded} />
-                  <p className="text-sm text-[hsl(var(--muted-foreground))]">Cash already in the box at the start of the shift.</p>
-                </div>
-              )}
-              {step === 2 && (
-                <div className="space-y-6">
-                  <div className="space-y-3">
-                    <label htmlFor="mpesaTotal" className="block text-sm font-medium text-[hsl(var(--foreground))]">M-Pesa Total (KSh)</label>
-                    <Input id="mpesaTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.mpesaTotal} onChange={(e) => update({ mpesaTotal: e.target.value })} className="font-mono text-lg bg-[hsl(var(--background))]" disabled={busy || !loaded} />
-                  </div>
-                  <div className="space-y-3">
-                    <label htmlFor="cashTotal" className="block text-sm font-medium text-[hsl(var(--foreground))]">Cash Total (KSh)</label>
-                    <Input id="cashTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.cashTotal} onChange={(e) => update({ cashTotal: e.target.value })} className="font-mono text-lg bg-[hsl(var(--background))]" disabled={busy || !loaded} />
-                  </div>
-                </div>
-              )}
-              {step === 3 && (
-                <div className="space-y-6">
-                  <div className="space-y-3">
-                    <label htmlFor="expenses" className="block text-sm font-medium text-[hsl(var(--foreground))]">Expenses (KSh)</label>
-                    <Input id="expenses" type="number" inputMode="decimal" step="0.01" min="0" value={state.expenses} onChange={(e) => update({ expenses: e.target.value })} className="font-mono text-lg bg-[hsl(var(--background))]" disabled={busy || !loaded} />
-                  </div>
-                  <div className="space-y-3">
-                    <label htmlFor="actualTotal" className="block text-sm font-medium text-[hsl(var(--foreground))]">Actual Cash in Box (KSh)</label>
-                    <Input id="actualTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.actualTotal} onChange={(e) => update({ actualTotal: e.target.value })} className="font-mono text-lg bg-[hsl(var(--background))]" disabled={busy || !loaded} />
-                  </div>
-                  <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-5 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-[hsl(var(--muted-foreground))]">Expected</span>
-                      <span className="font-mono text-base font-semibold text-[hsl(var(--foreground))]">KSh {(expectedCents / 100).toFixed(2)}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-[hsl(var(--muted-foreground))]">Variance</span>
-                      <span className={`font-mono text-base font-bold ${varianceTone}`}>{varianceLabel}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-            <CardFooter className="border-t border-[hsl(var(--border))] pt-4 flex flex-col gap-3 sm:flex-row sm:justify-between">
-              <Button variant="outline" size="lg" onClick={goBack} disabled={step === 1 || busy}>Back</Button>
-              {step < 3 ? <Button variant="primary" size="lg" onClick={goNext} disabled={busy || !loaded}>Next</Button> : <Button variant="primary" size="lg" onClick={() => setConfirming(true)} disabled={busy || !state.actualTotal}>Review & Close</Button>}
-            </CardFooter>
-          </Card>
-
-          {error && <div role="alert" className="rounded-lg border border-[hsl(var(--destructive))]/50 bg-[hsl(var(--destructive))]/10 px-4 py-3 text-sm text-[hsl(var(--destructive))]">{error}</div>}
-          {queued && <div role="status" className="rounded-lg border border-[hsl(var(--pos-station-maintenance))]/50 bg-[hsl(var(--pos-station-maintenance))]/10 px-4 py-3 text-sm text-[hsl(var(--pos-station-maintenance))]">Offline — shift queued. It will sync automatically when the connection returns.</div>}
-        </div>
-
-        <aside className="lg:col-span-5 xl:col-span-4 3xl:col-span-3 4xl:col-span-3 flex flex-col gap-4 3xl:max-w-[360px]">
-          <Card className="bg-[hsl(var(--card))] border-[hsl(var(--border))] flex-1">
-            <CardHeader className="border-b border-[hsl(var(--border))] pb-4">
-              <CardTitle className="text-lg font-semibold text-[hsl(var(--foreground))]">Shift Guide</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-6 space-y-5 text-sm text-[hsl(var(--muted-foreground))]">
-              <p><strong className="text-[hsl(var(--foreground))]">Step 1:</strong> Confirm the opening float left by the previous shift.</p>
-              <p><strong className="text-[hsl(var(--foreground))]">Step 2:</strong> Enter the totals collected via M-Pesa and Cash.</p>
-              <p><strong className="text-[hsl(var(--foreground))]">Step 3:</strong> Record any expenses paid from the cash box, then enter the physical cash remaining.</p>
-              <div className="p-4 bg-[hsl(var(--background))] rounded-lg border border-[hsl(var(--border))] italic text-xs leading-relaxed mt-4">
-                Variance calculation matches backend logic exactly: (Opening + M-Pesa + Cash) - Expenses = Expected. Expected - Actual = Variance.
+          {step === 2 && (
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <label htmlFor="mpesaTotal" className="block text-fluid-sm font-medium text-foreground">M-Pesa Total (KSh)</label>
+                <Input id="mpesaTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.mpesaTotal} onChange={(e) => update({ mpesaTotal: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} />
               </div>
-            </CardContent>
-          </Card>
-        </aside>
-      </div>
+              <div className="space-y-3">
+                <label htmlFor="cashTotal" className="block text-fluid-sm font-medium text-foreground">Cash Total (KSh)</label>
+                <Input id="cashTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.cashTotal} onChange={(e) => update({ cashTotal: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} />
+              </div>
+            </div>
+          )}
+          {step === 3 && (
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <label htmlFor="expenses" className="block text-fluid-sm font-medium text-foreground">Expenses (KSh)</label>
+                <Input id="expenses" type="number" inputMode="decimal" step="0.01" min="0" value={state.expenses} onChange={(e) => update({ expenses: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} />
+              </div>
+              <div className="space-y-3">
+                <label htmlFor="actualTotal" className="block text-fluid-sm font-medium text-foreground">Actual Cash in Box (KSh)</label>
+                <Input id="actualTotal" type="number" inputMode="decimal" step="0.01" min="0" value={state.actualTotal} onChange={(e) => update({ actualTotal: e.target.value })} className="font-mono text-lg" disabled={busy || !loaded} />
+              </div>
+              <div className="rounded-lg border border-border/60 bg-background/50 p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-fluid-sm text-muted-foreground">Expected</span>
+                  <span className="font-mono text-fluid-base font-semibold text-foreground">KSh {(expectedCents / 100).toFixed(2)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-fluid-sm text-muted-foreground">Variance</span>
+                  <span className={`font-mono text-fluid-base font-bold ${varianceTone}`}>{varianceLabel}</span>
+                </div>
+              </div>
+            </div>
+          )}
+          <div className="mt-6 flex flex-col gap-3 border-t border-border/60 pt-4 sm:flex-row sm:justify-between">
+            <Button variant="outline" size="lg" onClick={goBack} disabled={step === 1 || busy}>Back</Button>
+            {step < 3
+              ? <Button variant="primary" size="lg" onClick={goNext} disabled={busy || !loaded}>Next</Button>
+              : <Button variant="primary" size="lg" onClick={() => setConfirming(true)} disabled={busy || !state.actualTotal}>Review & Close</Button>}
+          </div>
+        </SectionCard>
+
+        <FaqSection faqs={FAQS} />
+      </PageShell>
 
       {confirming && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <Card className="w-full max-w-lg bg-[hsl(var(--card))] border-[hsl(var(--border))]">
-            <CardHeader className="border-b border-[hsl(var(--border))] pb-4">
-              <CardTitle className="text-lg font-semibold text-[hsl(var(--foreground))]">Confirm Shift Close</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-6 space-y-3 text-sm">
-              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">Opening Float</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(toCents(state.openingFloat) / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">M-Pesa</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(toCents(state.mpesaTotal) / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">Cash</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(toCents(state.cashTotal) / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">Expenses</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(toCents(state.expenses) / 100).toFixed(2)}</span></div>
-              <div className="border-t border-[hsl(var(--border))] my-3" />
-              <div className="flex justify-between font-bold"><span className="text-[hsl(var(--foreground))]">Expected</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(expectedCents / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-[hsl(var(--foreground))]">Actual</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(actualCents / 100).toFixed(2)}</span></div>
-              <div className={`flex justify-between font-bold ${varianceTone}`}><span>Variance</span><span className="font-mono">{varianceLabel}</span></div>
-            </CardContent>
-            <CardFooter className="border-t border-[hsl(var(--border))] pt-4 flex flex-col gap-3 sm:flex-row sm:justify-end">
-              <Button variant="outline" size="lg" onClick={() => setConfirming(false)} disabled={busy}>Cancel</Button>
-              <Button variant="primary" size="lg" onClick={submitShift} loading={busy}>Confirm Close</Button>
-            </CardFooter>
-          </Card>
+          <div className="w-full max-w-lg rounded-xl border border-border bg-card p-5">
+            <h2 className="text-fluid-lg font-semibold text-foreground">Confirm Shift Close</h2>
+            <dl className="mt-4 space-y-2 text-fluid-sm">
+              <div className="flex justify-between"><dt className="text-muted-foreground">Opening Float</dt><dd className="font-mono text-foreground">KSh {(toCents(state.openingFloat) / 100).toFixed(2)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">M-Pesa</dt><dd className="font-mono text-foreground">KSh {(toCents(state.mpesaTotal) / 100).toFixed(2)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Cash</dt><dd className="font-mono text-foreground">KSh {(toCents(state.cashTotal) / 100).toFixed(2)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Expenses</dt><dd className="font-mono text-foreground">KSh {(toCents(state.expenses) / 100).toFixed(2)}</dd></div>
+              <div className="my-2 border-t border-border/60" />
+              <div className="flex justify-between font-bold"><dt className="text-foreground">Expected</dt><dd className="font-mono text-foreground">KSh {(expectedCents / 100).toFixed(2)}</dd></div>
+              <div className="flex justify-between"><dt className="text-foreground">Actual</dt><dd className="font-mono text-foreground">KSh {(actualCents / 100).toFixed(2)}</dd></div>
+              <div className={`flex justify-between font-bold ${varianceTone}`}><dt>Variance</dt><dd className="font-mono">{varianceLabel}</dd></div>
+            </dl>
+            <div className="mt-6 flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setConfirming(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
+              <Button variant="primary" size="sm" onClick={submitShift} loading={busy} className="min-h-[44px]">Confirm Close</Button>
+            </div>
+          </div>
         </div>
       )}
 
       {report && (
         <div role="dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <Card className="w-full max-w-lg bg-[hsl(var(--card))] border-[hsl(var(--border))]">
-            <CardHeader className="border-b border-[hsl(var(--border))] pb-4">
-              <CardTitle className="text-lg font-semibold flex justify-between text-[hsl(var(--foreground))]">
-                <span>Shift {report.status}</span>
-                <Badge variant={report.variance === 0 ? 'success' : 'danger'}>{report.variance === 0 ? 'Balanced' : 'Variance'}</Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-6 space-y-3 text-sm">
-              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">Expected</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(report.expectedTotal / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">Actual</span><span className="font-mono text-[hsl(var(--foreground))]">KSh {(report.actualTotal / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-[hsl(var(--muted-foreground))]">Variance</span><span className={`font-mono font-bold ${report.variance === 0 ? 'text-[hsl(var(--pos-variance-positive))]' : 'text-[hsl(var(--pos-variance-negative))]'}`}>KSh {(report.variance / 100).toFixed(2)}</span></div>
-            </CardContent>
-            <CardFooter className="border-t border-[hsl(var(--border))] pt-4">
-              <Button variant="primary" size="lg" onClick={() => setReport(null)} className="w-full">Close</Button>
-            </CardFooter>
-          </Card>
+          <div className="w-full max-w-lg rounded-xl border border-border bg-card p-5">
+            <h2 className="flex items-center justify-between text-fluid-lg font-semibold text-foreground">
+              <span>Shift {report.status}</span>
+              <Badge variant={report.variance === 0 ? 'success' : 'danger'}>{report.variance === 0 ? 'Balanced' : 'Variance'}</Badge>
+            </h2>
+            <dl className="mt-4 space-y-2 text-fluid-sm">
+              <div className="flex justify-between"><dt className="text-muted-foreground">Expected</dt><dd className="font-mono text-foreground">KSh {(report.expectedTotal / 100).toFixed(2)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Actual</dt><dd className="font-mono text-foreground">KSh {(report.actualTotal / 100).toFixed(2)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Variance</dt><dd className={`font-mono font-bold ${report.variance === 0 ? 'text-[hsl(var(--pos-variance-positive))]' : 'text-[hsl(var(--pos-variance-negative))]'}`}>KSh {(report.variance / 100).toFixed(2)}</dd></div>
+            </dl>
+            <div className="mt-6">
+              <Button variant="primary" size="sm" onClick={() => setReport(null)} className="w-full min-h-[44px]">Close</Button>
+            </div>
+          </div>
         </div>
       )}
     </TenantLayout>

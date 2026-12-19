@@ -983,6 +983,32 @@
         ]
       }
     },
+    "/api/v1/payments/today-summary": {
+      "get": {
+        "operationId": "PaymentsController_todaySummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayPaymentsSummary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/reconciliation/close-shift": {
       "post": {
         "operationId": "ReconciliationController_close",
@@ -3903,6 +3929,33 @@
         "required": [
           "payments",
           "summary"
+        ]
+      },
+      "TodayPaymentsSummary": {
+        "type": "object",
+        "properties": {
+          "mpesaCents": {
+            "type": "number"
+          },
+          "cashCents": {
+            "type": "number"
+          },
+          "splitCents": {
+            "type": "number"
+          },
+          "totalCents": {
+            "type": "number"
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mpesaCents",
+          "cashCents",
+          "splitCents",
+          "totalCents",
+          "count"
         ]
       },
       "CloseShiftBody": {

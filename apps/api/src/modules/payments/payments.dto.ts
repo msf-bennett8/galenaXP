@@ -59,3 +59,11 @@ export class MyPaymentsResponse {
   @ApiProperty({ type: MyPaymentRow, isArray: true }) payments!: MyPaymentRow[];
   @ApiProperty({ type: PaymentSummary }) summary!: PaymentSummary;
 }
+
+export class TodayPaymentsSummary {
+  @ApiProperty() mpesaCents!: number;
+  @ApiProperty() cashCents!: number;
+  @ApiProperty() splitCents!: number;
+  @ApiProperty() totalCents!: number;
+  @ApiProperty() count!: number;
+}

@@ -2,9 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Users as UsersIcon, Plus, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { Users as UsersIcon, Plus, RefreshCw, Info, ArrowRight } from 'lucide-react';
 import { TenantLayout, TenantNavbar, Footer, Button, Badge } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
+import { PageShell } from '@/components/marketing/PageShell';
+import { SectionCard } from '@/components/marketing/SectionCard';
+import { FaqSection } from '@/components/marketing/FaqSection';
+import { JsonLd } from '@/components/marketing/JsonLd';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { createApiClient } from '@/lib/api/client';
 import type { PlayerStatus } from '@galena-xp/shared';
@@ -26,6 +31,19 @@ interface ListResponse {
   take: number;
   skip: number;
 }
+
+const LEFT_NAV = [
+  { id: 'filters', label: 'Filters' },
+  { id: 'users', label: 'Users' },
+  { id: 'faqs', label: 'FAQs' },
+];
+
+const FAQS = [
+  { q: 'Who can see the Users directory?', a: 'Attendants, admins and superadmins. Players do not have access.' },
+  { q: 'What can attendants do here?', a: 'View, search, create managed players, and reset PINs. Admin actions (edit, suspend, ban, deactivate, restore, audit) are admin-only.' },
+  { q: 'What is a managed player?', a: 'A walk-in player with no email/Clerk — created by staff at the counter, with guardian consent recorded.' },
+  { q: 'How does status work?', a: 'PlayerStatus: ACTIVE, SUSPENDED, BANNED, DEACTIVATED. Non-ACTIVE players cannot sign in. Every change is written to the audit log.' },
+];
 
 export default function UsersPage() {
   const { user, status } = useCurrentUser();
@@ -74,10 +92,7 @@ export default function UsersPage() {
           },
         },
       });
-      if (res.error || !res.data) {
-        setError('Failed to load users.');
-        return;
-      }
+      if (res.error || !res.data) { setError('Failed to load users.'); return; }
       const data = res.data as unknown as ListResponse;
       setRows(data.items);
       setTotal(data.total);
@@ -165,12 +180,27 @@ export default function UsersPage() {
   if (!user || !caps.canView) {
     return (
       <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
-        <div className="mx-auto max-w-lg rounded-xl border border-border bg-card p-8 text-center">
-          <h1 className="text-fluid-xl font-semibold text-foreground">Users</h1>
-          <p className="mt-2 text-fluid-sm text-muted-foreground">
-            Staff sign-in required. Players do not have access to the users directory.
-          </p>
-        </div>
+        <PageShell
+          crumbs={[{ label: 'Home', href: '/' }, { label: 'Users' }]}
+          eyebrow="Admin"
+          title="Users"
+          description="Staff sign-in required. Players do not have access to the users directory."
+          ctaTitle="Staff only"
+          ctaBody="The Users directory is for attendants, admins and superadmins."
+          ctaHref="/accounts"
+          ctaLabel="Accounts"
+        >
+          <SectionCard
+            id="restricted"
+            eyebrow="Restricted"
+            title="Users"
+            icon={<UsersIcon className="h-5 w-5" aria-hidden />}
+          >
+            <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-6 text-center text-fluid-sm text-destructive">
+              Staff sign-in required.
+            </div>
+          </SectionCard>
+        </PageShell>
       </TenantLayout>
     );
   }
@@ -179,19 +209,28 @@ export default function UsersPage() {
 
   return (
     <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
-      <div className="w-full space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <p className="text-fluid-xs font-semibold uppercase tracking-[0.3em] text-primary">Users</p>
-            <h1 className="flex items-center gap-2 text-fluid-2xl font-semibold leading-tight text-foreground">
-              <UsersIcon className="h-6 w-6 text-primary" aria-hidden />
-              Users directory
-            </h1>
-            <p className="max-w-prose text-fluid-sm text-muted-foreground">
-              Managed and Clerk players in one list. Attendants can view, create managed players and
-              reset PINs. Admins can edit, suspend, ban, deactivate, restore and view audit history.
-            </p>
-          </div>
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: 'Galena XP — Users directory',
+          description: 'Managed and Clerk players in one list — filters, drawer, audit, role-gated actions.',
+          isPartOf: { '@type': 'WebSite', name: 'Galena XP', url: '/' },
+        }}
+      />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: FAQS.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+        }}
+      />
+      <PageShell
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Users' }]}
+        eyebrow="Admin"
+        title="Users directory"
+        description="Managed and Clerk players in one list. Attendants can view, create managed players and reset PINs. Admins can edit, suspend, ban, deactivate, restore and view audit history."
+        actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void load()} loading={loading} className="min-h-[44px]">
               <RefreshCw className="h-4 w-4" aria-hidden /> Refresh
@@ -202,22 +241,54 @@ export default function UsersPage() {
               </Button>
             ) : null}
           </div>
-        </header>
-
-        {error ? (
-          <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">
-            {error}
+        }
+        heroMeta={
+          <dl className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-border/60 bg-card/50 px-4 py-3">
+              <dt className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Total</dt>
+              <dd className="mt-0.5 font-display text-fluid-xl font-bold text-foreground">{loading ? '—' : total}</dd>
+            </div>
+            <div className="rounded-xl border border-border/60 bg-card/50 px-4 py-3">
+              <dt className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Page</dt>
+              <dd className="mt-0.5 font-display text-fluid-xl font-bold text-foreground">{filters.page} / {pages}</dd>
+            </div>
+          </dl>
+        }
+        leftHeading="On this page"
+        leftItems={LEFT_NAV}
+        rightSlot={
+          <div className="rounded-xl border border-border/60 bg-card/40 p-4">
+            <h2 className="flex items-center gap-2 text-fluid-sm font-semibold text-foreground">
+              <Info className="h-4 w-4 text-primary" aria-hidden />
+              Role-gated actions
+            </h2>
+            <p className="mt-1 text-fluid-xs leading-relaxed text-muted-foreground">
+              Attendant — view, create managed player, reset PIN. Admin — everything plus edit, suspend,
+              ban, deactivate, restore, audit.
+            </p>
           </div>
+        }
+        ctaTitle="Back to the operator hub"
+        ctaBody="Live widgets and quick actions for staff."
+        ctaHref="/operator"
+        ctaLabel="Open Operator"
+      >
+        {error ? (
+          <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">{error}</div>
         ) : null}
 
-        <UserFilters
-          state={filters}
-          onChange={applyFilters}
-          onReset={() => router.replace('/users')}
-          total={total}
-        />
+        <div id="filters">
+          <UserFilters
+            state={filters}
+            onChange={applyFilters}
+            onReset={() => router.replace('/users')}
+            total={total}
+          />
+        </div>
 
-        <UsersTable rows={rows} loading={loading} onOpen={openUser} />
+        <div id="users">
+          <UsersTable rows={rows} loading={loading} onOpen={openUser} />
+        </div>
 
         {total > 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-2 text-fluid-xs text-muted-foreground">
@@ -225,16 +296,14 @@ export default function UsersPage() {
               Showing {filters.take * (filters.page - 1) + 1}–{Math.min(total, filters.take * filters.page)} of {total}
             </span>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" disabled={filters.page <= 1} onClick={() => applyFilters({ page: filters.page - 1 })} className="min-h-[44px]">
-                Previous
-              </Button>
+              <Button variant="outline" size="sm" disabled={filters.page <= 1} onClick={() => applyFilters({ page: filters.page - 1 })} className="min-h-[44px]">Previous</Button>
               <Badge variant="muted">Page {filters.page} / {pages}</Badge>
-              <Button variant="outline" size="sm" disabled={filters.page >= pages} onClick={() => applyFilters({ page: filters.page + 1 })} className="min-h-[44px]">
-                Next
-              </Button>
+              <Button variant="outline" size="sm" disabled={filters.page >= pages} onClick={() => applyFilters({ page: filters.page + 1 })} className="min-h-[44px]">Next</Button>
             </div>
           </div>
         ) : null}
+
+        <FaqSection faqs={FAQS} />
 
         <UserDrawer
           user={selected}
@@ -258,7 +327,7 @@ export default function UsersPage() {
             router.replace(`/users?q=${encodeURIComponent(username)}`);
           }}
         />
-      </div>
+      </PageShell>
     </TenantLayout>
   );
 }
