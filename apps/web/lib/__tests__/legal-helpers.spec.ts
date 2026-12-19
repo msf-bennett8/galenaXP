@@ -1,5 +1,5 @@
 import { LEGAL_SLUGS, legalHref, legalSummary, legalTitle, type LegalSlug } from '@/lib/legal-slugs';
-import { parseMarkdownSections } from '@/components/legal/MarkdownSections';
+import { parseMarkdownSections } from '@/components/legal/parse-markdown-sections';
 
 describe('legal helpers', () => {
   it('exposes all five legal slugs', () => {

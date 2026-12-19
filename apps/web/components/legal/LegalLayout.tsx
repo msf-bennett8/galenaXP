@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { FileText, ArrowRight, ShieldCheck, Mail } from 'lucide-react';
 import { Breadcrumbs } from '@/components/marketing/Breadcrumbs';
-import type { LegalDoc, LegalSlug } from '@/lib/legal';
+import type { LegalDoc } from '@/lib/legal';
 import { LEGAL_SLUGS, legalTitle, legalSummary } from '@/lib/legal-slugs';
 import { MarkdownSections } from './MarkdownSections';
 import { LegalToc } from './LegalToc';

@@ -31,6 +31,8 @@ const PUBLIC_PATHS = [
   '/tournaments',
   '/discovery',
   '/helpdesk',
+  // Accounts page — public; the footer's "Account / sign in" link lands here.
+  '/accounts',
 ];
 
 export default clerkMiddleware(async (auth, req) => {

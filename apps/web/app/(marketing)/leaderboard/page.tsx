@@ -55,7 +55,8 @@ const LEFT_NAV = [
 ];
 
 export default function LeaderboardPage() {
-  const { user, loading: userLoading } = useCurrentUser();
+  const { user, status } = useCurrentUser();
+  const userLoading = status === 'loading';
   const [rows, setRows] = useState<LeaderboardEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [recordOpen, setRecordOpen] = useState(false);

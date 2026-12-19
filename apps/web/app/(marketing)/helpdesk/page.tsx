@@ -59,7 +59,7 @@ const LEFT_NAV = [
 ];
 
 export default function HelpdeskPage() {
-  const { user, loading: userLoading } = useCurrentUser();
+  const { user } = useCurrentUser();
   const [me, setMe] = useState<{ userId: string; role: Role } | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [busy, setBusy] = useState(false);

@@ -18,15 +18,12 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { Prose } from '@/components/marketing/Prose';
+import { parseMarkdownSections } from './parse-markdown-sections';
+
+export { parseMarkdownSections };
+export type { MarkdownSection } from './parse-markdown-sections';
 
 type Icon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
-
-export interface MarkdownSection {
-  id: string;
-  number: string | null;
-  heading: string;
-  body: string;
-}
 
 const ICON_RULES: Array<{ test: RegExp; icon: Icon }> = [
   { test: /child|minor|safeguard/i, icon: ShieldCheck },
@@ -48,47 +45,6 @@ function iconForHeading(heading: string): Icon {
     if (r.test.test(heading)) return r.icon;
   }
   return FileText;
-}
-
-function slugify(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-/**
- * Split a legal markdown doc into:
- *   - a `frontmatter` chunk (everything before the first `##`) — heading +
- *     effective/version lines, stripped from the visible body (the page header owns them)
- *   - one section per `## ` heading — `{ id, number, heading, body }`.
- *
- * The `id` matches the id `rehype-slug` will generate for that heading, so the
- * TOC anchors resolve.
- */
-export function parseMarkdownSections(markdown: string): MarkdownSection[] {
-  // Strip the leading H1 + metadata lines + any leading content before the first `## `.
-  const firstH2 = markdown.search(/^##\s+/m);
-  const body = firstH2 === -1 ? '' : markdown.slice(firstH2);
-
-  const sections: MarkdownSection[] = [];
-  const parts = body.split(/^##\s+/m).slice(1);
-  for (const part of parts) {
-    const lines = part.split('\n');
-    const headingRaw = (lines[0] ?? '').trim();
-    const headingClean = headingRaw.replace(/[#*_`]/g, '').trim();
-    const numMatch = /^(\d+(?:\.\d+)*)\.?\s+(.*)$/.exec(headingClean);
-    const number = numMatch ? numMatch[1]! : null;
-    const heading = numMatch ? numMatch[2]!.trim() : headingClean;
-    const sectionBody = lines.slice(1).join('\n').replace(/^\n+/, '').trim();
-    sections.push({
-      id: slugify(headingRaw),
-      number,
-      heading,
-      body: sectionBody,
-    });
-  }
-  return sections;
 }
 
 export function MarkdownSections({ markdown }: { markdown: string }) {

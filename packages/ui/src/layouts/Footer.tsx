@@ -36,7 +36,7 @@ const GROUPS: ReadonlyArray<FooterGroup> = [
   {
     id: 'players',
     links: [
-      { href: '/login', labelKey: 'accountSignIn' },
+      { href: '/accounts', labelKey: 'accountSignIn' },
       { href: '/leaderboard', labelKey: 'leaderboard' },
       { href: '/tournaments', labelKey: 'tournamentsHistory' },
       { href: '/discovery', labelKey: 'playerDiscovery' },
