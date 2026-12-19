@@ -33,6 +33,11 @@ const PUBLIC_PATHS = [
   '/helpdesk',
   // Accounts page — public; the footer's "Account / sign in" link lands here.
   '/accounts',
+  // Operations footer pages — public preview for anonymous; full view when signed in.
+  '/status',
+  '/bookings',
+  '/sessions',
+  '/offers',
 ];
 
 export default clerkMiddleware(async (auth, req) => {

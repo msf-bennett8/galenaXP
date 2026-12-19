@@ -30,7 +30,7 @@ const GROUPS: ReadonlyArray<FooterGroup> = [
       { href: '/bookings', labelKey: 'bookings' },
       { href: '/sessions', labelKey: 'sessionsPricing' },
       { href: '/offers', labelKey: 'offersDiscounts' },
-      { href: '/status', labelKey: 'knownIssues' },
+      { href: '/status#known-issues', labelKey: 'knownIssues' },
     ],
   },
   {
