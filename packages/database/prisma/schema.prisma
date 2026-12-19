@@ -15,6 +15,13 @@ enum Role {
   superadmin
 }
 
+enum PlayerStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+  DEACTIVATED
+}
+
 enum HubNoteScope {
   PERSONAL
   TEAM
@@ -69,6 +76,12 @@ model Tenant {
   pricingPresets PricingPreset[]
   helpdeskTickets HelpdeskTicket[]
   staffUsers     StaffUser[]
+  playerAuditLogs PlayerAuditLog[]
+  teams          Team[]
+  teamMembers    TeamMember[]
+  teamJoinRequests TeamJoinRequest[]
+  tournamentTeamEntries TournamentTeamEntry[]
+  loungeStatus   LoungeStatus?
 
   @@map("tenants")
 }
@@ -115,6 +128,10 @@ model Player {
   pinHash         String?
   pinFailedAttempts Int    @default(0)
   pinLockedUntil  DateTime?
+  status          PlayerStatus @default(ACTIVE)
+  statusReason    String?
+  statusChangedAt DateTime?
+  statusChangedBy String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   deletedAt       DateTime?
@@ -127,11 +144,16 @@ model Player {
   tournamentEntries  TournamentEntry[]
   messagesSent       Message[]
   threadParticipants ThreadParticipant[]
+  auditLogs          PlayerAuditLog[]
+  teamsCreated       Team[]
+  teamMemberships    TeamMember[]
+  teamJoinRequests   TeamJoinRequest[]
 
   @@unique([tenantId, username])
   @@index([tenantId, email])
   @@index([tenantId, createdAt])
   @@index([tenantId, isManaged])
+  @@index([tenantId, status])
   @@map("players")
 }
 
@@ -342,6 +364,7 @@ model Tournament {
 
   tenant  Tenant            @relation(fields: [tenantId], references: [id])
   entries TournamentEntry[]
+  teamEntries TournamentTeamEntry[]
 
   @@index([tenantId, date])
   @@index([tenantId, status])
@@ -573,4 +596,121 @@ model HelpdeskTicket {
   @@index([tenantId, status])
   @@index([tenantId, createdAt])
   @@map("helpdesk_tickets")
+}
+
+// ─── Player audit log (status changes etc.) ─────────────────────────────────
+
+model PlayerAuditLog {
+  id             String   @id @default(uuid())
+  tenantId       String   @default("galena-xp-pilot")
+  actorId        String
+  actorRole      String
+  targetPlayerId String
+  action         String
+  reason         String?
+  createdAt      DateTime @default(now())
+
+  tenant       Tenant @relation(fields: [tenantId], references: [id])
+  targetPlayer Player @relation(fields: [targetPlayerId], references: [id])
+
+  @@index([tenantId, targetPlayerId, createdAt])
+  @@map("player_audit_logs")
+}
+
+// ─── Teams ──────────────────────────────────────────────────────────────────
+
+model Team {
+  id          String    @id @default(uuid())
+  tenantId    String    @default("galena-xp-pilot")
+  name        String
+  tag         String
+  description String?
+  creatorId   String
+  status      String    @default("ACTIVE")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id])
+  creator      Player              @relation(fields: [creatorId], references: [id])
+  members      TeamMember[]
+  joinRequests TeamJoinRequest[]
+  tournamentEntries TournamentTeamEntry[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, status])
+  @@index([tenantId, creatorId])
+  @@map("teams")
+}
+
+model TeamMember {
+  id        String   @id @default(uuid())
+  tenantId  String   @default("galena-xp-pilot")
+  teamId    String
+  playerId  String
+  role      String   @default("MEMBER")
+  joinedAt  DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@unique([teamId, playerId])
+  @@index([tenantId, teamId])
+  @@index([tenantId, playerId])
+  @@map("team_members")
+}
+
+model TeamJoinRequest {
+  id         String    @id @default(uuid())
+  tenantId   String    @default("galena-xp-pilot")
+  teamId     String
+  playerId   String
+  message    String?
+  status     String    @default("PENDING")
+  createdAt  DateTime  @default(now())
+  decidedAt  DateTime?
+  decidedBy  String?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@index([tenantId, teamId, status])
+  @@index([tenantId, playerId, status])
+  @@map("team_join_requests")
+}
+
+model TournamentTeamEntry {
+  id           String   @id @default(uuid())
+  tenantId     String   @default("galena-xp-pilot")
+  tournamentId String
+  teamId       String
+  status       String   @default("confirmed")
+  paidEntryFee Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  team       Team       @relation(fields: [teamId], references: [id])
+
+  @@unique([tournamentId, teamId])
+  @@index([tenantId, tournamentId])
+  @@map("tournament_team_entries")
+}
+
+// ─── Lounge status ──────────────────────────────────────────────────────────
+
+model LoungeStatus {
+  id        String   @id @default(uuid())
+  tenantId  String   @unique @default("galena-xp-pilot")
+  state     String   @default("OPEN")
+  message   String?
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@map("lounge_status")
 }

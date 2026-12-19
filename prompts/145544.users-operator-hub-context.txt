@@ -1,0 +1,2168 @@
+=== operator page (FULL) ===
+'use client';
+
+import { OnlineIndicator } from '@/components/OnlineIndicator';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  TenantLayout,
+  TenantNavbar,
+  Footer,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardFooter,
+  Button,
+  Badge,
+} from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+import { mutate } from '@/lib/offline/mutate';
+import { useDraft } from '@/lib/hooks/useDraft';
+import { PLAYER_PIN_LENGTH } from '@galena-xp/shared';
+
+interface Note { id: string; authorId: string; roleScope: string; content: string; tags: string[]; createdAt: string; }
+interface Handoff { id: string; attendantId: string; content: string; shiftDate: string; createdAt: string; }
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+type RoleScope = 'superadmin-private' | 'superadmin-public' | 'admin-private' | 'admin-public';
+
+interface MeResponse { userId: string; role: Role; email?: string; username?: string; }
+
+interface ManagedPlayerRow {
+  id: string;
+  username: string;
+  instagramHandle: string | null;
+  guardianName: string | null;
+  guardianPhone: string | null;
+  consentGivenAt: string | null;
+  consentMethod: string | null;
+  isMinor: boolean;
+  createdAt: string;
+}
+
+const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+  ['year', 1000 * 60 * 60 * 24 * 365],
+  ['month', 1000 * 60 * 60 * 24 * 30],
+  ['day', 1000 * 60 * 60 * 24],
+  ['hour', 1000 * 60 * 60],
+  ['minute', 1000 * 60],
+  ['second', 1000],
+];
+const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+function relativeTime(iso: string): string {
+  const deltaMs = new Date(iso).getTime() - Date.now();
+  for (const [unit, ms] of RELATIVE_UNITS) {
+    if (Math.abs(deltaMs) >= ms || unit === 'second') return rtf.format(Math.round(deltaMs / ms), unit);
+  }
+  return 'just now';
+}
+
+const SCOPES: Array<{ value: RoleScope; label: string; superadminOnly: boolean }> = [
+  { value: 'superadmin-private', label: 'Superadmin Private', superadminOnly: true },
+  { value: 'superadmin-public', label: 'Superadmin Public', superadminOnly: true },
+  { value: 'admin-private', label: 'Admin Private', superadminOnly: false },
+  { value: 'admin-public', label: 'Admin Public', superadminOnly: false },
+];
+
+const HANDOFF_DRAFT_INIT = { content: '' };
+
+export default function OperatorPage() {
+  const [me, setMe] = useState<MeResponse | null>(null);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [handoffs, setHandoffs] = useState<Handoff[]>([]);
+  const [managed, setManaged] = useState<ManagedPlayerRow[]>([]);
+  const [managedQuery, setManagedQuery] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [queued, setQueued] = useState(false);
+  const [busyHandoff, setBusyHandoff] = useState(false);
+  const [busyNote, setBusyNote] = useState(false);
+  const [busyManaged, setBusyManaged] = useState(false);
+  const [activeScope, setActiveScope] = useState<RoleScope>('admin-private');
+
+  const handoffDraft = useDraft('operator-handoff', HANDOFF_DRAFT_INIT);
+  const noteDraft = useDraft(`operator-note-${activeScope}`, { content: '' });
+
+  const canWriteNotes = me?.role === 'admin' || me?.role === 'superadmin';
+  const canManagePlayers = me?.role === 'attendant' || me?.role === 'admin' || me?.role === 'superadmin';
+  const canDeletePlayers = me?.role === 'admin' || me?.role === 'superadmin';
+
+  const availableScopes = useMemo(() => {
+    if (me?.role === 'superadmin') return SCOPES;
+    if (me?.role === 'admin') return SCOPES.filter((s) => !s.superadminOnly);
+    return [];
+  }, [me]);
+
+  const effectiveScope: RoleScope =
+    availableScopes.find((s) => s.value === activeScope)?.value ?? availableScopes[0]?.value ?? 'admin-private';
+
+  const visibleNotes = useMemo(
+    () => notes.filter((n) => n.roleScope === effectiveScope),
+    [notes, effectiveScope],
+  );
+
+  const load = useCallback(async () => {
+    const client = createApiClient();
+    const [meRes, nRes, hRes, mRes] = await Promise.all([
+      client.POST('/api/v1/iam/admin/me'),
+      client.GET('/api/v1/notes'),
+      client.GET('/api/v1/handoff/recent'),
+      client.GET('/api/v1/players/managed', { params: { query: { q: managedQuery } } }),
+    ]);
+    if (meRes.data && 'role' in meRes.data) setMe(meRes.data as unknown as MeResponse);
+    if (nRes.data) setNotes(nRes.data as Note[]);
+    if (hRes.data) setHandoffs(hRes.data as Handoff[]);
+    if (mRes.data) setManaged(mRes.data as ManagedPlayerRow[]);
+    if (meRes.error || nRes.error || hRes.error) setError('Some data failed to load.');
+    else setError(null);
+  }, [managedQuery]);
+
+  useEffect(() => { queueMicrotask(() => void load()); }, [load]);
+
+  async function addNote() {
+    if (!canWriteNotes) return;
+    const content = noteDraft.state.content.trim();
+    if (!content) return;
+    setError(null); setQueued(false); setBusyNote(true);
+    try {
+      const res = await mutate<Note>('/api/v1/notes', 'POST', { roleScope: effectiveScope, content, tags: [] });
+      if (res.ok) { await noteDraft.clear(); await load(); }
+      else if ('queued' in res && res.queued) { setQueued(true); await noteDraft.clear(); }
+      else if ('error' in res) setError(res.error);
+    } finally { setBusyNote(false); }
+  }
+
+  async function deleteNote(id: string) {
+    if (!canWriteNotes) return;
+    setError(null); setBusyNote(true);
+    try {
+      const client = createApiClient();
+      const { error: err } = await client.DELETE('/api/v1/notes/{id}', { params: { path: { id } } });
+      if (err) { setError('Failed to delete note'); return; }
+      await load();
+    } finally { setBusyNote(false); }
+  }
+
+  async function addHandoff() {
+    const content = handoffDraft.state.content.trim();
+    if (!content) return;
+    setError(null); setQueued(false); setBusyHandoff(true);
+    try {
+      const res = await mutate<Handoff>('/api/v1/handoff', 'POST', { content, shiftDate: new Date().toISOString() });
+      if (res.ok) { await handoffDraft.clear(); await load(); }
+      else if ('queued' in res && res.queued) { setQueued(true); await handoffDraft.clear(); }
+      else if ('error' in res) setError(res.error);
+    } finally { setBusyHandoff(false); }
+  }
+
+  async function copyToClipboard(text: string) {
+    try { await navigator.clipboard.writeText(text); } catch { setError('Clipboard not available on this device.'); }
+  }
+
+  async function resetManagedPin(id: string, username: string) {
+    if (!canManagePlayers) return;
+    const pin = window.prompt(`New ${PLAYER_PIN_LENGTH}-digit PIN for ${username}`, '');
+    if (!pin) return;
+    if (!new RegExp(`^\\d{${PLAYER_PIN_LENGTH}}$`).test(pin)) {
+      setError(`PIN must be ${PLAYER_PIN_LENGTH} digits.`);
+      return;
+    }
+    setBusyManaged(true); setError(null);
+    try {
+      const client = createApiClient();
+      const { error: err } = await client.POST('/api/v1/players/managed/{id}/reset-pin', {
+        params: { path: { id } },
+        body: { pin },
+      });
+      if (err) { setError('Failed to reset PIN'); return; }
+      await load();
+    } finally { setBusyManaged(false); }
+  }
+
+  async function deleteManaged(id: string) {
+    if (!canDeletePlayers) return;
+    if (!window.confirm('Deactivate this managed player? They will disappear from the active list.')) return;
+    setBusyManaged(true); setError(null);
+    try {
+      const client = createApiClient();
+      const { error: err } = await client.DELETE('/api/v1/players/managed/{id}', { params: { path: { id } } });
+      if (err) { setError('Failed to delete player'); return; }
+      await load();
+    } finally { setBusyManaged(false); }
+  }
+
+  const lastHandoff = handoffs[0] ?? null;
+
+  return (
+    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+      <div className="space-y-6 h-full flex flex-col">
+        <header className="space-y-1">
+          <h1 className="text-pos-display font-bold uppercase tracking-tight">Operator</h1>
+          <p className="text-pos-body text-[var(--textSecondary)]">Shift handoff, role-scoped notes, and managed players.</p>
+        </header>
+
+        <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+          <CardContent className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between p-4">
+            <div className="space-y-1">
+              <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">On Duty</div>
+              <div className="text-pos-body font-semibold">
+                {me ? (
+                  <span className="flex items-center gap-2">
+                    {me.username ?? me.email ?? me.userId}
+                    <Badge variant="default">{me.role}</Badge>
+                  </span>
+                ) : 'Loading…'}
+              </div>
+            </div>
+            <div className="space-y-1 sm:text-right">
+              <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Last Handoff</div>
+              <div className="text-pos-body">
+                {lastHandoff ? (
+                  <>
+                    <span className="font-mono">{new Date(lastHandoff.shiftDate).toLocaleString()}</span>
+                    <span className="ml-2 text-[var(--textMuted)]">({relativeTime(lastHandoff.shiftDate)})</span>
+                  </>
+                ) : <span className="text-[var(--textMuted)] italic">None yet</span>}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {error && (
+          <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>
+        )}
+        {queued && (
+          <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--warning)]">
+            Offline — saved locally. Will sync when online.
+          </div>
+        )}
+
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 3xl:max-w-[1600px] mx-auto w-full">
+          {/* Handoff card — unchanged */}
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex flex-col">
+            <CardHeader><CardTitle className="text-fluid-lg">Shift Handoff</CardTitle></CardHeader>
+            <CardContent className="space-y-3 flex-1">
+              <label htmlFor="handoff-content" className="sr-only">Handoff note</label>
+              <textarea
+                id="handoff-content"
+                value={handoffDraft.state.content}
+                onChange={(e) => handoffDraft.update({ content: e.target.value })}
+                rows={4}
+                autoCapitalize="sentences"
+                placeholder="Rain 4–6 PM, slow traffic. Customer Brian owes KSh 50."
+                className="w-full min-h-[120px] rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body text-[var(--textPrimary)] placeholder:text-[var(--textMuted)] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2"
+                disabled={busyHandoff || !handoffDraft.loaded}
+              />
+              <Button variant="primary" size="lg" onClick={addHandoff} loading={busyHandoff} disabled={!handoffDraft.state.content.trim() || !handoffDraft.loaded} className="w-full">
+                Save Handoff
+              </Button>
+              <div>
+                <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)] mb-2">Recent Handoffs</div>
+                <ul className="space-y-2 flex-1 overflow-y-auto">
+                  {handoffs.length === 0 && (
+                    <li className="text-pos-caption text-[var(--textMuted)] italic">No handoffs yet.</li>
+                  )}
+                  {handoffs.map((h) => {
+                    const isMine = me?.userId === h.attendantId;
+                    return (
+                      <li key={h.id} className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-pos-caption text-[var(--textMuted)]">{new Date(h.shiftDate).toLocaleString()}</div>
+                          <Badge variant={isMine ? 'mpesa' : 'muted'}>{isMine ? 'You' : 'Attendant'}</Badge>
+                        </div>
+                        <div className="text-pos-body whitespace-pre-wrap">{h.content}</div>
+                        <div className="flex justify-end">
+                          <Button variant="ghost" size="sm" onClick={() => void copyToClipboard(h.content)} aria-label="Copy handoff to clipboard">Copy</Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Role-scoped notes — unchanged */}
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex flex-col">
+            <CardHeader><CardTitle className="text-fluid-lg">Role-Scoped Notes</CardTitle></CardHeader>
+            {canWriteNotes && (
+              <div role="tablist" aria-label="Note scope" className="flex flex-wrap gap-2 px-4 pb-3 border-b border-[var(--border)]">
+                {availableScopes.map((s) => (
+                  <Button key={s.value} role="tab" aria-selected={effectiveScope === s.value} variant={effectiveScope === s.value ? 'primary' : 'outline'} size="sm" onClick={() => setActiveScope(s.value)}>
+                    {s.label}
+                  </Button>
+                ))}
+              </div>
+            )}
+            <CardContent className="space-y-3 flex-1">
+              {!canWriteNotes && (
+                <div className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-caption text-[var(--textMuted)]">
+                  Notes are restricted to admin and superadmin roles.
+                </div>
+              )}
+              {canWriteNotes && (
+                <>
+                  <label htmlFor="note-content" className="sr-only">Note for {effectiveScope}</label>
+                  <textarea
+                    id="note-content"
+                    value={noteDraft.state.content}
+                    onChange={(e) => noteDraft.update({ content: e.target.value })}
+                    rows={4}
+                    autoCapitalize="sentences"
+                    placeholder={effectiveScope === 'superadmin-private' ? 'Your eyes only: supplier contacts, payback targets, savings goals…' : effectiveScope === 'admin-private' ? 'Your eyes only: shift plans, targets, reminders…' : 'Visible to admins and superadmins…'}
+                    className="w-full min-h-[120px] rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body text-[var(--textPrimary)] placeholder:text-[var(--textMuted)] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2"
+                    disabled={busyNote || !noteDraft.loaded}
+                  />
+                  <Button variant="primary" size="lg" onClick={addNote} loading={busyNote} disabled={!noteDraft.state.content.trim() || !noteDraft.loaded} className="w-full">
+                    Save to {effectiveScope}
+                  </Button>
+                </>
+              )}
+              <div>
+                <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)] mb-2">{effectiveScope} · {visibleNotes.length} note{visibleNotes.length === 1 ? '' : 's'}</div>
+                <ul className="space-y-2 flex-1 overflow-y-auto">
+                  {visibleNotes.length === 0 && (
+                    <li className="text-pos-caption text-[var(--textMuted)] italic">No notes in this scope yet.</li>
+                  )}
+                  {visibleNotes.map((n) => {
+                    const isMine = n.authorId === me?.userId;
+                    return (
+                      <li key={n.id} className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-pos-caption text-[var(--textMuted)]">{new Date(n.createdAt).toLocaleString()}</div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="default">{n.roleScope}</Badge>
+                            {isMine && (
+                              <Button variant="ghost" size="sm" onClick={() => void deleteNote(n.id)} aria-label="Delete note" disabled={busyNote}>Delete</Button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-pos-body whitespace-pre-wrap">{n.content}</div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </CardContent>
+            <CardFooter className="pt-0">
+              <div className="text-pos-caption text-[var(--textMuted)]">Private notes are visible only to you. Public notes are visible to admins and superadmins.</div>
+            </CardFooter>
+          </Card>
+        </section>
+
+        {/* Users (managed players) — new section */}
+        {canManagePlayers ? (
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardHeader className="flex-row items-start justify-between gap-3">
+              <div>
+                <CardTitle className="text-fluid-lg">Users — managed players</CardTitle>
+                <p className="text-pos-caption text-[var(--textMuted)] mt-1">
+                  Accounts created by staff for walk-in players (no email, no Clerk). PIN is {PLAYER_PIN_LENGTH} digits — share it with the player at the counter.
+                </p>
+              </div>
+              <Button variant="primary" size="sm" onClick={() => setManagedQuery((q) => q)}>Refresh</Button>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="managed-search" className="sr-only">Search managed players</label>
+                <input
+                  id="managed-search"
+                  type="search"
+                  value={managedQuery}
+                  onChange={(e) => setManagedQuery(e.target.value)}
+                  placeholder="Search username…"
+                  className="flex-1 min-w-[200px] rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body"
+                />
+                <Badge variant="muted">{managed.length} player{managed.length === 1 ? '' : 's'}</Badge>
+              </div>
+
+              <ul className="divide-y divide-[var(--border)] rounded border border-[var(--border)]">
+                {managed.length === 0 && (
+                  <li className="px-3 py-4 text-pos-caption text-[var(--textMuted)] italic">No managed players yet.</li>
+                )}
+                {managed.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                    <div className="min-w-0">
+                      <div className="text-pos-body font-semibold text-[var(--textPrimary)] truncate">
+                        {p.username}
+                        {p.isMinor ? <Badge variant="muted" className="ms-2">Minor</Badge> : null}
+                      </div>
+                      <div className="text-pos-caption text-[var(--textMuted)]">
+                        Guardian: {p.guardianName ?? '—'} · {p.guardianPhone ?? '—'}
+                        {p.consentGivenAt ? <> · consent {new Date(p.consentGivenAt).toLocaleDateString()}</> : null}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Button variant="outline" size="sm" onClick={() => void resetManagedPin(p.id, p.username)} disabled={busyManaged}>Reset PIN</Button>
+                      {canDeletePlayers ? (
+                        <Button variant="destructive" size="sm" onClick={() => void deleteManaged(p.id)} disabled={busyManaged}>Deactivate</Button>
+                      ) : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        ) : null}
+      </div>
+    </TenantLayout>
+  );
+}
+=== navbar (FULL) ===
+=== ui TenantNavbar (FULL — if separate) ===
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useFocusInside, useHideOnScroll } from './useHideOnScroll';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useClerk } from '@clerk/nextjs';
+import {
+  Menu, X, Trophy, CalendarDays, Gamepad2,
+  HelpCircle, Activity, Bell, Search, FileText, Users,
+  Shield, Swords, QrCode, Gift, BookOpen, AlertTriangle,
+  Briefcase, MessageSquare, PlusCircle, CheckCircle, Wallet,
+  Ellipsis, ChevronDown,
+} from 'lucide-react';
+import { Button } from '../button';
+import { GalenaXPLogo } from '../logo';
+import { NotificationModal } from './NotificationModal';
+import { AccountMenuModal } from './AccountMenuModal';
+import { TeamSwitcherModal } from './TeamSwitcherModal';
+
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+type AuthStatus = 'loading' | 'authenticated' | 'anonymous' | 'error';
+
+interface NavLink {
+  href: string;
+  label: string;
+  panelLabel?: string;
+  icon: React.ElementType;
+  roles: Role[];
+}
+interface PanelLink { href: string; label: string; icon: React.ElementType; roles: Role[]; }
+
+const PRIMARY_LINKS: NavLink[] = [
+  { href: '/teams', label: 'Teams', panelLabel: 'Teams and Training', icon: Users, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/sessions', label: 'Sessions', icon: Gamepad2, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/bookings', label: 'Bookings', icon: CalendarDays, roles: ['player', 'admin', 'superadmin'] },
+  { href: '/status', label: 'Status', icon: Activity, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/offers', label: 'Pricing', icon: Wallet, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/leaderboard', label: 'Leaderboard', icon: Trophy, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/tournaments', label: 'Tournaments', icon: Swords, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+];
+
+const PRIMARY_INLINE_MD_LIMIT = 5;
+
+const PLAYER_ACTIONS: PanelLink[] = [
+  { href: '/matches', label: 'My Matches', icon: Swords, roles: ['player', 'admin', 'superadmin'] },
+  { href: '/tournaments/register', label: 'Register Tournament', icon: Trophy, roles: ['player', 'admin', 'superadmin'] },
+  { href: '/request-training', label: 'Request Training', icon: BookOpen, roles: ['player', 'admin', 'superadmin'] },
+  { href: '/organize-match', label: 'Organize Match', icon: PlusCircle, roles: ['player', 'admin', 'superadmin'] },
+  { href: '/tag-player', label: 'Tag a Player', icon: Users, roles: ['player', 'admin', 'superadmin'] },
+  { href: '/scan', label: 'Scan QR Code', icon: QrCode, roles: ['attendant', 'admin', 'superadmin'] },
+];
+
+const WORKSPACE: PanelLink[] = [
+  { href: '/dashboard', label: 'Dashboard', icon: Activity, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/notes', label: 'Notes', icon: FileText, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/inbox', label: 'Inbox', icon: MessageSquare, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/messages', label: 'Messages', icon: MessageSquare, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/notifications', label: 'Notifications', icon: Bell, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/wallet', label: 'Wallet & Payments', icon: Wallet, roles: ['player', 'admin', 'superadmin'] },
+  { href: '/leaderboard', label: 'Leaderboard', icon: Trophy, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+];
+
+const ADMIN_ITEMS: PanelLink[] = [
+  { href: '/ledger', label: 'Ledger', icon: Gamepad2, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/reconcile', label: 'Reconcile', icon: CheckCircle, roles: ['admin', 'superadmin'] },
+  { href: '/users', label: 'User Management', icon: Users, roles: ['admin', 'superadmin'] },
+  { href: '/status-board', label: 'Status Board', icon: Activity, roles: ['admin', 'superadmin'] },
+  { href: '/ideas', label: 'Ideas Lab', icon: Gift, roles: ['admin', 'superadmin'] },
+  { href: '/referrals', label: 'Referrals', icon: Users, roles: ['admin', 'superadmin'] },
+  { href: '/jobs', label: 'Jobs', icon: Briefcase, roles: ['admin', 'superadmin'] },
+  { href: '/errors', label: 'Error Logs', icon: AlertTriangle, roles: ['admin', 'superadmin'] },
+];
+
+const SUPPORT_LEGAL: PanelLink[] = [
+  { href: '/helpdesk', label: 'Helpdesk', icon: HelpCircle, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/contact', label: 'Contact Us', icon: MessageSquare, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/refer', label: 'Refer a Friend', icon: Users, roles: ['player', 'admin', 'superadmin'] },
+  { href: '/community', label: 'Community', icon: Users, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/education', label: 'Education', icon: BookOpen, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/docs', label: 'Documentation', icon: FileText, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/faqs', label: 'FAQs', icon: HelpCircle, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/legal/terms', label: 'Terms', icon: Shield, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/legal/privacy', label: 'Privacy', icon: Shield, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/legal/refund', label: 'Refund Policy', icon: Shield, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+];
+
+const ROLE_LABEL: Record<Role, string> = {
+  player: 'Player',
+  attendant: 'Attendant',
+  admin: 'Admin',
+  superadmin: 'Superadmin',
+};
+
+const NAV_LINK_CLASS =
+  'relative inline-flex min-h-[44px] items-center rounded-md px-2 text-fluid-sm font-medium transition-colors ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] ' +
+  'after:absolute after:left-2 after:right-2 after:-bottom-[2px] after:h-[2px] ' +
+  'after:origin-left after:scale-x-0 after:bg-[hsl(var(--primary))] after:transition-transform after:duration-200 ' +
+  'hover:bg-[hsl(var(--secondary))] hover:after:scale-x-100';
+
+const NAV_LINK_ACTIVE = 'text-[hsl(var(--primary))] after:scale-x-100';
+const NAV_LINK_IDLE = 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]';
+
+export function TenantNavbar() {
+  const [role, setRole] = useState<Role | null>(null);
+  const [authStatus, setAuthStatus] = useState<AuthStatus>('loading');
+  const [impersonatingSuper, setImpersonatingSuper] = useState(false);
+  const [username, setUsername] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [teamSwitcherOpen, setTeamSwitcherOpen] = useState(false);
+  const { signOut } = useClerk();
+  const pathname = usePathname();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const notifTriggerRef = useRef<HTMLButtonElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
+  const teamTriggerRef = useRef<HTMLButtonElement>(null);
+  const focusInside = useFocusInside(headerRef);
+  const hidden = useHideOnScroll(64, isMobileMenuOpen || focusInside || notifOpen || accountOpen || teamSwitcherOpen);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/proxy/iam/me', { method: 'POST', credentials: 'same-origin' });
+        if (active && res.status === 401) {
+          setAuthStatus('anonymous');
+          setRole(null);
+          return;
+        }
+        if (!res.ok) {
+          if (active) setAuthStatus('anonymous');
+          return;
+        }
+        const json = (await res.json()) as {
+          role?: Role;
+          email?: string;
+          username?: string;
+          impersonatingSuper?: boolean;
+        };
+        if (active) {
+          if (json.role) {
+            setRole(json.role);
+            setAuthStatus('authenticated');
+          } else {
+            setRole(null);
+            setAuthStatus('anonymous');
+          }
+          setImpersonatingSuper(json.impersonatingSuper === true);
+          setUsername(json.username || json.email?.split('@')[0] || 'undefined');
+          setEmail(json.email || '');
+        }
+      } catch {
+        if (active) setAuthStatus('anonymous');
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => { setIsMobileMenuOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setIsMobileMenuOpen(false); return; }
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const focusables = panelRef.current.querySelectorAll<HTMLElement>(
+        'a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!first || !last) return;
+      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    };
+    const prevFocus = document.activeElement as HTMLElement | null;
+    document.addEventListener('keydown', onKey);
+    panelRef.current?.querySelector<HTMLElement>('input, button, a')?.focus();
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      prevFocus?.focus?.();
+    };
+  }, [isMobileMenuOpen]);
+
+  const handleSignOut = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_CACHES' });
+      }
+      await new Promise<void>((resolve) => {
+        try {
+          const req = indexedDB.deleteDatabase('galena-xp-offline');
+          req.onsuccess = req.onerror = req.onblocked = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    } catch { /* ignore */ }
+    try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { /* ignore */ }
+    try { await signOut({ redirectUrl: '/login' }); } catch { /* ignore */ }
+    window.location.href = '/login';
+  };
+
+  const handleSwitchRole = async (next: Role) => {
+    if (switching || next === role) return;
+    setSwitching(true);
+    setSwitchError(null);
+    try {
+      const res = await fetch('/api/auth/switch-role', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: next }),
+      });
+      if (!res.ok) {
+        setSwitchError('Failed to switch role');
+        return;
+      }
+      window.location.reload();
+    } catch {
+      setSwitchError('Failed to switch role');
+    } finally {
+      setSwitching(false);
+    }
+  };
+
+  const visiblePrimary = PRIMARY_LINKS.filter(l => !role || l.roles.includes(role));
+  const primaryInlineMid = visiblePrimary.slice(0, PRIMARY_INLINE_MD_LIMIT);
+
+  const showSwitcher = role === 'superadmin' || impersonatingSuper;
+  const usernameDisplay = username || email.split('@')[0] || '';
+  const isAuthenticated = authStatus === 'authenticated';
+
+  const renderPanelLink = (l: PanelLink) => {
+    const isActive = pathname === l.href || (l.href !== '/' && pathname.startsWith(l.href));
+    return (
+      <Link
+        key={l.href}
+        href={l.href}
+        onClick={() => setIsMobileMenuOpen(false)}
+        aria-current={isActive ? 'page' : undefined}
+        className={[
+          'group relative flex items-center gap-3 rounded-md p-2 pl-3 transition-colors',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
+          isActive
+            ? 'bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))]'
+            : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))]',
+        ].join(' ')}
+      >
+        <span
+          aria-hidden
+          className={[
+            'absolute left-0 top-1 bottom-1 w-[3px] rounded-full transition-colors',
+            isActive
+              ? 'bg-[hsl(var(--primary))]'
+              : 'bg-transparent group-hover:bg-[hsl(var(--primary))]/60',
+          ].join(' ')}
+        />
+        <l.icon className="h-4 w-4" />
+        <span className="text-fluid-sm">{l.label}</span>
+      </Link>
+    );
+  };
+
+  return (
+    <>
+      <header
+        ref={headerRef}
+        className={[
+          'sticky top-0 z-40 w-full border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur-md',
+          'transition-transform duration-200 ease-out',
+          'motion-reduce:transition-none',
+          hidden ? '-translate-y-full' : 'translate-y-0',
+        ].join(' ')}
+      >
+        <div className="w-full px-4 sm:px-6 lg:px-8 3xl:px-12 flex items-center justify-between h-16 gap-4">
+          <Link href="/" className="flex items-center" aria-label="Galena XP home">
+            <GalenaXPLogo className="text-fluid-xl" />
+          </Link>
+
+          <nav className="hidden md:flex xl:hidden items-center gap-1" aria-label="Main">
+            {primaryInlineMid.map((l) => {
+              const isActive = pathname === l.href;
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={[NAV_LINK_CLASS, isActive ? NAV_LINK_ACTIVE : NAV_LINK_IDLE].join(' ')}
+                >
+                  {l.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <nav className="hidden xl:flex items-center gap-1" aria-label="Main">
+            {visiblePrimary.map((l) => {
+              const isActive = pathname === l.href;
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={[NAV_LINK_CLASS, isActive ? NAV_LINK_ACTIVE : NAV_LINK_IDLE].join(' ')}
+                >
+                  {l.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="flex items-center gap-2 sm:gap-4">
+            <button
+              type="button"
+              onClick={() => setNotifOpen(true)}
+              aria-label="Notifications"
+              className="p-2 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
+            >
+              <Bell className="h-5 w-5" />
+            </button>
+
+            <Link href="/settings" className="hidden sm:flex items-center gap-2 p-1 rounded-full hover:bg-[hsl(var(--secondary))]" aria-label="Settings">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[hsl(var(--primary))]/20 text-[hsl(var(--primary))]">
+                <Users className="h-4 w-4" />
+              </div>
+            </Link>
+
+            {role === 'player' && (
+              <Link href="/bookings" className="hidden sm:block">
+                <Button size="sm" className="font-semibold">Book Session</Button>
+              </Link>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="tenant-nav-panel"
+              aria-label="Open navigation panel"
+              className="p-2 rounded-md hover:bg-[hsl(var(--secondary))]"
+            >
+              <Menu className="h-6 w-6" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {isMobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" id="tenant-nav-panel" aria-label="Navigation panel">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsMobileMenuOpen(false)} />
+
+          <div ref={panelRef} className="relative w-full max-w-[380px] h-full bg-[hsl(var(--background))] shadow-2xl flex flex-col">
+            <div className="p-4 border-b border-[hsl(var(--border))] flex items-center justify-between">
+              <h2 className="text-fluid-lg font-semibold text-[hsl(var(--foreground))]">Navigation</h2>
+              <button
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="p-2 hover:bg-[hsl(var(--secondary))] rounded-md focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                aria-label="Close navigation panel"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-4 border-b border-[hsl(var(--border))]">
+              <div className="flex items-start gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--primary))]/20 text-[hsl(var(--primary))] text-fluid-base font-bold">
+                  {(username || 'G').charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-fluid-sm font-semibold text-[hsl(var(--foreground))] truncate">
+                    {isAuthenticated ? username || 'Guest' : 'Guest'}
+                  </div>
+                  <div className="text-fluid-xs text-[hsl(var(--muted-foreground))] truncate">
+                    {isAuthenticated ? email || 'not signed in' : 'not signed in'}
+                  </div>
+                  {isAuthenticated ? (
+                    <button
+                      ref={teamTriggerRef}
+                      type="button"
+                      onClick={() => setTeamSwitcherOpen(true)}
+                      aria-haspopup="dialog"
+                      aria-expanded={teamSwitcherOpen}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] px-2.5 py-1 text-fluid-xs font-medium uppercase tracking-wider text-[hsl(var(--foreground))] hover:bg-[hsl(var(--secondary))]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                    >
+                      {role ? ROLE_LABEL[role] : 'Guest'}
+                      <ChevronDown className="h-3 w-3" aria-hidden />
+                    </button>
+                  ) : (
+                    <span className="mt-2 inline-flex items-center rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] px-2.5 py-1 text-fluid-xs font-medium uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+                      Guest
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="px-4 py-3 border-b border-[hsl(var(--border))]">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[hsl(var(--muted-foreground))]" />
+                <input
+                  type="text"
+                  placeholder="Search navigation..."
+                  className="w-full h-10 pl-9 pr-9 rounded-md bg-[hsl(var(--background))] border border-[hsl(var(--border))] text-fluid-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-fluid-xs text-[hsl(var(--muted-foreground))] border border-[hsl(var(--border))] rounded px-1">
+                  /
+                </span>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-6">
+              <div className="space-y-1">
+                <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Navigation</h4>
+                {visiblePrimary.map(l => {
+                  const isActive = pathname === l.href;
+                  return (
+                    <Link
+                      key={l.href}
+                      href={l.href}
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={[
+                        'group relative flex items-center gap-3 rounded-md p-2 pl-3 transition-colors',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]',
+                        isActive
+                          ? 'bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))]'
+                          : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))]',
+                      ].join(' ')}
+                    >
+                      <span
+                        aria-hidden
+                        className={[
+                          'absolute left-0 top-1 bottom-1 w-[3px] rounded-full transition-colors',
+                          isActive
+                            ? 'bg-[hsl(var(--primary))]'
+                            : 'bg-transparent group-hover:bg-[hsl(var(--primary))]/60',
+                        ].join(' ')}
+                      />
+                      <l.icon className="h-4 w-4" />
+                      <span className="text-fluid-sm">{l.panelLabel ?? l.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
+                <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Player Actions</h4>
+                {PLAYER_ACTIONS.filter(l => !role || l.roles.includes(role)).map(renderPanelLink)}
+              </div>
+
+              <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
+                <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Workspace</h4>
+                {WORKSPACE.filter(l => !role || l.roles.includes(role)).map(renderPanelLink)}
+              </div>
+
+              {(role === 'admin' || role === 'superadmin' || role === 'attendant') && (
+                <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
+                  <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--primary))]">Admin Panel</h4>
+                  {ADMIN_ITEMS.filter(l => !role || l.roles.includes(role)).map(renderPanelLink)}
+                </div>
+              )}
+
+              <div className="space-y-1 border-t border-[hsl(var(--border))]/60 pt-6">
+                <h4 className="px-2 text-fluid-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Support & Legal</h4>
+                {SUPPORT_LEGAL.filter(l => !role || l.roles.includes(role)).map(renderPanelLink)}
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[hsl(var(--border))] px-3 py-3 bg-[hsl(var(--background))]">
+              {isAuthenticated ? (
+                <>
+                  <p
+                    className="min-w-0 flex-1 truncate px-1 text-fluid-sm font-medium text-[hsl(var(--foreground))]"
+                    title={usernameDisplay}
+                  >
+                    {usernameDisplay}
+                  </p>
+                  <button
+                    ref={accountTriggerRef}
+                    type="button"
+                    onClick={() => setAccountOpen(true)}
+                    aria-haspopup="dialog"
+                    aria-expanded={accountOpen}
+                    aria-label="Open account menu"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                  >
+                    <Ellipsis className="h-4 w-4" aria-hidden />
+                  </button>
+                  <button
+                    ref={notifTriggerRef}
+                    type="button"
+                    onClick={() => setNotifOpen(true)}
+                    aria-haspopup="dialog"
+                    aria-expanded={notifOpen}
+                    aria-label="Open notifications"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                  >
+                    <Bell className="h-4 w-4" aria-hidden />
+                  </button>
+                </>
+              ) : authStatus === 'loading' ? (
+                <div className="h-9 w-full animate-pulse rounded-md bg-[hsl(var(--secondary))]/40" aria-hidden />
+              ) : (
+                <Link
+                  href="/login"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md bg-[hsl(var(--primary))] px-4 py-2 text-fluid-sm font-semibold text-[hsl(var(--primary-foreground))] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+                >
+                  Sign in
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isAuthenticated ? (
+        <>
+          <NotificationModal
+            open={notifOpen}
+            onClose={() => setNotifOpen(false)}
+            returnFocusRef={notifTriggerRef}
+          />
+          <AccountMenuModal
+            open={accountOpen}
+            onClose={() => setAccountOpen(false)}
+            user={
+              role
+                ? { role, email: email || undefined, username: username || undefined }
+                : null
+            }
+            onLogout={handleSignOut}
+            returnFocusRef={accountTriggerRef}
+          />
+          <TeamSwitcherModal
+            open={teamSwitcherOpen}
+            onClose={() => setTeamSwitcherOpen(false)}
+            user={
+              role
+                ? { role, email: email || undefined, username: username || undefined }
+                : null
+            }
+            showRoleSwitcher={showSwitcher}
+            onSwitchRole={handleSwitchRole}
+            switchingRole={switching}
+            roleSwitchError={switchError}
+            returnFocusRef={teamTriggerRef}
+          />
+        </>
+      ) : null}
+    </>
+  );
+}
+=== dashboard layout (FULL) ===
+import type { ReactNode } from 'react';
+import { FullscreenProvider } from '@/providers/FullscreenProvider';
+
+export default function DashboardLayout({ children }: { children: ReactNode }) {
+  return <FullscreenProvider>{children}</FullscreenProvider>;
+}
+=== roleHome (FULL) ===
+import type { Role } from '@galena-xp/shared';
+
+/**
+ * Single source of truth for post-login destination per role.
+ * Used by the unified /login form and by server-side redirects.
+ */
+export const roleHome: Record<Role, string> = {
+  player: '/leaderboard',
+  attendant: '/ledger',
+  admin: '/ledger',
+  superadmin: '/ledger',
+};
+=== current useCurrentUser + any role/perm helper (FULL) ===
+'use client';
+
+import { useEffect, useState } from 'react';
+import { createApiClient } from '@/lib/api/client';
+
+export type CurrentUser = {
+  userId: string;
+  role: 'player' | 'attendant' | 'admin' | 'superadmin';
+  email?: string;
+  username?: string;
+};
+
+export type CurrentUserStatus = 'loading' | 'authenticated' | 'anonymous' | 'error';
+
+export function useCurrentUser(): {
+  user: (CurrentUser & { id: string }) | null;
+  status: CurrentUserStatus;
+  error: string | null;
+} {
+  const [user, setUser] = useState<(CurrentUser & { id: string }) | null>(null);
+  const [status, setStatus] = useState<CurrentUserStatus>('loading');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const client = createApiClient();
+        const { data, error: apiErr, response } = await client.POST('/api/v1/iam/me');
+        if (cancelled) return;
+        if (response.status === 401) {
+          setUser(null);
+          setStatus('anonymous');
+          setError(null);
+          return;
+        }
+        if (apiErr || !response.ok) {
+          setUser(null);
+          setStatus('error');
+          setError('Could not resolve your session.');
+          return;
+        }
+        if (data && 'role' in data && 'userId' in data) {
+          const u = data as CurrentUser;
+          setUser({ ...u, id: u.userId });
+          setStatus('authenticated');
+          setError(null);
+        } else {
+          setUser(null);
+          setStatus('anonymous');
+          setError(null);
+        }
+      } catch {
+        if (!cancelled) {
+          setUser(null);
+          setStatus('error');
+          setError('Could not resolve your session.');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return { user, status, error };
+}
+apps/web/components/messages/ConversationDetailsPanel.tsx:67:  const isOwner = myMembership?.role === 'OWNER';
+apps/web/components/messages/ConversationDetailsPanel.tsx:68:  const isAdmin = myMembership?.role === 'ADMIN';
+apps/web/components/messages/ConversationDetailsPanel.tsx:69:  const canManageMembers = isOwner || isAdmin;
+apps/web/components/messages/ConversationDetailsPanel.tsx:218:                  {canManageMembers ? (
+apps/web/components/messages/ConversationDetailsPanel.tsx:329:                                {canManageMembers ? (
+apps/web/components/messages/ConversationDetailsPanel.tsx:345:                                    {isOwner && m.role === 'ADMIN' ? (
+apps/web/components/app/notes/NotesPageClient.tsx:123:        user.role === 'admin' ||
+apps/web/components/app/notes/NotesPageClient.tsx:124:        user.role === 'superadmin'));
+=== players controller (FULL, post-unified-login) ===
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { PlayersService } from './players.service';
+import { AdminJwtGuard } from '../iam/admin-jwt.guard';
+import { RolesGuard, RequireRoles } from '../iam/roles.guard';
+import {
+  CreatePlayerBody,
+  CreateManagedPlayerBody,
+  UpdateManagedPlayerBody,
+  ResetPlayerPinBody,
+  ClaimManagedPlayerBody,
+  PlayerSearchResponse,
+  LeaderboardEntryResponse,
+  PlayerResponse,
+} from './players.dto';
+import {
+  createManagedPlayerSchema,
+  updateManagedPlayerSchema,
+  resetPlayerPinSchema,
+  claimManagedPlayerSchema,
+} from '@galena-xp/shared';
+
+const createPlayerSchema = z.object({
+  clerkUserId: z.string().min(1),
+  email: z.string().email(),
+  username: z.string().min(3).max(30),
+  instagramHandle: z.string().max(50).optional(),
+});
+
+@ApiTags('players')
+@Controller('players')
+export class PlayersController {
+  constructor(private readonly players: PlayersService) {}
+
+  @Post()
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('admin', 'superadmin')
+  @ApiBody({ type: CreatePlayerBody })
+  @ApiResponse({ status: 201, type: PlayerResponse })
+  create(@Body() body: unknown): Promise<PlayerResponse> {
+    return this.players.createFromClerk(createPlayerSchema.parse(body)) as unknown as Promise<PlayerResponse>;
+  }
+
+  @Get('search')
+  @UseGuards(AdminJwtGuard)
+  @ApiQuery({ name: 'q', required: false, type: String })
+  @ApiResponse({ status: 200, type: PlayerSearchResponse, isArray: true })
+  search(@Query('q') q: string): Promise<PlayerSearchResponse[]> {
+    return this.players.searchByUsername(q ?? '') as unknown as Promise<PlayerSearchResponse[]>;
+  }
+
+  @Get('leaderboard')
+  @ApiResponse({ status: 200, type: LeaderboardEntryResponse, isArray: true })
+  leaderboard(): Promise<LeaderboardEntryResponse[]> {
+    return this.players.leaderboard() as unknown as Promise<LeaderboardEntryResponse[]>;
+  }
+
+  @Get(':id/matches')
+  @ApiResponse({ status: 200, isArray: true })
+  recent(@Param('id') id: string): Promise<unknown[]> {
+    return this.players.recentMatches(id) as unknown as Promise<unknown[]>;
+  }
+
+  // ─── Managed players (staff-only) ────────────────────────────────────────
+
+  @Post('managed')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiBody({ type: CreateManagedPlayerBody })
+  createManaged(@Body() body: unknown) {
+    const parsed = createManagedPlayerSchema.parse(body);
+    return this.players.createManaged(parsed);
+  }
+
+  @Get('managed')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiQuery({ name: 'q', required: false, type: String })
+  listManaged(@Query('q') q?: string) {
+    return this.players.listManaged(q ?? '');
+  }
+
+  @Get()
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiQuery({ name: 'q', required: false, type: String })
+  listAll(@Query('q') q?: string) {
+    return this.players.listAll(q ?? '');
+  }
+
+  @Patch('managed/:id')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiBody({ type: UpdateManagedPlayerBody })
+  updateManaged(@Param('id') id: string, @Body() body: unknown) {
+    const parsed = updateManagedPlayerSchema.parse(body);
+    return this.players.updateManaged(id, parsed);
+  }
+
+  @Post('managed/:id/reset-pin')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiBody({ type: ResetPlayerPinBody })
+  resetPin(@Param('id') id: string, @Body() body: unknown) {
+    const parsed = resetPlayerPinSchema.parse(body);
+    return this.players.resetPin(id, parsed.pin);
+  }
+
+  @Delete('managed/:id')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('admin', 'superadmin')
+  softDeleteManaged(@Param('id') id: string) {
+    return this.players.softDeleteManaged(id);
+  }
+
+  @Post('managed/:id/claim')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('admin', 'superadmin')
+  @ApiBody({ type: ClaimManagedPlayerBody })
+  claim(@Param('id') id: string, @Body() body: unknown) {
+    const parsed = claimManagedPlayerSchema.parse(body);
+    return this.players.claim(id, parsed.clerkUserId, parsed.email);
+  }
+}
+=== players service (FULL, post-unified-login) ===
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { prisma } from '@galena-xp/database';
+import { hash as argonHash, verify as argonVerify } from 'argon2';
+
+const PILOT_TENANT_ID = 'galena-xp-pilot';
+
+const ARGON_OPTS = { type: 2 /* argon2id */, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
+
+@Injectable()
+export class PlayersService {
+  async createFromClerk(input: { clerkUserId: string; email: string; username: string; phone?: string; instagramHandle?: string }) {
+    const existing = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, OR: [{ clerkUserId: input.clerkUserId }, { username: input.username }] },
+    });
+    if (existing) throw new ConflictException('Player already exists');
+
+    return prisma.player.create({
+      data: { tenantId: PILOT_TENANT_ID, ...input },
+    });
+  }
+
+  // ─── Managed players (staff-provisioned, no Clerk / no email) ────────────
+
+  async createManaged(input: {
+    username: string;
+    pin: string;
+    guardianName: string;
+    guardianPhone: string;
+    consentMethod: string;
+    isMinor: boolean;
+    instagramHandle?: string;
+  }) {
+    const existing = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, username: input.username },
+      select: { id: true },
+    });
+    if (existing) throw new ConflictException('Username already taken');
+
+    const pinHash = await argonHash(input.pin, ARGON_OPTS);
+
+    return prisma.player.create({
+      data: {
+        tenantId: PILOT_TENANT_ID,
+        clerkUserId: null,
+        email: null,
+        username: input.username,
+        instagramHandle: input.instagramHandle ?? null,
+        isManaged: true,
+        guardianName: input.guardianName,
+        guardianPhone: input.guardianPhone,
+        consentGivenAt: new Date(),
+        consentMethod: input.consentMethod,
+        isMinor: input.isMinor,
+        pinHash,
+      },
+    });
+  }
+
+  async listManaged(query: string, limit = 50) {
+    return prisma.player.findMany({
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        isManaged: true,
+        deletedAt: null,
+        ...(query ? { username: { contains: query, mode: 'insensitive' as const } } : {}),
+      },
+      take: limit,
+      orderBy: { username: 'asc' },
+      select: {
+        id: true,
+        username: true,
+        instagramHandle: true,
+        guardianName: true,
+        guardianPhone: true,
+        consentGivenAt: true,
+        consentMethod: true,
+        isMinor: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  async listAll(query: string, limit = 100) {
+    return prisma.player.findMany({
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        deletedAt: null,
+        ...(query ? { username: { contains: query, mode: 'insensitive' as const } } : {}),
+      },
+      take: limit,
+      orderBy: { username: 'asc' },
+      select: {
+        id: true,
+        username: true,
+        email: true,
+        clerkUserId: true,
+        isManaged: true,
+        guardianName: true,
+        guardianPhone: true,
+        consentGivenAt: true,
+        consentMethod: true,
+        isMinor: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  async updateManaged(id: string, input: {
+    username?: string;
+    guardianName?: string;
+    guardianPhone?: string;
+    isMinor?: boolean;
+    instagramHandle?: string;
+  }) {
+    const player = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id, isManaged: true, deletedAt: null },
+      select: { id: true },
+    });
+    if (!player) throw new NotFoundException('Managed player not found');
+
+    if (input.username) {
+      const clash = await prisma.player.findFirst({
+        where: { tenantId: PILOT_TENANT_ID, username: input.username, id: { not: id } },
+        select: { id: true },
+      });
+      if (clash) throw new ConflictException('Username already taken');
+    }
+
+    return prisma.player.update({
+      where: { id },
+      data: {
+        ...(input.username !== undefined ? { username: input.username } : {}),
+        ...(input.guardianName !== undefined ? { guardianName: input.guardianName } : {}),
+        ...(input.guardianPhone !== undefined ? { guardianPhone: input.guardianPhone } : {}),
+        ...(input.isMinor !== undefined ? { isMinor: input.isMinor } : {}),
+        ...(input.instagramHandle !== undefined ? { instagramHandle: input.instagramHandle } : {}),
+      },
+    });
+  }
+
+  async resetPin(id: string, pin: string) {
+    const player = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id, isManaged: true, deletedAt: null },
+      select: { id: true },
+    });
+    if (!player) throw new NotFoundException('Managed player not found');
+    const pinHash = await argonHash(pin, ARGON_OPTS);
+    await prisma.player.update({
+      where: { id },
+      data: { pinHash, pinFailedAttempts: 0, pinLockedUntil: null },
+    });
+    return { ok: true };
+  }
+
+  async softDeleteManaged(id: string) {
+    const player = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id, isManaged: true, deletedAt: null },
+      select: { id: true },
+    });
+    if (!player) throw new NotFoundException('Managed player not found');
+    await prisma.player.update({ where: { id }, data: { deletedAt: new Date() } });
+    return { ok: true };
+  }
+
+  async claim(id: string, clerkUserId: string, email: string) {
+    const player = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id, isManaged: true, deletedAt: null },
+      select: { id: true },
+    });
+    if (!player) throw new NotFoundException('Managed player not found');
+    const clash = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, clerkUserId, id: { not: id } },
+      select: { id: true },
+    });
+    if (clash) throw new ConflictException('Clerk user already linked to another player');
+    return prisma.player.update({
+      where: { id },
+      data: { clerkUserId, email, isManaged: false },
+    });
+  }
+
+  // ─── Player PIN login ─────────────────────────────────────────────────────
+
+  async playerPinLogin(username: string, pin: string) {
+    const player = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, username, isManaged: true, deletedAt: null },
+    });
+    if (!player || !player.pinHash) throw new Error('INVALID_PIN');
+
+    const now = new Date();
+    if (player.pinLockedUntil && player.pinLockedUntil > now) throw new Error('LOCKED');
+
+    const clear = { pinFailedAttempts: 0, pinLockedUntil: null };
+    const lock = { pinLockedUntil: new Date(now.getTime() + 15 * 60_000) };
+    if (player.pinLockedUntil) {
+      await prisma.player.update({ where: { id: player.id }, data: clear });
+    }
+    const { pinFailedAttempts } = await prisma.player.update({
+      where: { id: player.id },
+      data: { pinFailedAttempts: { increment: 1 } },
+      select: { pinFailedAttempts: true },
+    });
+    const valid = pinFailedAttempts <= 10 && (await argonVerify(player.pinHash, pin).catch(() => false));
+    if (!valid) {
+      if (pinFailedAttempts >= 10) await prisma.player.update({ where: { id: player.id }, data: lock });
+      throw new Error('INVALID_PIN');
+    }
+    await prisma.player.update({ where: { id: player.id }, data: clear });
+    return player;
+  }
+
+  // ─── Reads (unchanged shape) ──────────────────────────────────────────────
+
+  async getByClerkId(clerkUserId: string) {
+    const player = await prisma.player.findFirst({ where: { tenantId: PILOT_TENANT_ID, clerkUserId } });
+    if (!player) throw new NotFoundException('Player not found');
+    return player;
+  }
+
+  async searchByUsername(query: string, limit = 20) {
+    return prisma.player.findMany({
+      where: { tenantId: PILOT_TENANT_ID, username: { contains: query, mode: 'insensitive' }, deletedAt: null },
+      take: limit,
+      orderBy: { username: 'asc' },
+      select: { id: true, username: true, instagramHandle: true, createdAt: true },
+    });
+  }
+
+  async leaderboard(limit = 5) {
+    const players = await prisma.player.findMany({
+      where: { tenantId: PILOT_TENANT_ID, deletedAt: null },
+      select: { id: true, username: true },
+    });
+
+    const withStats = await Promise.all(
+      players.map(async (p) => {
+        const [winsAsP1, winsAsP2, lossesAsP1, lossesAsP2, drawsAsP1, drawsAsP2] =
+          await Promise.all([
+            prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p1win', player1Id: p.id } }),
+            prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p2win', player2Id: p.id } }),
+            prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p2win', player1Id: p.id } }),
+            prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p1win', player2Id: p.id } }),
+            prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'draw', player1Id: p.id } }),
+            prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'draw', player2Id: p.id } }),
+          ]);
+        const wins = winsAsP1 + winsAsP2;
+        const losses = lossesAsP1 + lossesAsP2;
+        const draws = drawsAsP1 + drawsAsP2;
+        return { ...p, wins, losses, draws, total: wins + losses + draws };
+      }),
+    );
+
+    return withStats
+      .filter((p) => p.total > 0)
+      .sort((a, b) => {
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        return b.total - a.total;
+      })
+      .slice(0, limit);
+  }
+
+  async recentMatches(playerId: string, limit = 5) {
+    return prisma.match.findMany({
+      where: { tenantId: PILOT_TENANT_ID, OR: [{ player1Id: playerId }, { player2Id: playerId }] },
+      orderBy: { playedAt: 'desc' },
+      take: limit,
+      include: { player1: { select: { id: true, username: true } }, player2: { select: { id: true, username: true } } },
+    });
+  }
+}
+=== players dto (FULL) ===
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class CreatePlayerBody {
+  @ApiProperty() clerkUserId!: string;
+  @ApiProperty({ format: 'email' }) email!: string;
+  @ApiProperty({ example: 'player_one' }) username!: string;
+  @ApiPropertyOptional() instagramHandle?: string;
+}
+
+export class CreateManagedPlayerBody {
+  @ApiProperty({ example: 'brian_k' }) username!: string;
+  @ApiProperty({ example: '4128', description: '4-digit PIN (see PLAYER_PIN_LENGTH)' }) pin!: string;
+  @ApiProperty({ example: 'Jane K.' }) guardianName!: string;
+  @ApiProperty({ example: '+254712345678' }) guardianPhone!: string;
+  @ApiProperty({ example: true, description: 'Must be true — guardian consent given' }) consentGiven!: true;
+  @ApiPropertyOptional({ example: 'verbal at counter, witnessed by attendant' }) consentMethod?: string;
+  @ApiPropertyOptional({ example: true }) isMinor?: boolean;
+  @ApiPropertyOptional() instagramHandle?: string;
+}
+
+export class UpdateManagedPlayerBody {
+  @ApiPropertyOptional() username?: string;
+  @ApiPropertyOptional() guardianName?: string;
+  @ApiPropertyOptional() guardianPhone?: string;
+  @ApiPropertyOptional() isMinor?: boolean;
+  @ApiPropertyOptional() instagramHandle?: string;
+}
+
+export class ResetPlayerPinBody {
+  @ApiProperty({ example: '4128' }) pin!: string;
+}
+
+export class ClaimManagedPlayerBody {
+  @ApiProperty() clerkUserId!: string;
+  @ApiProperty({ format: 'email' }) email!: string;
+}
+
+export class PlayerLoginBody {
+  @ApiProperty({ example: 'brian_k' }) username!: string;
+  @ApiProperty({ example: '4128' }) pin!: string;
+}
+
+export class PlayerSearchResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() username!: string;
+  @ApiProperty({ nullable: true, type: String }) instagramHandle!: string | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+}
+
+export class LeaderboardEntryResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() username!: string;
+  @ApiProperty() wins!: number;
+  @ApiProperty() losses!: number;
+  @ApiProperty() draws!: number;
+  @ApiProperty() total!: number;
+}
+
+export class PlayerResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() tenantId!: string;
+  @ApiProperty({ nullable: true, type: String }) clerkUserId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) email!: string | null;
+  @ApiProperty() username!: string;
+  @ApiProperty({ nullable: true, type: String }) instagramHandle!: string | null;
+  @ApiProperty() isManaged!: boolean;
+  @ApiProperty({ nullable: true, type: String }) guardianName!: string | null;
+  @ApiProperty({ nullable: true, type: String }) guardianPhone!: string | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' }) consentGivenAt!: string | null;
+  @ApiProperty({ nullable: true, type: String }) consentMethod!: string | null;
+  @ApiProperty() isMinor!: boolean;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' }) deletedAt!: string | null;
+}
+=== prisma: Player + any Audit/Log/Team/Booking/Station models (FULL blocks) ===
+model Player {
+  id              String   @id @default(uuid())
+  tenantId        String   @default("galena-xp-pilot")
+  clerkUserId     String?  @unique
+  email           String?
+  phone           String?
+  username        String
+  instagramHandle String?
+  isManaged       Boolean  @default(false)
+  guardianName    String?
+  guardianPhone   String?
+  consentGivenAt  DateTime?
+  consentMethod   String?
+  isMinor         Boolean  @default(false)
+  pinHash         String?
+  pinFailedAttempts Int    @default(0)
+  pinLockedUntil  DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  deletedAt       DateTime?
+
+  tenant             Tenant              @relation(fields: [tenantId], references: [id])
+  bookings           Booking[]
+  sessions           Session[]
+  matchesAsP1        Match[]             @relation("Player1")
+  matchesAsP2        Match[]             @relation("Player2")
+  tournamentEntries  TournamentEntry[]
+  messagesSent       Message[]
+  threadParticipants ThreadParticipant[]
+
+  @@unique([tenantId, username])
+  @@index([tenantId, email])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, isManaged])
+  @@map("players")
+}
+model StaffUser {
+  id            String   @id @default(uuid())
+  tenantId      String   @default("galena-xp-pilot")
+  attendantId   String?
+  email         String
+  username      String?
+  role          Role
+  displayName   String?
+  pinHash           String?
+  pinFailedAttempts Int       @default(0)
+  pinLockedUntil    DateTime?
+  passwordHash  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, username])
+  @@unique([tenantId, attendantId])
+  @@index([tenantId, role])
+  @@map("staff_users")
+}
+11:enum Role {
+18:enum HubNoteScope {
+24:enum HubConversationKind {
+29:enum HubConversationMemberRole {
+35:enum HubMessageKind {
+40:model Tenant {
+76:model StaffUser {
+101:model Player {
+138:model Station {
+157:model Equipment {
+176:model Booking {
+201:model Session {
+229:model Payment {
+250:model ShiftReport {
+274:model Checklist {
+289:model Issue {
+311:model Match {
+332:model Tournament {
+351:model TournamentEntry {
+367:model Note {
+384:model HubNote {
+404:model HubConversation {
+425:model HubConversationMember {
+443:model HubMessage {
+467:model HubMessageReaction {
+483:model Thread {
+498:model ThreadParticipant {
+512:model Message {
+528:model HandoffNote {
+542:model PricingPreset {
+559:model HelpdeskTicket {
+model Station {
+  id          String   @id @default(uuid())
+  tenantId    String   @default("galena-xp-pilot")
+  name        String
+  consoleType String   @default("PS5")
+  status      String   @default("available")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  sessions Session[]
+  bookings Booking[]
+  matches  Match[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, status])
+  @@map("stations")
+}
+model Booking {
+  id             String    @id @default(uuid())
+  tenantId       String    @default("galena-xp-pilot")
+  playerId       String
+  stationId      String
+  scheduledStart DateTime
+  scheduledEnd   DateTime
+  status         String    @default("confirmed")
+  uuidV7         String    @unique
+  hmacSignature  String
+  checkedInAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  player  Player  @relation(fields: [playerId], references: [id])
+  station Station @relation(fields: [stationId], references: [id])
+  session Session?
+
+  @@index([tenantId, scheduledStart])
+  @@index([tenantId, status])
+  @@index([tenantId, playerId])
+  @@map("bookings")
+}
+model Session {
+  id            String    @id @default(uuid())
+  tenantId      String    @default("galena-xp-pilot")
+  stationId     String
+  playerId      String?
+  bookingId     String?   @unique
+  startTime     DateTime?
+  endTime       DateTime?
+  paymentMethod String
+  amountMpesa   Int       @default(0)
+  amountCash    Int       @default(0)
+  status        String    @default("booked")
+  idempotencyKey String?  @unique
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  station  Station  @relation(fields: [stationId], references: [id])
+  player   Player?  @relation(fields: [playerId], references: [id])
+  booking  Booking? @relation(fields: [bookingId], references: [id])
+  payments Payment[]
+
+  @@index([tenantId, startTime])
+  @@index([tenantId, status])
+  @@index([tenantId, stationId])
+  @@map("sessions")
+}
+=== lounge status / offers service + controller (FULL) ===
+import { Injectable } from '@nestjs/common';
+import { prisma } from '@galena-xp/database';
+
+const PILOT_TENANT_ID = 'galena-xp-pilot';
+
+@Injectable()
+export class OffersService {
+  async listPresets() {
+    return prisma.pricingPreset.findMany({
+      where: { tenantId: PILOT_TENANT_ID, active: true },
+      orderBy: { price: 'asc' },
+    });
+  }
+
+  async createPreset(input: { name: string; durationMinutes: number; price: number; description?: string }) {
+    return prisma.pricingPreset.upsert({
+      where: { tenantId_name: { tenantId: PILOT_TENANT_ID, name: input.name } },
+      update: { durationMinutes: input.durationMinutes, price: input.price, description: input.description, active: true },
+      create: { tenantId: PILOT_TENANT_ID, ...input, active: true },
+    });
+  }
+
+  async deactivate(name: string) {
+    return prisma.pricingPreset.update({
+      where: { tenantId_name: { tenantId: PILOT_TENANT_ID, name } },
+      data: { active: false },
+    });
+  }
+}import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { OffersService } from './offers.service';
+import { AdminJwtGuard } from '../iam/admin-jwt.guard';
+import { RolesGuard, RequireRoles } from '../iam/roles.guard';
+import { CreatePresetBody, PresetResponse } from './offers.dto';
+
+const createSchema = z.object({
+  name: z.string().min(1).max(50),
+  durationMinutes: z.number().int().positive(),
+  price: z.number().int().nonnegative(),
+  description: z.string().max(200).optional(),
+});
+
+@ApiTags('offers')
+@Controller('offers')
+export class OffersController {
+  constructor(private readonly offers: OffersService) {}
+
+  @Get('presets')
+  @ApiResponse({ status: 200, type: PresetResponse, isArray: true })
+  list(): Promise<PresetResponse[]> {
+    return this.offers.listPresets() as unknown as Promise<PresetResponse[]>;
+  }
+
+  @Post('presets')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('admin', 'superadmin')
+  @ApiBody({ type: CreatePresetBody })
+  @ApiResponse({ status: 201, type: PresetResponse })
+  create(@Body() body: unknown): Promise<PresetResponse> {
+    return this.offers.createPreset(createSchema.parse(body)) as unknown as Promise<PresetResponse>;
+  }
+
+  @Post('presets/:name/deactivate')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('admin', 'superadmin')
+  @ApiResponse({ status: 201, type: PresetResponse })
+  deactivate(@Param('name') name: string): Promise<PresetResponse> {
+    return this.offers.deactivate(name) as unknown as Promise<PresetResponse>;
+  }
+}
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class CreatePresetBody {
+  @ApiProperty({ example: 'EA FC Match' }) name!: string;
+  @ApiProperty({ example: 12 }) durationMinutes!: number;
+  @ApiProperty({ example: 4000 }) price!: number;
+  @ApiPropertyOptional() description?: string;
+}
+
+export class PresetResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() tenantId!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() durationMinutes!: number;
+  @ApiProperty() price!: number;
+  @ApiProperty({ nullable: true, type: String }) description!: string | null;
+  @ApiProperty() active!: boolean;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}=== status module (FULL) ===
+import { Injectable } from '@nestjs/common';
+import { prisma } from '@galena-xp/database';
+
+const PILOT_TENANT_ID = 'galena-xp-pilot';
+const ADDRESSED_STATUSES = ['resolved', 'verified', 'fixed', 'closed'];
+
+@Injectable()
+export class StatusService {
+  async getPublicIssues() {
+    const rows = await prisma.issue.findMany({
+      where: { tenantId: PILOT_TENANT_ID, publicVisible: true },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        description: true,
+        status: true,
+        resolvedAt: true,
+        createdAt: true,
+      },
+    });
+
+    const addressed = rows.filter((r) => ADDRESSED_STATUSES.includes(r.status));
+    const pending = rows.filter((r) => !ADDRESSED_STATUSES.includes(r.status));
+
+    return {
+      addressed,
+      pending,
+      addressedCount: addressed.length,
+      pendingCount: pending.length,
+    };
+  }
+}
+import { Controller, Get } from '@nestjs/common';
+import { ApiResponse, ApiTags } from '@nestjs/swagger';
+import { StatusService } from './status.service';
+import { StatusSummaryResponse } from './status.dto';
+
+@ApiTags('status')
+@Controller('status')
+export class StatusController {
+  constructor(private readonly status: StatusService) {}
+
+  @Get('issues')
+  @ApiResponse({ status: 200, type: StatusSummaryResponse })
+  issues(): Promise<StatusSummaryResponse> {
+    return this.status.getPublicIssues() as unknown as Promise<StatusSummaryResponse>;
+  }
+}
+=== teams / bookings / sessions / tournaments: route + page heads (what exists to link) ===
+--- page: apps/web/app/(dashboard)/teams/page.tsx (head 60) ---
+'use client';
+
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  Users,
+  Plus,
+  Trophy,
+  Swords,
+  ChevronRight,
+  Activity,
+} from 'lucide-react';
+import {
+  TenantLayout,
+  TenantNavbar,
+  Footer,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  Badge,
+  Button,
+  useTeams,
+  getTournaments,
+  teamRecord,
+  type TeamMembership,
+} from '@galena-xp/ui';
+import { OnlineIndicator } from '@/components/OnlineIndicator';
+import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
+
+const ROLE_LABEL: Record<string, string> = {
+  player: 'Player',
+  attendant: 'Attendant',
+  admin: 'Admin',
+  superadmin: 'Superadmin',
+};
+
+export default function TeamsPage() {
+  const { user } = useCurrentUser();
+  const { teams } = useTeams(user ? { role: user.role, email: user.email, username: user.username } : null);
+  const tournaments = getTournaments();
+  const [selectedId, setSelectedId] = useState<string | null>(teams[0]?.id ?? null);
+
+  const selected = useMemo(
+    () => teams.find((t) => t.id === selectedId) ?? teams[0] ?? null,
+    [teams, selectedId],
+  );
+
+  const selectedTournaments = useMemo(
+    () => (selected ? tournaments.filter((t) => t.teamIds.includes(selected.id)) : []),
+    [tournaments, selected],
+  );
+
+  return (
+    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+      <div className="space-y-6">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-fluid-xs font-semibold uppercase tracking-[0.3em] text-primary">Teams</p>
+            <h1 className="text-fluid-2xl font-semibold leading-tight text-foreground">Your teams</h1>
+--- page: apps/web/app/(dashboard)/bookings/page.tsx (head 60) ---
+'use client';
+
+import { OnlineIndicator } from '@/components/OnlineIndicator';
+
+import { useEffect, useState } from 'react';
+import { TenantLayout, TenantNavbar, Footer, Card, CardHeader, CardTitle, CardContent, Button, Input, Badge } from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+import { useDraft } from '@/lib/hooks/useDraft';
+
+interface VerifiedBooking { bookingId: string; playerId: string; stationId: string; scheduledStart: string; status: string; ticketIssuedAt: string; }
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+const STAFF: Role[] = ['attendant', 'admin', 'superadmin'];
+const INITIAL_DRAFT = { uuidV7: '', signature: '' };
+
+export default function BookingsPage() {
+  const { state, update, clear, loaded } = useDraft('booking-verify', INITIAL_DRAFT);
+  const [me, setMe] = useState<{ userId: string; role: Role } | null>(null);
+  const [roleLoaded, setRoleLoaded] = useState(false);
+  const [verified, setVerified] = useState<VerifiedBooking | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmingPayment, setConfirmingPayment] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const client = createApiClient();
+        const { data } = await client.POST('/api/v1/iam/me');
+        if (active && data && 'role' in data) {
+          setMe(data as { userId: string; role: Role });
+        }
+      } finally {
+        if (active) setRoleLoaded(true);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  async function verify() {
+    setError(null); setVerified(null); setBusy(true);
+    try {
+      const client = createApiClient();
+      const { data, error: err } = await client.POST('/api/v1/bookings/verify', { body: { uuidV7: state.uuidV7.trim(), hmacSignature: state.signature.trim() } });
+      if (err || !data) { setError('Invalid ticket or signature mismatch.'); return; }
+      setVerified(data);
+    } finally { setBusy(false); }
+  }
+
+  async function handleConfirmPaymentAndStart() {
+    if (!verified) return;
+    setBusy(true); setError(null);
+    try {
+      const client = createApiClient();
+      const { data: sessionData, error: err } = await client.POST('/api/v1/sessions/start', { body: { bookingId: verified.bookingId } });
+      if (err || !sessionData) { setError('Failed to start session.'); return; }
+      const { error: payErr } = await client.POST('/api/v1/payments/cash', { body: { sessionId: sessionData.id, amountCents: 4000, idempotencyKey: crypto.randomUUID() } });
+      if (payErr) { setError('Session started, but payment marking failed.'); return; }
+      await clear(); setVerified(null); setConfirmingPayment(false);
+    } finally { setBusy(false); }
+--- page: apps/web/app/(dashboard)/sessions/page.tsx (head 60) ---
+'use client';
+
+import { OnlineIndicator } from '@/components/OnlineIndicator';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { TenantLayout, TenantNavbar, Footer, Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Badge } from '@galena-xp/ui';
+import { createApiClient } from '@/lib/api/client';
+
+interface ActiveSession { id: string; stationId: string; startTime: string | null; paymentMethod: string; playerId: string | null; }
+type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+const STAFF: Role[] = ['attendant', 'admin', 'superadmin'];
+const STATIONS = [
+  { id: '01186361-1997-4c83-9f50-dbf69a2595eb', name: 'Station 1' },
+  { id: '0c277e80-0a47-4202-8fa9-ef9eb46c3818', name: 'Station 2' },
+];
+const BUZZ_MS = 12 * 60 * 1000;
+
+export default function SessionsPage() {
+  const [sessions, setSessions] = useState<Record<string, ActiveSession | null>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState<number>(0);
+  const [me, setMe] = useState<{ userId: string; role: Role } | null>(null);
+  const [roleLoaded, setRoleLoaded] = useState(false);
+  const buzzedRef = useRef<Record<string, boolean>>({});
+  const [announcement, setAnnouncement] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const client = createApiClient();
+        const { data } = await client.POST('/api/v1/iam/me');
+        if (active && data && 'role' in data) setMe(data as { userId: string; role: Role });
+      } finally {
+        if (active) setRoleLoaded(true);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const isStaff = me ? STAFF.includes(me.role) : false;
+
+  const refresh = useCallback(async () => {
+    if (!me) return;
+    const client = createApiClient();
+    const next: Record<string, ActiveSession | null> = {};
+    for (const st of STATIONS) {
+      const { data, error: err } = await client.GET('/api/v1/sessions/active/{stationId}', { params: { path: { stationId: st.id } } });
+      if (err) { setError('Failed to load'); return; }
+      next[st.id] = (data as ActiveSession | null) ?? null;
+    }
+    setSessions(next); setError(null);
+  }, [me]);
+
+  useEffect(() => { if (!me) return; queueMicrotask(() => void refresh()); const t = setInterval(() => void refresh(), 15000); return () => clearInterval(t); }, [refresh, me]);
+  useEffect(() => { const tick = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(tick); }, []);
+
+  useEffect(() => {
+    if (!isStaff) return;
+    for (const st of STATIONS) {
+--- page: apps/web/app/(dashboard)/tournaments/page.tsx (head 60) ---
+'use client';
+
+import Link from 'next/link';
+import {
+  CalendarDays,
+  Trophy,
+  Swords,
+  ChevronRight,
+} from 'lucide-react';
+import {
+  TenantLayout,
+  TenantNavbar,
+  Footer,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  Badge,
+  Button,
+  useTeams,
+  getTournaments,
+} from '@galena-xp/ui';
+import { OnlineIndicator } from '@/components/OnlineIndicator';
+import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
+
+export default function TournamentsPage() {
+  const { user } = useCurrentUser();
+  const { teams } = useTeams(user ? { role: user.role, email: user.email, username: user.username } : null);
+  const tournaments = getTournaments();
+
+  const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? id;
+
+  return (
+    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+      <div className="space-y-6">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-fluid-xs font-semibold uppercase tracking-[0.3em] text-primary">Tournaments</p>
+            <h1 className="text-fluid-2xl font-semibold leading-tight text-foreground">Tournaments</h1>
+            <p className="max-w-prose text-fluid-sm text-muted-foreground">
+              Teams compete; results feed the leaderboard.
+            </p>
+          </div>
+          <Link href="/teams">
+            <Button size="lg" variant="outline" className="font-semibold">
+              <Swords className="h-4 w-4" aria-hidden />
+              Your teams
+            </Button>
+          </Link>
+        </header>
+
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {tournaments.map((t) => (
+            <Card key={t.id} className="border-border/60">
+              <CardHeader className="flex-row items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <CardTitle className="truncate text-fluid-lg">{t.name}</CardTitle>
+                  <p className="mt-0.5 text-fluid-xs text-muted-foreground">
+                    {t.game} · KSh {t.entryFeeKes} entry
+                  </p>
+--- page: apps/web/app/(dashboard)/book/page.tsx (head 60) ---
+import { redirect } from 'next/navigation';
+
+export default function BookRedirect() {
+  redirect('/bookings');
+}
+=== teams API (if exists) ===
+bookings
+equipment
+handoff
+health
+helpdesk
+hub-messages
+hub-notes
+iam
+matches
+messaging
+notes
+notifications
+offers
+payments
+players
+reconciliation
+sessions
+status
+tournaments
+webhooks
+=== shared: roles + any team/status schemas (FULL) ===
+export type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+
+export type PaymentMethod = 'mpesa' | 'cash' | 'split';
+export type SessionStatus = 'booked' | 'active' | 'completed' | 'no-show';
+export type BookingStatus = 'confirmed' | 'checked-in' | 'no-show' | 'cancelled' | 'completed';
+export type IssueStatus = 'reported' | 'acknowledged' | 'fixed' | 'verified';
+export type NoteScope = 'superadmin-private' | 'superadmin-public' | 'admin-private' | 'admin-public';
+
+export interface AuthUser {
+  userId: string;
+  tenantId: string;
+  role: Role;
+  email?: string;
+  username?: string;
+}
+
+export interface TenantContext {
+  tenantId: string;
+  userId: string;
+  role: Role;
+}
+packages/shared/src/hub-messages.schema.ts:10:export const HubConversationMemberRoleSchema = z.enum(['OWNER', 'ADMIN', 'MEMBER']);
+packages/shared/src/hub-messages.schema.ts:11:export type HubConversationMemberRole = z.infer<typeof HubConversationMemberRoleSchema>;
+packages/shared/src/hub-messages.schema.ts:33:        role: HubConversationMemberRoleSchema,
+packages/shared/src/hub-messages.schema.ts:151:export const SetHubMemberRoleSchema = z.object({
+packages/shared/src/hub-messages.schema.ts:154:  role: HubConversationMemberRoleSchema,
+packages/shared/src/hub-messages.schema.ts:156:export type SetHubMemberRoleInput = z.infer<typeof SetHubMemberRoleSchema>;
+packages/shared/src/pricing.ts:20:export function computeExpectedTotal(openingFloatCents: number, mpesaTotalCents: number, cashTotalCents: number, expensesCents: number): number {
+packages/shared/src/pricing.ts:21:  return openingFloatCents + mpesaTotalCents + cashTotalCents - expensesCents;
+packages/shared/src/schemas.ts:39:  openingFloat: z.number().int().nonnegative(),
+packages/shared/src/types.ts:1:export type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
+packages/shared/src/types.ts:9:export interface AuthUser {
+packages/shared/src/types.ts:12:  role: Role;
+packages/shared/src/types.ts:20:  role: Role;
+=== shared: hub / api schema files (FULL) ===
+export * from './schemas';
+export * from './hub-notes.schema';
+export * from './hub-messages.schema';
+export * from './uuid';
+export * from './pricing';
+export * from './types';
+export * from './constants';

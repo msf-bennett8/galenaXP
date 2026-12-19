@@ -3,3 +3,18 @@ export const PILOT_TENANT_ID = 'galena-xp-pilot';
 export const BOOKING_HMAC_HEADER = 'x-booking-signature';
 export const IDEMPOTENCY_HEADER = 'idempotency-key';
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+/** Player statuses — mirrors Prisma enum PlayerStatus. */
+export const PLAYER_STATUSES = ['ACTIVE', 'SUSPENDED', 'BANNED', 'DEACTIVATED'] as const;
+
+/** Team member roles — mirrors the TeamMember.role string values. */
+export const TEAM_MEMBER_ROLES = ['CAPTAIN', 'MEMBER'] as const;
+
+/** Team join-request states. */
+export const TEAM_JOIN_REQUEST_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
+
+/** Lounge open/closed states. */
+export const LOUNGE_STATES = ['OPEN', 'CLOSED', 'OPENING_SOON', 'CLOSING_SOON'] as const;
+
+/** Checklist types. */
+export const CHECKLIST_TYPES = ['opening', 'closing'] as const;

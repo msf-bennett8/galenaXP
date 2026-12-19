@@ -20,6 +20,9 @@ interface JwtClaims {
  *   2. A player JWT (role: player) — verified with JWT_SECRET, checked
  *      against the Player row. Issued by /iam/player/login (managed PIN).
  *   3. A Clerk JWT (player session) — verified with Clerk, resolved to Player.
+ *
+ * Any player whose status is not ACTIVE (SUSPENDED / BANNED / DEACTIVATED)
+ * is rejected — an existing token dies on next request.
  */
 @Injectable()
 export class AdminJwtGuard implements CanActivate {
@@ -67,9 +70,11 @@ export class AdminJwtGuard implements CanActivate {
   private async resolvePlayerById(claims: JwtClaims): Promise<AuthUser> {
     const player = await prisma.player.findFirst({
       where: { id: claims.sub, tenantId: claims.tenantId, deletedAt: null },
-      select: { id: true, email: true, username: true },
+      select: { id: true, email: true, username: true, status: true },
     });
-    if (!player) throw new UnauthorizedException('Player no longer exists');
+    if (!player || player.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Player no longer exists');
+    }
     return {
       userId: player.id,
       tenantId: claims.tenantId,
@@ -87,9 +92,11 @@ export class AdminJwtGuard implements CanActivate {
       });
       const player = await prisma.player.findFirst({
         where: { tenantId: PILOT_TENANT_ID, clerkUserId: session.sub, deletedAt: null },
-        select: { id: true, email: true, username: true },
+        select: { id: true, email: true, username: true, status: true },
       });
-      if (!player) throw new UnauthorizedException('Clerk user has no linked Player');
+      if (!player || player.status !== 'ACTIVE') {
+        throw new UnauthorizedException('Clerk user has no linked Player');
+      }
       return {
         userId: player.id,
         tenantId: PILOT_TENANT_ID,

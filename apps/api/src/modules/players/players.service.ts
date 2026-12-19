@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
 import { hash as argonHash, verify as argonVerify } from 'argon2';
+import type { ListPlayersQuery, UpdatePlayerStatusInput } from '@galena-xp/shared';
 
 const PILOT_TENANT_ID = 'galena-xp-pilot';
 
@@ -56,6 +57,64 @@ export class PlayersService {
     });
   }
 
+  // ─── Unified filtered list (used by /users) ──────────────────────────────
+
+  async list(query: ListPlayersQuery) {
+    const q = query.q.trim();
+    const where = {
+      tenantId: PILOT_TENANT_ID,
+      ...(query.includeDeleted ? {} : { deletedAt: null }),
+      ...(query.type === 'managed' ? { isManaged: true } : query.type === 'clerk' ? { isManaged: false } : {}),
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.minor === 'minors' ? { isMinor: true } : {}),
+      ...(q
+        ? {
+            OR: [
+              { username: { contains: q, mode: 'insensitive' as const } },
+              { email: { contains: q, mode: 'insensitive' as const } },
+              { guardianName: { contains: q, mode: 'insensitive' as const } },
+              { guardianPhone: { contains: q, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
+    };
+
+    const [items, total] = await Promise.all([
+      prisma.player.findMany({
+        where,
+        take: query.take,
+        skip: query.skip,
+        orderBy: { username: 'asc' },
+        select: {
+          id: true,
+          tenantId: true,
+          clerkUserId: true,
+          email: true,
+          username: true,
+          instagramHandle: true,
+          isManaged: true,
+          guardianName: true,
+          guardianPhone: true,
+          consentGivenAt: true,
+          consentMethod: true,
+          isMinor: true,
+          status: true,
+          statusReason: true,
+          statusChangedAt: true,
+          statusChangedBy: true,
+          createdAt: true,
+          updatedAt: true,
+          deletedAt: true,
+        },
+      }),
+      prisma.player.count({ where }),
+    ]);
+
+    return { items, total, take: query.take, skip: query.skip };
+  }
+
+  // Back-compat wrappers (existing /players and /players/managed callers) ───
+
   async listManaged(query: string, limit = 50) {
     return prisma.player.findMany({
       where: {
@@ -75,6 +134,7 @@ export class PlayersService {
         consentGivenAt: true,
         consentMethod: true,
         isMinor: true,
+        status: true,
         createdAt: true,
       },
     });
@@ -100,6 +160,7 @@ export class PlayersService {
         consentGivenAt: true,
         consentMethod: true,
         isMinor: true,
+        status: true,
         createdAt: true,
       },
     });
@@ -176,6 +237,89 @@ export class PlayersService {
     return prisma.player.update({
       where: { id },
       data: { clerkUserId, email, isManaged: false },
+    });
+  }
+
+  // ─── Status change + restore (admin+) ─────────────────────────────────────
+
+  async changeStatus(id: string, input: UpdatePlayerStatusInput, actor: { userId: string; role: string }) {
+    const player = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id, deletedAt: null },
+      select: { id: true, status: true },
+    });
+    if (!player) throw new NotFoundException('Player not found');
+
+    const now = new Date();
+    const clearsLockout = input.status === 'SUSPENDED' || input.status === 'BANNED';
+
+    const updated = await prisma.player.update({
+      where: { id },
+      data: {
+        status: input.status,
+        statusReason: input.reason ?? null,
+        statusChangedAt: now,
+        statusChangedBy: actor.userId,
+        ...(clearsLockout ? { pinFailedAttempts: 0, pinLockedUntil: null } : {}),
+      },
+      select: {
+        id: true,
+        username: true,
+        status: true,
+        statusReason: true,
+        statusChangedAt: true,
+        statusChangedBy: true,
+      },
+    });
+
+    await prisma.playerAuditLog.create({
+      data: {
+        tenantId: PILOT_TENANT_ID,
+        actorId: actor.userId,
+        actorRole: actor.role,
+        targetPlayerId: id,
+        action: `STATUS_${player.status}_TO_${input.status}`,
+        reason: input.reason ?? null,
+      },
+    });
+
+    return updated;
+  }
+
+  async restore(id: string, actor: { userId: string; role: string }) {
+    const player = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id },
+      select: { id: true, deletedAt: true },
+    });
+    if (!player) throw new NotFoundException('Player not found');
+    if (!player.deletedAt) return { ok: true };
+
+    await prisma.player.update({ where: { id }, data: { deletedAt: null } });
+    await prisma.playerAuditLog.create({
+      data: {
+        tenantId: PILOT_TENANT_ID,
+        actorId: actor.userId,
+        actorRole: actor.role,
+        targetPlayerId: id,
+        action: 'RESTORED',
+        reason: null,
+      },
+    });
+    return { ok: true };
+  }
+
+  async auditLog(id: string, limit = 50) {
+    return prisma.playerAuditLog.findMany({
+      where: { tenantId: PILOT_TENANT_ID, targetPlayerId: id },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      select: {
+        id: true,
+        actorId: true,
+        actorRole: true,
+        action: true,
+        reason: true,
+        createdAt: true,
+      },
     });
   }
 

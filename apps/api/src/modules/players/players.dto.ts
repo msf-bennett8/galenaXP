@@ -69,7 +69,25 @@ export class PlayerResponse {
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) consentGivenAt!: string | null;
   @ApiProperty({ nullable: true, type: String }) consentMethod!: string | null;
   @ApiProperty() isMinor!: boolean;
+  @ApiProperty({ example: 'ACTIVE' }) status!: string;
+  @ApiProperty({ nullable: true, type: String }) statusReason!: string | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' }) statusChangedAt!: string | null;
+  @ApiProperty({ nullable: true, type: String }) statusChangedBy!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) deletedAt!: string | null;
+}
+
+export class UpdatePlayerStatusBody {
+  @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED', 'BANNED', 'DEACTIVATED'] }) status!: 'ACTIVE' | 'SUSPENDED' | 'BANNED' | 'DEACTIVATED';
+  @ApiPropertyOptional({ example: 'Repeated no-shows' }) reason?: string;
+}
+
+export class PlayerAuditLogResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() actorId!: string;
+  @ApiProperty() actorRole!: string;
+  @ApiProperty() action!: string;
+  @ApiProperty({ nullable: true, type: String }) reason!: string | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }

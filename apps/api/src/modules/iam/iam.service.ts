@@ -48,7 +48,9 @@ export class IamService {
       where: { tenantId, username: identifier, isManaged: true, deletedAt: null },
     });
     if (managed) {
-      if (!managed.pinHash) throw new UnauthorizedException('Invalid credentials');
+      if (!managed.pinHash || managed.status !== 'ACTIVE') {
+        throw new UnauthorizedException('Invalid credentials');
+      }
       const now = new Date();
       if (managed.pinLockedUntil && managed.pinLockedUntil > now) {
         throw new UnauthorizedException('Invalid credentials');
@@ -143,7 +145,9 @@ export class IamService {
     const player = await prisma.player.findFirst({
       where: { tenantId, username: input.username, isManaged: true, deletedAt: null },
     });
-    if (!player || !player.pinHash) throw new UnauthorizedException('Invalid username or PIN');
+    if (!player || !player.pinHash || player.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Invalid username or PIN');
+    }
 
     const now = new Date();
     if (player.pinLockedUntil && player.pinLockedUntil > now) throw new UnauthorizedException('Invalid username or PIN');

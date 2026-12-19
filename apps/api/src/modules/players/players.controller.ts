@@ -3,7 +3,9 @@ import { ApiBearerAuth, ApiBody, ApiQuery, ApiResponse, ApiTags } from '@nestjs/
 import { z } from 'zod';
 import { PlayersService } from './players.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
+import { CurrentUser } from '../iam/current-user.decorator';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
+import type { AuthUser } from '../iam/roles';
 import {
   CreatePlayerBody,
   CreateManagedPlayerBody,
@@ -13,12 +15,16 @@ import {
   PlayerSearchResponse,
   LeaderboardEntryResponse,
   PlayerResponse,
+  UpdatePlayerStatusBody,
+  PlayerAuditLogResponse,
 } from './players.dto';
 import {
   createManagedPlayerSchema,
   updateManagedPlayerSchema,
   resetPlayerPinSchema,
   claimManagedPlayerSchema,
+  listPlayersQuerySchema,
+  updatePlayerStatusSchema,
 } from '@galena-xp/shared';
 
 const createPlayerSchema = z.object({
@@ -89,8 +95,15 @@ export class PlayersController {
   @UseGuards(AdminJwtGuard, RolesGuard)
   @RequireRoles('attendant', 'admin', 'superadmin')
   @ApiQuery({ name: 'q', required: false, type: String })
-  listAll(@Query('q') q?: string) {
-    return this.players.listAll(q ?? '');
+  @ApiQuery({ name: 'type', required: false, enum: ['all', 'managed', 'clerk'] })
+  @ApiQuery({ name: 'status', required: false, enum: ['ACTIVE', 'SUSPENDED', 'BANNED', 'DEACTIVATED'] })
+  @ApiQuery({ name: 'minor', required: false, enum: ['all', 'minors'] })
+  @ApiQuery({ name: 'take', required: false, type: Number })
+  @ApiQuery({ name: 'skip', required: false, type: Number })
+  @ApiQuery({ name: 'includeDeleted', required: false, type: Boolean })
+  list(@Query() query: Record<string, unknown>) {
+    const parsed = listPlayersQuerySchema.parse(query);
+    return this.players.list(parsed);
   }
 
   @Patch('managed/:id')
@@ -129,5 +142,40 @@ export class PlayersController {
   claim(@Param('id') id: string, @Body() body: unknown) {
     const parsed = claimManagedPlayerSchema.parse(body);
     return this.players.claim(id, parsed.clerkUserId, parsed.email);
+  }
+
+  // ─── Status / restore / audit (admin+) ───────────────────────────────────
+
+  @Patch(':id/status')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('admin', 'superadmin')
+  @ApiBody({ type: UpdatePlayerStatusBody })
+  @ApiResponse({ status: 200, type: PlayerResponse })
+  changeStatus(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const parsed = updatePlayerStatusSchema.parse(body);
+    return this.players.changeStatus(id, parsed, { userId: user.userId, role: user.role });
+  }
+
+  @Post(':id/restore')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('admin', 'superadmin')
+  @ApiResponse({ status: 201 })
+  restore(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.players.restore(id, { userId: user.userId, role: user.role });
+  }
+
+  @Get(':id/audit')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('admin', 'superadmin')
+  @ApiResponse({ status: 200, type: PlayerAuditLogResponse, isArray: true })
+  audit(@Param('id') id: string) {
+    return this.players.auditLog(id);
   }
 }

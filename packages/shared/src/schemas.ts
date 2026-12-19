@@ -105,6 +105,91 @@ export const recordMatchSchema = z.object({
 });
 export type RecordMatchInput = z.infer<typeof recordMatchSchema>;
 
+// ─── Player status (users directory) ────────────────────────────────────────
+
+export const playerStatusSchema = z.enum(['ACTIVE', 'SUSPENDED', 'BANNED', 'DEACTIVATED']);
+export type PlayerStatus = z.infer<typeof playerStatusSchema>;
+
+export const updatePlayerStatusSchema = z.object({
+  status: playerStatusSchema,
+  reason: z.string().max(300).optional(),
+});
+export type UpdatePlayerStatusInput = z.infer<typeof updatePlayerStatusSchema>;
+
+export const playerTypeSchema = z.enum(['all', 'managed', 'clerk']);
+export type PlayerTypeFilter = z.infer<typeof playerTypeSchema>;
+
+export const listPlayersQuerySchema = z.object({
+  q: z.string().max(120).optional().default(''),
+  type: playerTypeSchema.optional().default('all'),
+  status: playerStatusSchema.optional(),
+  minor: z.enum(['all', 'minors']).optional().default('all'),
+  take: z.coerce.number().int().min(1).max(100).optional().default(25),
+  skip: z.coerce.number().int().min(0).optional().default(0),
+  includeDeleted: z.coerce.boolean().optional().default(false),
+});
+export type ListPlayersQuery = z.infer<typeof listPlayersQuerySchema>;
+
+// ─── Teams ──────────────────────────────────────────────────────────────────
+
+export const teamRoleSchema = z.enum(['CAPTAIN', 'MEMBER']);
+export type TeamRole = z.infer<typeof teamRoleSchema>;
+
+export const createTeamSchema = z.object({
+  name: z.string().min(2).max(60),
+  tag: z.string().min(1).max(4),
+  description: z.string().max(300).optional(),
+});
+export type CreateTeamInput = z.infer<typeof createTeamSchema>;
+
+export const updateTeamSchema = z.object({
+  name: z.string().min(2).max(60).optional(),
+  tag: z.string().min(1).max(4).optional(),
+  description: z.string().max(300).optional(),
+});
+export type UpdateTeamInput = z.infer<typeof updateTeamSchema>;
+
+export const createTeamJoinRequestSchema = z.object({
+  message: z.string().max(300).optional(),
+});
+export type CreateTeamJoinRequestInput = z.infer<typeof createTeamJoinRequestSchema>;
+
+export const addTeamMemberSchema = z.object({
+  playerId: z.string().uuid(),
+});
+export type AddTeamMemberInput = z.infer<typeof addTeamMemberSchema>;
+
+// ─── Lounge status ──────────────────────────────────────────────────────────
+
+export const loungeStateSchema = z.enum(['OPEN', 'CLOSED', 'OPENING_SOON', 'CLOSING_SOON']);
+export type LoungeState = z.infer<typeof loungeStateSchema>;
+
+export const updateLoungeStatusSchema = z.object({
+  state: loungeStateSchema,
+  message: z.string().max(200).optional(),
+});
+export type UpdateLoungeStatusInput = z.infer<typeof updateLoungeStatusSchema>;
+
+// ─── Checklists ─────────────────────────────────────────────────────────────
+
+export const checklistTypeSchema = z.enum(['opening', 'closing']);
+export type ChecklistType = z.infer<typeof checklistTypeSchema>;
+
+export const checklistItemSchema = z.object({
+  key: z.string().min(1).max(80),
+  label: z.string().min(1).max(200),
+  done: z.boolean(),
+});
+export type ChecklistItem = z.infer<typeof checklistItemSchema>;
+
+export const submitChecklistSchema = z.object({
+  type: checklistTypeSchema,
+  items: z.array(checklistItemSchema).min(1).max(50),
+});
+export type SubmitChecklistInput = z.infer<typeof submitChecklistSchema>;
+
+// ─── Type exports ───────────────────────────────────────────────────────────
+
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type VerifyBookingInput = z.infer<typeof verifyBookingSchema>;
 export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>;
