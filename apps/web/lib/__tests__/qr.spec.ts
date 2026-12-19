@@ -1,26 +1,50 @@
-import { bookingQrPayload, parseBookingQr, bookingVerifyHref } from '@/lib/qr';
+import {
+  bookingQrPayload,
+  bookingVerifyHref,
+  encodeQrPayload,
+  parseBookingQr,
+  parseQrPayload,
+  qrRouteToHref,
+  type QrPayload,
+} from '@/lib/qr';
 
-describe('qr payload', () => {
+describe('qr payload helpers', () => {
   const uuid = '01a23bb7-cf4d-75e9-ad9b-880df965104f';
   const sig = 'a'.repeat(64);
 
   it('builds a booking payload and parses it back', () => {
     const text = bookingQrPayload(uuid, sig);
-    const parsed = parseBookingQr(text);
-    expect(parsed).toEqual({ kind: 'booking', uuid, sig });
+    expect(parseBookingQr(text)).toEqual({ kind: 'booking', uuid, sig });
+    expect(parseQrPayload(text)).toEqual({ kind: 'booking', uuid, sig });
   });
 
   it('rejects non-JSON input', () => {
-    expect(parseBookingQr('not json')).toBeNull();
+    expect(parseQrPayload('not json')).toBeNull();
   });
 
-  it('rejects a payload with the wrong kind', () => {
-    expect(parseBookingQr(JSON.stringify({ kind: 'other', uuid, sig }))).toBeNull();
+  it('rejects an unknown kind', () => {
+    expect(parseQrPayload(JSON.stringify({ kind: 'unknown' }))).toBeNull();
   });
 
-  it('rejects a payload missing uuid or sig', () => {
-    expect(parseBookingQr(JSON.stringify({ kind: 'booking', uuid }))).toBeNull();
-    expect(parseBookingQr(JSON.stringify({ kind: 'booking', sig }))).toBeNull();
+  it('rejects payloads missing required fields', () => {
+    expect(parseQrPayload(JSON.stringify({ kind: 'booking', uuid }))).toBeNull();
+    expect(parseQrPayload(JSON.stringify({ kind: 'team-join' }))).toBeNull();
+    expect(parseQrPayload(JSON.stringify({ kind: 'tournament' }))).toBeNull();
+    expect(parseQrPayload(JSON.stringify({ kind: 'station' }))).toBeNull();
+  });
+
+  it('parses every supported kind', () => {
+    const payloads: QrPayload[] = [
+      { kind: 'booking', uuid, sig },
+      { kind: 'team-join', teamId: 'team-1' },
+      { kind: 'tournament', tournamentId: 'trn-1' },
+      { kind: 'station', stationId: 'st-1' },
+      { kind: 'training' },
+      { kind: 'account' },
+    ];
+    for (const p of payloads) {
+      expect(parseQrPayload(encodeQrPayload(p))).toEqual(p);
+    }
   });
 
   it('builds a /bookings verify href with both params', () => {
@@ -28,5 +52,29 @@ describe('qr payload', () => {
     expect(href.startsWith('/bookings?')).toBe(true);
     expect(href).toContain('uuid=');
     expect(href).toContain('sig=');
+  });
+
+  it('routes a booking QR to /bookings for staff, and rejects for players', () => {
+    const payload: QrPayload = { kind: 'booking', uuid, sig };
+    const staff = qrRouteToHref(payload, true);
+    expect(staff.ok).toBe(true);
+    if (staff.ok) expect(staff.href.startsWith('/bookings?')).toBe(true);
+    const player = qrRouteToHref(payload, false);
+    expect(player.ok).toBe(false);
+  });
+
+  it('routes every player kind regardless of staff flag', () => {
+    const cases: Array<[QrPayload, string]> = [
+      [{ kind: 'team-join', teamId: 'team-1' }, '/teams?joinTeam=team-1'],
+      [{ kind: 'tournament', tournamentId: 'trn-1' }, '/tournaments/register?tournament=trn-1'],
+      [{ kind: 'station', stationId: 'st-1' }, '/organize-match?station=st-1'],
+      [{ kind: 'training' }, '/request-training'],
+      [{ kind: 'account' }, '/accounts'],
+    ];
+    for (const [payload, expected] of cases) {
+      const p = qrRouteToHref(payload, false);
+      expect(p.ok).toBe(true);
+      if (p.ok) expect(p.href).toBe(expected);
+    }
   });
 });

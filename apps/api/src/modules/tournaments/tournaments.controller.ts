@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { TournamentsService } from './tournaments.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
+import { EnterTournamentBody } from './tournaments.dto';
 
 const createSchema = z.object({
   name: z.string().min(1).max(100),
@@ -49,6 +50,7 @@ export class TournamentsController {
 
   @Post(':id/enter')
   @RequireRoles('player', 'admin', 'superadmin')
+  @ApiBody({ type: EnterTournamentBody })
   enter(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthUser) {
     const input = enterSchema.parse(body);
     const isPlayer = user.role === 'player';

@@ -48,7 +48,7 @@ const PLAYER_ACTIONS: PanelLink[] = [
   { href: '/request-training', label: 'Request Training', icon: BookOpen, roles: ['player', 'admin', 'superadmin'] },
   { href: '/organize-match', label: 'Organize Match', icon: PlusCircle, roles: ['player', 'admin', 'superadmin'] },
   { href: '/tag-player', label: 'Tag a Player', icon: Users, roles: ['player', 'admin', 'superadmin'] },
-  { href: '/scan', label: 'Scan QR Code', icon: QrCode, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/scan', label: 'Scan QR Code', icon: QrCode, roles: ['player', 'attendant', 'admin', 'superadmin'] },
 ];
 
 const WORKSPACE: PanelLink[] = [

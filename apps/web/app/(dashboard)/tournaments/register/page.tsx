@@ -6,7 +6,6 @@ import {
   Trophy,
   ArrowRight,
   CalendarDays,
-  Coins,
   ShieldCheck,
   CheckCircle2,
   Info,
@@ -19,7 +18,9 @@ import { FaqSection } from '@/components/marketing/FaqSection';
 import { JsonLd } from '@/components/marketing/JsonLd';
 import { otherPlayerActionPages } from '@/lib/player-actions-pages';
 import { createApiClient } from '@/lib/api/client';
+import { QrDisplay } from '@/components/marketing/QrDisplay';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
+import { QrDisplay } from '@/components/marketing/QrDisplay';
 
 interface Tournament {
   id: string;
@@ -300,6 +301,13 @@ export default function RegisterTournamentPage() {
                       >
                         Details <ArrowRight className="h-3 w-3" aria-hidden />
                       </Link>
+                      <div className="ms-auto">
+                        <QrDisplay
+                          payload={{ kind: 'tournament', tournamentId: t.id }}
+                          size={96}
+                          caption="Share"
+                        />
+                      </div>
                     </div>
                   </article>
                 </li>

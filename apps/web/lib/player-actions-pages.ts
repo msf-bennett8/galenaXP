@@ -72,10 +72,10 @@ export const PLAYER_ACTION_PAGES: PlayerActionPage[] = [
     href: '/scan',
     title: 'Scan QR Code',
     summary:
-      'Staff-only QR scanner — scan a player&apos;s booking ticket to prefill the booking verification form.',
+      'Scan a Galena XP QR code — team join, tournament register, station, training, account or a staff-only booking ticket.',
     serviceName: 'Galena XP QR scanner',
     lastUpdated: '19 December 2026',
-    roles: ['attendant', 'admin', 'superadmin'],
+    roles: ['player', 'attendant', 'admin', 'superadmin'],
   },
 ];
 

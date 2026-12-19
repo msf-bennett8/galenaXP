@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -11,19 +11,34 @@ import {
   ShieldCheck,
   Info,
   AlertTriangle,
+  Users,
+  Trophy,
+  MapPin,
+  BookOpen,
+  UserPlus,
+  Receipt,
 } from 'lucide-react';
-import { TenantLayout, TenantNavbar, Footer, Button, Badge } from '@galena-xp/ui';
+import { TenantLayout, TenantNavbar, Footer, Button } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { JsonLd } from '@/components/marketing/JsonLd';
-import { parseBookingQr, bookingVerifyHref } from '@/lib/qr';
+import { parseQrPayload, qrRouteToHref } from '@/lib/qr';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 
 const LEFT_NAV = [
   { id: 'scan', label: 'Scan a QR' },
+  { id: 'what', label: 'What can I scan?' },
   { id: 'how', label: 'How it works' },
-  { id: 'faq', label: 'FAQ' },
+];
+
+const SUPPORTED = [
+  { icon: Users, title: 'Team join', note: 'Open a team and request to join' },
+  { icon: Trophy, title: 'Tournament register', note: 'Open the registration page for a tournament' },
+  { icon: MapPin, title: 'Station', note: 'Open organize-match with the station preselected' },
+  { icon: BookOpen, title: 'Training', note: 'Open request-training' },
+  { icon: UserPlus, title: 'Account', note: 'Open accounts / create an account' },
+  { icon: Receipt, title: 'Booking ticket (staff)', note: 'Verify a booking at the counter' },
 ];
 
 export default function ScanPage() {
@@ -38,10 +53,32 @@ export default function ScanPage() {
   const isStaff =
     !!user && (user.role === 'attendant' || user.role === 'admin' || user.role === 'superadmin');
 
+  const handlePayload = useCallback(
+    (text: string) => {
+      const parsed = parseQrPayload(text);
+      if (!parsed) {
+        setLastResult('QR decoded but not a recognised Galena XP code.');
+        setError('This QR is not a Galena XP code.');
+        return;
+      }
+      const route = qrRouteToHref(parsed, isStaff);
+      if (!route.ok) {
+        setLastResult(route.reason);
+        setError(route.reason);
+        return;
+      }
+      setLastResult(route.label);
+      setError(null);
+      router.push(route.href);
+    },
+    [isStaff, router],
+  );
+
   useEffect(() => {
     if (!scanning) return;
     let stream: MediaStream | null = null;
     let cancelled = false;
+    let controls: { stop: () => void } | null = null;
 
     (async () => {
       try {
@@ -54,17 +91,15 @@ export default function ScanPage() {
         }
         const { BrowserQRCodeReader } = await import('@zxing/browser');
         const reader = new BrowserQRCodeReader();
-        const controls = await reader.decodeFromVideoDevice(
+        controls = await reader.decodeFromVideoDevice(
           undefined,
           videoRef.current!,
-          (result, err) => {
+          (result) => {
             if (cancelled) return;
             if (result) {
               handlePayload(result.getText());
-              controls.stop();
+              controls?.stop();
               setScanning(false);
-            } else if (err && err.name !== 'NotFoundException') {
-              /* ignore — decode retries every frame */
             }
           },
         );
@@ -77,57 +112,59 @@ export default function ScanPage() {
     return () => {
       cancelled = true;
       if (stream) stream.getTracks().forEach((t) => t.stop());
+      controls?.stop();
     };
-  }, [scanning]);
+  }, [scanning, handlePayload]);
 
-  function handlePayload(text: string) {
-    const parsed = parseBookingQr(text);
-    if (!parsed) {
-      setLastResult('QR decoded but not a booking ticket.');
-      setError('This QR is not a booking ticket.');
-      return;
-    }
-    setLastResult(`Booking ${parsed.uuid.slice(0, 8)}… → verifying`);
-    router.push(bookingVerifyHref(parsed.uuid, parsed.sig));
-  }
+  const handleFile = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      setError(null);
+      try {
+        const { BrowserQRCodeReader } = await import('@zxing/browser');
+        const reader = new BrowserQRCodeReader();
+        const url = URL.createObjectURL(file);
+        const result = await reader.decodeFromImageUrl(url);
+        URL.revokeObjectURL(url);
+        handlePayload(result.getText());
+      } catch {
+        setError('Could not read a QR code from that image.');
+      }
+    },
+    [handlePayload],
+  );
 
-  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setError(null);
-    try {
-      const { BrowserQRCodeReader } = await import('@zxing/browser');
-      const reader = new BrowserQRCodeReader();
-      const url = URL.createObjectURL(file);
-      const result = await reader.decodeFromImageUrl(url);
-      URL.revokeObjectURL(url);
-      handlePayload(result.getText());
-    } catch {
-      setError('Could not read a QR code from that image.');
-    }
-  }
-
-  if (!userLoading && !isStaff) {
+  if (!userLoading && !user) {
     return (
       <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
         <PageShell
           crumbs={[{ label: 'Home', href: '/' }, { label: 'Scan QR Code' }]}
           eyebrow="Player Actions"
           title="Scan QR Code"
-          description="Staff-only QR scanner — scan a player's booking ticket to prefill the booking verification form."
-          ctaTitle="Staff only"
-          ctaBody="Only attendants, admins and superadmins can use the scanner. Players verify their booking at the counter."
+          description="Scan a Galena XP QR code — team, tournament, station, training or account — and jump straight to the right page."
+          ctaTitle="Sign in to scan"
+          ctaBody="Scanning is available to signed-in players and staff."
           ctaHref="/accounts"
           ctaLabel="Accounts"
         >
           <SectionCard
             id="sign-in"
-            eyebrow="Restricted"
-            title="Staff only"
-            icon={<ShieldCheck className="h-5 w-5" aria-hidden />}
+            eyebrow="Sign in"
+            title="Scan a QR code"
+            icon={<QrCode className="h-5 w-5" aria-hidden />}
           >
-            <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-6 text-center text-fluid-sm text-destructive">
-              You do not have access to the scanner.
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+              <p className="text-fluid-sm text-muted-foreground">
+                Sign in to use the scanner.
+              </p>
+              <Link
+                href="/login"
+                className="ms-auto inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-4 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Sign in
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
             </div>
           </SectionCard>
         </PageShell>
@@ -143,7 +180,7 @@ export default function ScanPage() {
           '@type': 'WebPage',
           name: 'Galena XP — Scan QR Code',
           description:
-            "Staff-only QR scanner — scan a player's booking ticket to prefill the booking verification form.",
+            'Scan a Galena XP QR code — team, tournament, station, training or account — and jump straight to the right page.',
           isPartOf: { '@type': 'WebSite', name: 'Galena XP', url: '/' },
         }}
       />
@@ -151,24 +188,26 @@ export default function ScanPage() {
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Scan QR Code' }]}
         eyebrow="Player Actions"
         title="Scan QR Code"
-        description="Staff-only QR scanner — scan a player's booking ticket to prefill the booking verification form."
+        description="Scan a Galena XP QR code — team, tournament, station, training or account — and jump straight to the right page."
         leftHeading="On this page"
         leftItems={LEFT_NAV}
         rightSlot={
           <div className="rounded-xl border border-border/60 bg-card/40 p-4">
             <h2 className="flex items-center gap-2 text-fluid-sm font-semibold text-foreground">
               <Info className="h-4 w-4 text-primary" aria-hidden />
-              Ticket → verify → start
+              What can I scan?
             </h2>
-            <p className="mt-1 text-fluid-xs leading-relaxed text-muted-foreground">
-              The QR encodes the booking&apos;s UUID and HMAC signature. After scanning you land on{' '}
-              <Link href="/bookings" className="text-primary hover:underline">/bookings</Link> with the
-              form prefilled — verify and start the session.
-            </p>
+            <ul className="mt-2 space-y-1.5 text-fluid-xs text-muted-foreground">
+              {SUPPORTED.map((s) => (
+                <li key={s.title}>
+                  • <strong className="text-foreground">{s.title}</strong> — {s.note}
+                </li>
+              ))}
+            </ul>
           </div>
         }
         ctaTitle="Manual entry?"
-        ctaBody="If the camera will not focus, use the file-upload option or enter the UUID manually on the Bookings page."
+        ctaBody="If the camera will not focus, use the upload option. Staff can enter a booking UUID manually on the Bookings page."
         ctaHref="/bookings"
         ctaLabel="Open Bookings"
       >
@@ -182,7 +221,7 @@ export default function ScanPage() {
         <SectionCard
           id="scan"
           eyebrow="Scan a QR"
-          title="Scan a booking ticket"
+          title="Point your camera at a Galena XP QR code"
           icon={<QrCode className="h-5 w-5" aria-hidden />}
         >
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -192,12 +231,7 @@ export default function ScanPage() {
                 Camera
               </h3>
               <div className="mt-3 aspect-video w-full overflow-hidden rounded-lg bg-black">
-                <video
-                  ref={videoRef}
-                  className="h-full w-full object-cover"
-                  playsInline
-                  muted
-                />
+                <video ref={videoRef} className="h-full w-full object-cover" playsInline muted />
               </div>
               <div className="mt-3">
                 {scanning ? (
@@ -219,8 +253,7 @@ export default function ScanPage() {
                 Upload an image
               </h3>
               <p className="mt-2 text-fluid-sm leading-relaxed text-muted-foreground">
-                If the camera is unavailable, upload a screenshot or photo of the player&apos;s QR
-                code.
+                If the camera is unavailable, upload a screenshot or photo of the QR code.
               </p>
               <label className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border border-border px-4 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-within:ring-2 focus-within:ring-ring">
                 <Upload className="h-4 w-4" aria-hidden />
@@ -242,40 +275,65 @@ export default function ScanPage() {
         </SectionCard>
 
         <SectionCard
+          id="what"
+          eyebrow="What can I scan?"
+          title="Every supported QR code"
+          icon={<ShieldCheck className="h-5 w-5" aria-hidden />}
+        >
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {SUPPORTED.map((s) => (
+              <li
+                key={s.title}
+                className="rounded-xl border border-border/60 bg-background/50 p-5"
+              >
+                <s.icon className="h-5 w-5 text-primary" aria-hidden />
+                <h3 className="mt-3 text-fluid-base font-semibold text-foreground">{s.title}</h3>
+                <p className="mt-1 text-fluid-sm leading-relaxed text-muted-foreground">{s.note}</p>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+
+        <SectionCard
           id="how"
           eyebrow="How it works"
-          title="Three steps after the scan"
-          icon={<ShieldCheck className="h-5 w-5" aria-hidden />}
+          title="Scan → route"
+          icon={<Info className="h-5 w-5" aria-hidden />}
         >
           <ol className="space-y-4">
             {[
-              { n: 1, title: 'Scan or upload', body: 'Point the camera at the QR (or upload an image).' },
-              { n: 2, title: 'Land on Bookings', body: 'The scanner opens /bookings with the UUID and signature prefilled.' },
-              { n: 3, title: 'Verify & start', body: 'Verify the ticket, confirm payment and start the session.' },
+              {
+                n: 1,
+                title: 'Scan or upload',
+                body: 'Point the camera at a Galena XP QR code (or upload an image).',
+              },
+              {
+                n: 2,
+                title: 'The scanner recognises the kind',
+                body: 'Each QR encodes the action — team join, tournament register, station, training, account, or a booking ticket.',
+              },
+              {
+                n: 3,
+                title: 'You land on the right page',
+                body: 'The scanner opens the destination prefilled. Booking-ticket QR codes are staff-only — players should show the ticket at the counter.',
+              },
             ].map((step) => (
-              <li key={step.n} className="flex gap-4 rounded-xl border border-border/60 bg-background/50 p-5">
+              <li
+                key={step.n}
+                className="flex gap-4 rounded-xl border border-border/60 bg-background/50 p-5"
+              >
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-fluid-sm font-bold text-primary">
                   {step.n}
                 </span>
                 <div className="min-w-0">
                   <h3 className="text-fluid-base font-semibold text-foreground">{step.title}</h3>
-                  <p className="mt-1 text-fluid-sm leading-relaxed text-muted-foreground">{step.body}</p>
+                  <p className="mt-1 text-fluid-sm leading-relaxed text-muted-foreground">
+                    {step.body}
+                  </p>
                 </div>
               </li>
             ))}
           </ol>
-        </SectionCard>
-
-        <SectionCard
-          id="faq"
-          eyebrow="FAQ"
-          title="Troubleshooting"
-        >
-          <ul className="space-y-2 text-fluid-sm leading-relaxed text-muted-foreground">
-            <li>• <strong className="text-foreground">Camera blocked?</strong> — check the browser permission; the upload option is a fallback.</li>
-            <li>• <strong className="text-foreground">QR won&apos;t decode?</strong> — ask the player to brighten the screen or re-open the ticket. Manual UUID entry on Bookings always works.</li>
-            <li>• <strong className="text-foreground">Wrong QR?</strong> — the scanner only accepts booking QR codes — anything else is rejected with an error.</li>
-          </ul>
         </SectionCard>
       </PageShell>
     </TenantLayout>

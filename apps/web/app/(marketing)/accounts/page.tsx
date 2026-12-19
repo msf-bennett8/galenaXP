@@ -23,6 +23,7 @@ import {
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { companyPage } from '@/lib/company-pages';
+import { QrDisplay } from '@/components/marketing/QrDisplay';
 import { tenantConfig } from '@/lib/tenant.config';
 
 export const metadata: Metadata = {
@@ -487,6 +488,18 @@ export default function AccountsPage() {
             <Link href="/legal/privacy" className="text-primary hover:underline">Privacy Policy</Link>
             <span className="text-muted-foreground">·</span>
             <Link href="/legal/child-protection" className="text-primary hover:underline">Child Protection</Link>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          id="qr"
+          eyebrow="Account QR"
+          title="Print a QR for the lounge"
+          icon={<UserPlus className="h-5 w-5" aria-hidden />}
+          description="Scan this QR to open the Accounts page — useful as a printed poster at the entrance."
+        >
+          <div className="flex justify-center">
+            <QrDisplay payload={{ kind: 'account' }} caption="Scan to open Accounts" size={192} />
           </div>
         </SectionCard>
       </PageShell>

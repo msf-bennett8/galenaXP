@@ -5,16 +5,13 @@ import Link from 'next/link';
 import {
   PlusCircle,
   ArrowRight,
-  Users,
-  CalendarDays,
-  Clock,
   ShieldCheck,
   CheckCircle2,
   MessageSquare,
   Info,
   QrCode,
 } from 'lucide-react';
-import { TenantLayout, TenantNavbar, Footer, Button, Input, Badge } from '@galena-xp/ui';
+import { TenantLayout, TenantNavbar, Footer, Button, Input } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
@@ -25,6 +22,7 @@ import { createApiClient } from '@/lib/api/client';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { hubMessagesApi } from '@/lib/hub-messages/api';
 import { bookingQrPayload } from '@/lib/qr';
+import { QrDisplay } from '@/components/marketing/QrDisplay';
 
 interface PlayerRow {
   id: string;
@@ -86,6 +84,60 @@ export default function OrganizeMatchPage() {
   const [booking, setBooking] = useState<BookingRow | null>(null);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [challengeSent, setChallengeSent] = useState(false);
+
+  // Prefill from URL params — set by /scan (station QR) and /tag-player (organize link).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const station = params.get('station');
+    if (station && STATIONS.some((s) => s.id === station)) {
+      setStationId(station);
+    }
+    const opponentId = params.get('opponent');
+    if (opponentId && user) {
+      (async () => {
+        try {
+          const client = createApiClient();
+          const res = await client.GET('/api/v1/players/search', {
+            params: { query: { q: '' } },
+          });
+          if (res.data) {
+            const found = (res.data as PlayerRow[]).find((p) => p.id === opponentId);
+            if (found) setOpponent(found);
+          }
+        } catch {
+          /* ignore prefill error */
+        }
+      })();
+    }
+  }, [user]);
+
+  // Prefill from URL params — set by /scan (station QR) and /tag-player (organize link).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const station = params.get('station');
+    if (station && STATIONS.some((s) => s.id === station)) {
+      setStationId(station);
+    }
+    const opponentId = params.get('opponent');
+    if (opponentId && user) {
+      (async () => {
+        try {
+          const client = createApiClient();
+          const res = await client.GET('/api/v1/players/search', {
+            params: { query: { q: '' } },
+          });
+          if (res.data) {
+            const found = (res.data as PlayerRow[]).find((p) => p.id === opponentId);
+            if (found) setOpponent(found);
+          }
+        } catch {
+          /* ignore prefill error */
+        }
+      })();
+    }
+  }, [user]);
 
   useEffect(() => {
     let cancelled = false;
@@ -487,6 +539,30 @@ export default function OrganizeMatchPage() {
               </li>
             ))}
           </ol>
+        </SectionCard>
+
+        <SectionCard
+          id="station-qr"
+          eyebrow="Station QR"
+          title="Print a QR for the wall"
+          icon={<QrCode className="h-5 w-5" aria-hidden />}
+          description="Scan this QR to jump to organize-match with the station preselected — useful as a printed poster on each station."
+        >
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            {STATIONS.map((s) => (
+              <div
+                key={s.id}
+                className="flex flex-col items-center gap-3 rounded-xl border border-border/60 bg-background/50 p-5"
+              >
+                <h3 className="text-fluid-base font-semibold text-foreground">{s.name}</h3>
+                <QrDisplay
+                  payload={{ kind: 'station', stationId: s.id }}
+                  caption={`Scan to organize a match on ${s.name}`}
+                  size={192}
+                />
+              </div>
+            ))}
+          </div>
         </SectionCard>
 
         <FaqSection faqs={FAQS} />

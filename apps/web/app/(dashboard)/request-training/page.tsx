@@ -4,10 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import {
   BookOpen,
-  ArrowRight,
   Target,
-  CalendarDays,
-  ShieldCheck,
   Send,
   Info,
 } from 'lucide-react';
@@ -18,6 +15,7 @@ import { SectionCard } from '@/components/marketing/SectionCard';
 import { FaqSection } from '@/components/marketing/FaqSection';
 import { JsonLd } from '@/components/marketing/JsonLd';
 import { otherPlayerActionPages } from '@/lib/player-actions-pages';
+import { QrDisplay } from '@/components/marketing/QrDisplay';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 
 const LEFT_NAV = [
@@ -259,6 +257,22 @@ export default function RequestTrainingPage() {
               </li>
             ))}
           </ol>
+        </SectionCard>
+
+        <SectionCard
+          id="qr"
+          eyebrow="Training QR"
+          title="Print a QR for the lounge"
+          icon={<BookOpen className="h-5 w-5" aria-hidden />}
+          description="Scan this QR to open the training request form. Useful as a printed poster at the counter."
+        >
+          <div className="flex justify-center">
+            <QrDisplay
+              payload={{ kind: 'training' }}
+              caption="Scan to request a training session"
+              size={192}
+            />
+          </div>
         </SectionCard>
 
         <FaqSection faqs={FAQS} />

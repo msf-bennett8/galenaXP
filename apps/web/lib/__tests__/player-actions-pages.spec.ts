@@ -28,9 +28,12 @@ describe('player-actions-pages registry', () => {
     }
   });
 
-  it('scan is staff-only (not visible to players)', () => {
+  it('scan is available to players and staff', () => {
     const scan = playerActionPage('scan');
-    expect(scan.roles).not.toContain('player');
+    expect(scan.roles).toContain('player');
+    expect(scan.roles).toContain('attendant');
+    expect(scan.roles).toContain('admin');
+    expect(scan.roles).toContain('superadmin');
   });
 
   it('otherPlayerActionPages returns the other five', () => {

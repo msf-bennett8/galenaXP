@@ -220,6 +220,22 @@ export default function TeamsPage() {
                       </ul>
                     )}
                   </div>
+
+                  <div className="rounded-xl border border-border/60 bg-background/50 p-5">
+                    <div className="mb-3">
+                      <h3 className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        Invite &amp; join
+                      </h3>
+                      <p className="mt-1 text-fluid-xs text-muted-foreground">
+                        Share this QR — players scan it with the /scan page to open this team.
+                      </p>
+                    </div>
+                    <QrDisplay
+                      payload={{ kind: 'team-join', teamId: selected.id }}
+                      caption={`Scan to join ${selected.name}`}
+                      size={160}
+                    />
+                  </div>
                 </CardContent>
               </Card>
             ) : (
