@@ -564,6 +564,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tournaments/{id}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TournamentsController_listTeams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tournaments/{id}/enter": {
         parameters: {
             query?: never;
@@ -574,6 +590,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["TournamentsController_enter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{id}/teams/enter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TournamentsController_enterTeam"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1592,9 +1624,24 @@ export interface components {
             endTime: string | null;
             paymentMethod: string;
         };
+        TournamentTeamEntryResponse: {
+            id: string;
+            tournamentId: string;
+            teamId: string;
+            teamName: string | null;
+            status: string;
+            paidEntryFee: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
         EnterTournamentBody: {
             /** Format: uuid */
             playerId: string;
+            paidEntryFee?: boolean;
+        };
+        EnterTournamentTeamBody: {
+            /** Format: uuid */
+            teamId: string;
             paidEntryFee?: boolean;
         };
         CreateNoteBody: {
@@ -2636,6 +2683,27 @@ export interface operations {
             };
         };
     };
+    TournamentsController_listTeams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentTeamEntryResponse"][];
+                };
+            };
+        };
+    };
     TournamentsController_enter: {
         parameters: {
             query?: never;
@@ -2656,6 +2724,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    TournamentsController_enterTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterTournamentTeamBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentTeamEntryResponse"];
+                };
             };
         };
     };

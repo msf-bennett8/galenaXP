@@ -159,6 +159,13 @@ export const addTeamMemberSchema = z.object({
 });
 export type AddTeamMemberInput = z.infer<typeof addTeamMemberSchema>;
 
+/** Enter a team into a tournament (captain or admin+). */
+export const enterTournamentTeamSchema = z.object({
+  teamId: z.string().uuid(),
+  paidEntryFee: z.boolean().default(false),
+});
+export type EnterTournamentTeamInput = z.infer<typeof enterTournamentTeamSchema>;
+
 // ─── Lounge status ──────────────────────────────────────────────────────────
 
 export const loungeStateSchema = z.enum(['OPEN', 'CLOSED', 'OPENING_SOON', 'CLOSING_SOON']);

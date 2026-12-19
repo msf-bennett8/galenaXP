@@ -6,7 +6,12 @@ import { TournamentsService } from './tournaments.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
 import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { EnterTournamentBody } from './tournaments.dto';
+import {
+  EnterTournamentBody,
+  EnterTournamentTeamBody,
+  TournamentTeamEntryResponse,
+} from './tournaments.dto';
+import { enterTournamentTeamSchema } from '@galena-xp/shared';
 
 const createSchema = z.object({
   name: z.string().min(1).max(100),
@@ -49,6 +54,13 @@ export class TournamentsController {
     return this.tournaments.get(id);
   }
 
+  @Get(':id/teams')
+  @RequireRoles('player', 'attendant', 'admin', 'superadmin')
+  @ApiResponse({ status: 200, type: TournamentTeamEntryResponse, isArray: true })
+  listTeams(@Param('id') id: string) {
+    return this.tournaments.listTeams(id);
+  }
+
   @Post(':id/enter')
   @RequireRoles('player', 'admin', 'superadmin')
   @ApiBody({ type: EnterTournamentBody })
@@ -63,6 +75,20 @@ export class TournamentsController {
       paidEntryFee: isPlayer ? undefined : input.paidEntryFee,
       tournamentId: id,
     });
+  }
+
+  @Post(':id/teams/enter')
+  @RequireRoles('player', 'attendant', 'admin', 'superadmin')
+  @ApiBody({ type: EnterTournamentTeamBody })
+  @ApiResponse({ status: 201, type: TournamentTeamEntryResponse })
+  enterTeam(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthUser) {
+    const input = enterTournamentTeamSchema.parse(body);
+    return this.tournaments.enterTeam(
+      { userId: user.userId, role: user.role },
+      id,
+      input.teamId,
+      input.paidEntryFee,
+    );
   }
 
   @Post(':id/result')

@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarDays,
@@ -13,11 +14,12 @@ import {
   ArrowRight,
   Medal,
 } from 'lucide-react';
-import { Badge, useTeams, getTournaments } from '@galena-xp/ui';
+import { Badge } from '@galena-xp/ui';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { otherPlayersPages } from '@/lib/players-pages';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
+import { createApiClient } from '@/lib/api/client';
 
 const LEFT_NAV = [
   { id: 'upcoming', label: 'Upcoming & live' },
@@ -26,13 +28,47 @@ const LEFT_NAV = [
   { id: 'fair-play', label: 'Fair play & disputes' },
 ];
 
+interface TournamentTeamEntry {
+  id: string;
+  teamId: string;
+  team: { id: string; name: string; tag: string } | null;
+}
+
+interface TournamentRow {
+  id: string;
+  name: string;
+  date: string;
+  entryFee: number;
+  status: string;
+  teamEntries?: TournamentTeamEntry[];
+}
+
 export default function TournamentsPage() {
   const { user } = useCurrentUser();
-  const { teams } = useTeams(user ? { role: user.role, email: user.email, username: user.username } : null);
-  const tournaments = getTournaments();
+  const [tournaments, setTournaments] = useState<TournamentRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const isSignedIn = !!user;
 
-  const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? id;
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const client = createApiClient();
+      const res = await client.GET('/api/v1/tournaments');
+      if (res.data) {
+        setTournaments(res.data as unknown as TournamentRow[]);
+        setError(null);
+      } else {
+        setError('Failed to load tournaments.');
+      }
+    } catch {
+      setError('Failed to load tournaments.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { queueMicrotask(() => void load()); }, [load]);
 
   const related = otherPlayersPages('tournaments').map((p) => ({
     href: p.href,
@@ -68,20 +104,14 @@ export default function TournamentsPage() {
         heroMeta={
           <dl className="grid grid-cols-2 gap-3">
             <div className="rounded-xl border border-border/60 bg-card/50 px-4 py-3">
-              <dt className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Tournaments listed
-              </dt>
+              <dt className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Tournaments listed</dt>
               <dd className="mt-0.5 font-display text-fluid-xl font-bold text-foreground">
-                {tournaments.length || '—'}
+                {loading ? '—' : tournaments.length || '—'}
               </dd>
             </div>
             <div className="rounded-xl border border-border/60 bg-card/50 px-4 py-3">
-              <dt className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Entry
-              </dt>
-              <dd className="mt-0.5 font-display text-fluid-xl font-bold text-foreground">
-                KSh
-              </dd>
+              <dt className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Entry</dt>
+              <dd className="mt-0.5 font-display text-fluid-xl font-bold text-foreground">KSh</dd>
             </div>
           </dl>
         }
@@ -117,7 +147,15 @@ export default function TournamentsPage() {
           icon={<CalendarDays className="h-5 w-5" aria-hidden />}
           description="Every tournament is announced in-app and at the Lounge. Entry fees are paid at the counter (or via M-Pesa) before the bracket starts."
         >
-          {tournaments.length === 0 ? (
+          {error ? (
+            <div role="alert" className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">
+              {error}
+            </div>
+          ) : null}
+
+          {loading ? (
+            <p className="text-fluid-sm text-muted-foreground">Loading tournaments…</p>
+          ) : tournaments.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-10 text-center text-fluid-sm text-muted-foreground">
               No tournaments scheduled yet. Check back soon or follow the lounge status page.
             </div>
@@ -128,22 +166,10 @@ export default function TournamentsPage() {
                   <article className="flex h-full flex-col rounded-xl border border-border/60 bg-background/50 p-5">
                     <header className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="truncate text-fluid-lg font-semibold text-foreground">
-                          {t.name}
-                        </h3>
-                        <p className="mt-0.5 text-fluid-xs text-muted-foreground">
-                          {t.game} · KSh {t.entryFeeKes} entry
-                        </p>
+                        <h3 className="truncate text-fluid-lg font-semibold text-foreground">{t.name}</h3>
+                        <p className="mt-0.5 text-fluid-xs text-muted-foreground">KSh {t.entryFee} entry</p>
                       </div>
-                      <Badge
-                        variant={
-                          t.status === 'completed'
-                            ? 'muted'
-                            : t.status === 'ongoing'
-                              ? 'warning'
-                              : 'default'
-                        }
-                      >
+                      <Badge variant={t.status === 'completed' ? 'muted' : t.status === 'active' ? 'warning' : 'default'}>
                         {t.status}
                       </Badge>
                     </header>
@@ -160,37 +186,26 @@ export default function TournamentsPage() {
                     </p>
 
                     <div className="mt-4">
-                      <p className="mb-1 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
-                        Entrants
-                      </p>
-                      <ul className="space-y-1">
-                        {t.teamIds.map((id) => (
-                          <li
-                            key={id}
-                            className="flex items-center justify-between gap-2 text-fluid-sm"
-                          >
-                            <span className="truncate text-foreground">{teamName(id)}</span>
-                            {t.winnerTeamId === id ? (
-                              <Badge variant="success">
-                                <Trophy className="h-3 w-3" aria-hidden /> Winner
-                              </Badge>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ul>
+                      <p className="mb-1 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">Teams entered</p>
+                      {t.teamEntries && t.teamEntries.length > 0 ? (
+                        <ul className="space-y-1">
+                          {t.teamEntries.map((e) => (
+                            <li key={e.id} className="flex items-center justify-between gap-2 text-fluid-sm">
+                              <span className="truncate text-foreground">{e.team?.name ?? e.teamId}</span>
+                              {e.team?.tag ? <Badge variant="default">{e.team.tag}</Badge> : null}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-fluid-xs italic text-muted-foreground">No teams entered yet — be the first.</p>
+                      )}
                     </div>
 
                     <div className="mt-4 flex flex-wrap items-center gap-3">
-                      <Link
-                        href="/teams"
-                        className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
+                      <Link href="/teams" className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         View teams <ChevronRight className="h-3 w-3" aria-hidden />
                       </Link>
-                      <Link
-                        href="/tournaments/register"
-                        className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
+                      <Link href="/tournaments/register" className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         Register <ChevronRight className="h-3 w-3" aria-hidden />
                       </Link>
                     </div>
@@ -215,8 +230,7 @@ export default function TournamentsPage() {
               </div>
               <h3 className="text-fluid-base font-semibold text-foreground">Solo or team</h3>
               <p className="mt-1 text-fluid-sm leading-relaxed text-muted-foreground">
-                Enter solo (assigned a bracket slot) or with a team you created — captains register the
-                squad.
+                Enter solo (assigned a bracket slot) or with a team you created — captains register the squad.
               </p>
             </div>
             <div className="rounded-xl border border-border/60 bg-background/50 p-5">
@@ -225,8 +239,8 @@ export default function TournamentsPage() {
               </div>
               <h3 className="text-fluid-base font-semibold text-foreground">Entry fee</h3>
               <p className="mt-1 text-fluid-sm leading-relaxed text-muted-foreground">
-                Entry fees are announced per event. Pay at the counter (cash or M-Pesa) before the
-                bracket starts — see the <Link href="/legal/refund" className="text-primary hover:underline">Refund Policy</Link>.
+                Entry fees are announced per event. Pay at the counter (cash or M-Pesa) before the bracket starts — see the{' '}
+                <Link href="/legal/refund" className="text-primary hover:underline">Refund Policy</Link>.
               </p>
             </div>
             <div className="rounded-xl border border-border/60 bg-background/50 p-5">
@@ -235,8 +249,7 @@ export default function TournamentsPage() {
               </div>
               <h3 className="text-fluid-base font-semibold text-foreground">Prizes</h3>
               <p className="mt-1 text-fluid-sm leading-relaxed text-muted-foreground">
-                Prizes are published per event — free play, lounge credit, or sponsored items. The
-                winner is recorded on the bracket and leaderboard.
+                Prizes are published per event — free play, lounge credit, or sponsored items. The winner is recorded on the bracket and leaderboard.
               </p>
             </div>
             <div className="rounded-xl border border-border/60 bg-background/50 p-5">
@@ -245,14 +258,14 @@ export default function TournamentsPage() {
               </div>
               <h3 className="text-fluid-base font-semibold text-foreground">Results</h3>
               <p className="mt-1 text-fluid-sm leading-relaxed text-muted-foreground">
-                Admin records each match. Results are final once the bracket is completed; disputes must
-                be raised within <strong className="text-foreground">24 hours</strong>.
+                Admin records each match. Results are final once the bracket is completed; disputes must be raised within{' '}
+                <strong className="text-foreground">24 hours</strong>.
               </p>
             </div>
           </div>
         </SectionCard>
 
-        {/* Your match history — descriptive + sign-in CTA */}
+        {/* Your match history */}
         <SectionCard
           id="history"
           eyebrow="Match history"
@@ -263,13 +276,9 @@ export default function TournamentsPage() {
           {isSignedIn ? (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
               <p className="text-fluid-sm text-muted-foreground">
-                Your last 5 matches and full record are on your profile. Book a session to keep
-                playing.
+                Your last 5 matches and full record are on your profile. Book a session to keep playing.
               </p>
-              <Link
-                href="/book"
-                className="ms-auto inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-4 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+              <Link href="/book" className="ms-auto inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-4 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 Book a session
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
@@ -279,10 +288,7 @@ export default function TournamentsPage() {
               <p className="text-fluid-sm text-muted-foreground">
                 Sign in to see your last 5 matches, win/loss record and tournament history.
               </p>
-              <Link
-                href="/login"
-                className="ms-auto inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-4 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+              <Link href="/login" className="ms-auto inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-4 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 Sign in
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>

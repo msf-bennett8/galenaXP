@@ -3,6 +3,7 @@
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   TenantLayout,
   TenantNavbar,
@@ -14,11 +15,34 @@ import {
   CardFooter,
   Button,
   Badge,
+  Input,
 } from '@galena-xp/ui';
+import {
+  CalendarDays,
+  Gamepad2,
+  Users as UsersIcon,
+  ClipboardList,
+  BookText,
+  MessageSquare,
+  Bell,
+  LifeBuoy,
+  Wallet,
+  ReceiptText,
+  Store,
+  Plus,
+  ArrowRight,
+  RefreshCw,
+  Sun,
+  Moon,
+  KeyRound,
+  UserPlus,
+} from 'lucide-react';
 import { createApiClient } from '@/lib/api/client';
 import { mutate } from '@/lib/offline/mutate';
 import { useDraft } from '@/lib/hooks/useDraft';
 import { PLAYER_PIN_LENGTH } from '@galena-xp/shared';
+import { CreateManagedPlayerModal } from '@/components/users/CreateManagedPlayerModal';
+import { UserActionModal } from '@/components/users/UserActionModal';
 
 interface Note { id: string; authorId: string; roleScope: string; content: string; tags: string[]; createdAt: string; }
 interface Handoff { id: string; attendantId: string; content: string; shiftDate: string; createdAt: string; }
@@ -36,8 +60,19 @@ interface ManagedPlayerRow {
   consentGivenAt: string | null;
   consentMethod: string | null;
   isMinor: boolean;
+  status?: string;
   createdAt: string;
 }
+
+interface LoungeStatus { state: string; message: string | null; updatedBy: string | null; updatedAt: string; }
+interface Preset { id: string; name: string; durationMinutes: number; price: number; active: boolean; }
+interface ChecklistToday {
+  opening: { completedAt: string } | null;
+  closing: { completedAt: string } | null;
+  openingItemsDone: number; openingItemsTotal: number;
+  closingItemsDone: number; closingItemsTotal: number;
+}
+interface UpcomingTournament { id: string; name: string; date: string; status: string; entryFee: number; }
 
 const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ['year', 1000 * 60 * 60 * 24 * 365],
@@ -65,18 +100,62 @@ const SCOPES: Array<{ value: RoleScope; label: string; superadminOnly: boolean }
 
 const HANDOFF_DRAFT_INIT = { content: '' };
 
+const LOUNGE_STATES = ['OPEN', 'CLOSED', 'OPENING_SOON', 'CLOSING_SOON'] as const;
+const LOUNGE_LABEL: Record<string, string> = {
+  OPEN: 'Open',
+  CLOSED: 'Closed',
+  OPENING_SOON: 'Opening soon',
+  CLOSING_SOON: 'Closing soon',
+};
+const LOUNGE_TONE: Record<string, 'success' | 'danger' | 'warning' | 'default'> = {
+  OPEN: 'success',
+  CLOSED: 'danger',
+  OPENING_SOON: 'warning',
+  CLOSING_SOON: 'warning',
+};
+
+const NAV_CARDS: Array<{ href: string; label: string; desc: string; icon: React.ElementType; roles: Role[] }> = [
+  { href: '/bookings', label: 'Bookings', desc: 'Verify tickets, start sessions', icon: CalendarDays, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/sessions', label: 'Sessions', desc: 'Live stations, countdowns', icon: Gamepad2, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/teams', label: 'Teams', desc: 'Create, join, enter tournaments', icon: UsersIcon, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/users', label: 'Users', desc: 'Managed + Clerk directory', icon: UsersIcon, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/checklists', label: 'Checklists', desc: 'Opening & closing SOP', icon: ClipboardList, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/ledger', label: 'Ledger', desc: 'Pilot ledger', icon: ReceiptText, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/reconcile', label: 'Reconcile', desc: 'Shift close, variance', icon: Wallet, roles: ['admin', 'superadmin'] },
+  { href: '/notes', label: 'Notes', desc: 'Role-scoped notes', icon: BookText, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/messages', label: 'Messages', desc: 'Staff & player chat', icon: MessageSquare, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/notifications', label: 'Notifications', desc: 'Mentions & alerts', icon: Bell, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/helpdesk', label: 'Helpdesk', desc: 'Tickets & reports', icon: LifeBuoy, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/offers', label: 'Pricing', desc: 'Presets & offers', icon: Store, roles: ['attendant', 'admin', 'superadmin'] },
+];
+
 export default function OperatorPage() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [notes, setNotes] = useState<Note[]>([]);
   const [handoffs, setHandoffs] = useState<Handoff[]>([]);
   const [managed, setManaged] = useState<ManagedPlayerRow[]>([]);
   const [managedQuery, setManagedQuery] = useState('');
+  const [recentUsers, setRecentUsers] = useState<ManagedPlayerRow[]>([]);
+  const [lounge, setLounge] = useState<LoungeStatus | null>(null);
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [checklistToday, setChecklistToday] = useState<ChecklistToday | null>(null);
+  const [upcoming, setUpcoming] = useState<UpcomingTournament[]>([]);
+
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
   const [busyHandoff, setBusyHandoff] = useState(false);
   const [busyNote, setBusyNote] = useState(false);
   const [busyManaged, setBusyManaged] = useState(false);
+  const [busyLounge, setBusyLounge] = useState(false);
   const [activeScope, setActiveScope] = useState<RoleScope>('admin-private');
+
+  const [createUserOpen, setCreateUserOpen] = useState(false);
+  const [pinModal, setPinModal] = useState<ManagedPlayerRow | null>(null);
+  const [lastCreated, setLastCreated] = useState<string | null>(null);
+  const [createTeamOpen, setCreateTeamOpen] = useState(false);
+  const [teamName, setTeamName] = useState('');
+  const [teamTag, setTeamTag] = useState('');
+  const [teamDesc, setTeamDesc] = useState('');
 
   const handoffDraft = useDraft('operator-handoff', HANDOFF_DRAFT_INIT);
   const noteDraft = useDraft(`operator-note-${activeScope}`, { content: '' });
@@ -84,6 +163,7 @@ export default function OperatorPage() {
   const canWriteNotes = me?.role === 'admin' || me?.role === 'superadmin';
   const canManagePlayers = me?.role === 'attendant' || me?.role === 'admin' || me?.role === 'superadmin';
   const canDeletePlayers = me?.role === 'admin' || me?.role === 'superadmin';
+  const canToggleLounge = canManagePlayers;
 
   const availableScopes = useMemo(() => {
     if (me?.role === 'superadmin') return SCOPES;
@@ -99,18 +179,39 @@ export default function OperatorPage() {
     [notes, effectiveScope],
   );
 
+  const visibleCards = useMemo(
+    () => NAV_CARDS.filter((c) => !me || c.roles.includes(me.role)),
+    [me],
+  );
+
   const load = useCallback(async () => {
     const client = createApiClient();
-    const [meRes, nRes, hRes, mRes] = await Promise.all([
+    const [meRes, nRes, hRes, mRes, lRes, pRes, cRes, tRes, rRes] = await Promise.all([
       client.POST('/api/v1/iam/admin/me'),
       client.GET('/api/v1/notes'),
       client.GET('/api/v1/handoff/recent'),
       client.GET('/api/v1/players/managed', { params: { query: { q: managedQuery } } }),
+      client.GET('/api/v1/lounge/status'),
+      client.GET('/api/v1/offers/presets'),
+      client.GET('/api/v1/checklists/today'),
+      client.GET('/api/v1/tournaments'),
+      client.GET('/api/v1/players', { params: { query: { take: 10, skip: 0 } } }),
     ]);
     if (meRes.data && 'role' in meRes.data) setMe(meRes.data as unknown as MeResponse);
     if (nRes.data) setNotes(nRes.data as Note[]);
     if (hRes.data) setHandoffs(hRes.data as Handoff[]);
     if (mRes.data) setManaged(mRes.data as ManagedPlayerRow[]);
+    if (lRes.data) setLounge(lRes.data as unknown as LoungeStatus);
+    if (pRes.data) setPresets(pRes.data as unknown as Preset[]);
+    if (cRes.data) setChecklistToday(cRes.data as unknown as ChecklistToday);
+    if (tRes.data) {
+      const all = tRes.data as unknown as UpcomingTournament[];
+      setUpcoming(all.filter((t) => t.status !== 'completed').slice(0, 4));
+    }
+    if (rRes.data) {
+      const items = (rRes.data as unknown as { items?: ManagedPlayerRow[] }).items ?? [];
+      setRecentUsers(items);
+    }
     if (meRes.error || nRes.error || hRes.error) setError('Some data failed to load.');
     else setError(null);
   }, [managedQuery]);
@@ -157,19 +258,13 @@ export default function OperatorPage() {
     try { await navigator.clipboard.writeText(text); } catch { setError('Clipboard not available on this device.'); }
   }
 
-  async function resetManagedPin(id: string, username: string) {
+  async function resetManagedPin(u: ManagedPlayerRow, pin: string) {
     if (!canManagePlayers) return;
-    const pin = window.prompt(`New ${PLAYER_PIN_LENGTH}-digit PIN for ${username}`, '');
-    if (!pin) return;
-    if (!new RegExp(`^\\d{${PLAYER_PIN_LENGTH}}$`).test(pin)) {
-      setError(`PIN must be ${PLAYER_PIN_LENGTH} digits.`);
-      return;
-    }
     setBusyManaged(true); setError(null);
     try {
       const client = createApiClient();
       const { error: err } = await client.POST('/api/v1/players/managed/{id}/reset-pin', {
-        params: { path: { id } },
+        params: { path: { id: u.id } },
         body: { pin },
       });
       if (err) { setError('Failed to reset PIN'); return; }
@@ -189,16 +284,159 @@ export default function OperatorPage() {
     } finally { setBusyManaged(false); }
   }
 
+  async function setLoungeState(next: (typeof LOUNGE_STATES)[number]) {
+    if (!canToggleLounge) return;
+    setBusyLounge(true); setError(null);
+    try {
+      const client = createApiClient();
+      const res = await client.PUT('/api/v1/lounge/status', { body: { state: next } });
+      if (res.error) { setError('Failed to update lounge status.'); return; }
+      setLounge(res.data as unknown as LoungeStatus);
+    } finally { setBusyLounge(false); }
+  }
+
+  async function createTeam(e: React.FormEvent) {
+    e.preventDefault();
+    if (!teamName.trim() || !teamTag.trim()) return;
+    setError(null);
+    try {
+      const client = createApiClient();
+      const res = await client.POST('/api/v1/teams', {
+        body: { name: teamName.trim(), tag: teamTag.trim().toUpperCase(), description: teamDesc.trim() || undefined },
+      });
+      if (res.error) { setError('Failed to create team — name may be taken.'); return; }
+      setCreateTeamOpen(false); setTeamName(''); setTeamTag(''); setTeamDesc('');
+    } catch {
+      setError('Failed to create team.');
+    }
+  }
+
   const lastHandoff = handoffs[0] ?? null;
+  const openPresets = presets.filter((p) => p.active);
 
   return (
     <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
       <div className="space-y-6 h-full flex flex-col">
-        <header className="space-y-1">
-          <h1 className="text-pos-display font-bold uppercase tracking-tight">Operator</h1>
-          <p className="text-pos-body text-[var(--textSecondary)]">Shift handoff, role-scoped notes, and managed players.</p>
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h1 className="text-pos-display font-bold uppercase tracking-tight">Operator</h1>
+            <p className="text-pos-body text-[var(--textSecondary)]">
+              Staff home — live status, quick actions, role-scoped notes, handoff and managed players.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => void load()} className="min-h-[44px]">
+              <RefreshCw className="h-4 w-4" aria-hidden /> Refresh
+            </Button>
+            {canManagePlayers ? (
+              <Button variant="primary" size="sm" onClick={() => setCreateUserOpen(true)} className="min-h-[44px]">
+                <UserPlus className="h-4 w-4" aria-hidden /> Create user
+              </Button>
+            ) : null}
+            {canManagePlayers ? (
+              <Button variant="outline" size="sm" onClick={() => setCreateTeamOpen(true)} className="min-h-[44px]">
+                <Plus className="h-4 w-4" aria-hidden /> Create team
+              </Button>
+            ) : null}
+          </div>
         </header>
 
+        {/* Live control strip */}
+        <section className="grid grid-cols-1 gap-3 lg:grid-cols-4">
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardContent className="p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Lounge</span>
+                {lounge ? <Badge variant={LOUNGE_TONE[lounge.state] ?? 'default'}>{LOUNGE_LABEL[lounge.state] ?? lounge.state}</Badge> : <Badge variant="muted">…</Badge>}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {LOUNGE_STATES.map((s) => (
+                  <Button
+                    key={s}
+                    size="sm"
+                    variant={lounge?.state === s ? 'primary' : 'outline'}
+                    disabled={!canToggleLounge || busyLounge}
+                    onClick={() => void setLoungeState(s)}
+                    className="min-h-[44px] text-fluid-xs"
+                  >
+                    {LOUNGE_LABEL[s]}
+                  </Button>
+                ))}
+              </div>
+              {lounge?.updatedAt ? (
+                <p className="text-pos-caption text-[var(--textMuted)]">
+                  Updated {relativeTime(lounge.updatedAt)}
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardContent className="p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Checklists today</span>
+              </div>
+              <div className="space-y-1 text-pos-body">
+                <div className="flex items-center gap-2">
+                  <Sun className="h-4 w-4 text-primary" aria-hidden />
+                  <span>Opening {checklistToday ? `${checklistToday.openingItemsDone}/${checklistToday.openingItemsTotal}` : '—'}</span>
+                  {checklistToday?.opening ? <Badge variant="success">done</Badge> : <Badge variant="warning">pending</Badge>}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Moon className="h-4 w-4 text-primary" aria-hidden />
+                  <span>Closing {checklistToday ? `${checklistToday.closingItemsDone}/${checklistToday.closingItemsTotal}` : '—'}</span>
+                  {checklistToday?.closing ? <Badge variant="success">done</Badge> : <Badge variant="warning">pending</Badge>}
+                </div>
+              </div>
+              <Link href="/checklists" className="inline-flex items-center gap-1 text-fluid-xs font-medium text-primary hover:underline">
+                Open checklists <ArrowRight className="h-3 w-3" aria-hidden />
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardContent className="p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Pricing presets</span>
+                <Badge variant="muted">{openPresets.length} active</Badge>
+              </div>
+              <ul className="space-y-1 text-fluid-xs text-[var(--textSecondary)]">
+                {openPresets.slice(0, 3).map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{p.name}</span>
+                    <span className="font-mono">KSh {p.price}</span>
+                  </li>
+                ))}
+                {openPresets.length === 0 ? <li className="italic text-[var(--textMuted)]">No active presets.</li> : null}
+              </ul>
+              <Link href="/offers" className="inline-flex items-center gap-1 text-fluid-xs font-medium text-primary hover:underline">
+                Manage pricing <ArrowRight className="h-3 w-3" aria-hidden />
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardContent className="p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Upcoming events</span>
+              </div>
+              <ul className="space-y-1 text-fluid-xs text-[var(--textSecondary)]">
+                {upcoming.slice(0, 3).map((t) => (
+                  <li key={t.id} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{t.name}</span>
+                    <span className="font-mono">{new Date(t.date).toLocaleDateString()}</span>
+                  </li>
+                ))}
+                {upcoming.length === 0 ? <li className="italic text-[var(--textMuted)]">No upcoming events.</li> : null}
+              </ul>
+              <Link href="/tournaments" className="inline-flex items-center gap-1 text-fluid-xs font-medium text-primary hover:underline">
+                Tournaments <ArrowRight className="h-3 w-3" aria-hidden />
+              </Link>
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* On-duty card (preserved) */}
         <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
           <CardContent className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between p-4">
             <div className="space-y-1">
@@ -226,6 +464,23 @@ export default function OperatorPage() {
           </CardContent>
         </Card>
 
+        {/* Navigation cards */}
+        <section aria-label="Quick navigation" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+          {visibleCards.map((c) => (
+            <Link
+              key={c.href}
+              href={c.href}
+              className="group flex flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--bgSecondary)] p-4 transition-colors hover:border-primary/50 hover:bg-[var(--bgTertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                <c.icon className="h-4 w-4" aria-hidden />
+              </span>
+              <span className="text-fluid-sm font-semibold text-foreground">{c.label}</span>
+              <span className="text-fluid-xs leading-snug text-muted-foreground">{c.desc}</span>
+            </Link>
+          ))}
+        </section>
+
         {error && (
           <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>
         )}
@@ -236,7 +491,7 @@ export default function OperatorPage() {
         )}
 
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 3xl:max-w-[1600px] mx-auto w-full">
-          {/* Handoff card — unchanged */}
+          {/* Handoff card — preserved verbatim */}
           <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex flex-col">
             <CardHeader><CardTitle className="text-fluid-lg">Shift Handoff</CardTitle></CardHeader>
             <CardContent className="space-y-3 flex-1">
@@ -280,7 +535,7 @@ export default function OperatorPage() {
             </CardContent>
           </Card>
 
-          {/* Role-scoped notes — unchanged */}
+          {/* Role-scoped notes — preserved verbatim */}
           <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex flex-col">
             <CardHeader><CardTitle className="text-fluid-lg">Role-Scoped Notes</CardTitle></CardHeader>
             {canWriteNotes && (
@@ -348,7 +603,7 @@ export default function OperatorPage() {
           </Card>
         </section>
 
-        {/* Users (managed players) — new section */}
+        {/* Users — managed players (preserved + reset PIN now via modal) */}
         {canManagePlayers ? (
           <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
             <CardHeader className="flex-row items-start justify-between gap-3">
@@ -358,9 +613,32 @@ export default function OperatorPage() {
                   Accounts created by staff for walk-in players (no email, no Clerk). PIN is {PLAYER_PIN_LENGTH} digits — share it with the player at the counter.
                 </p>
               </div>
-              <Button variant="primary" size="sm" onClick={() => setManagedQuery((q) => q)}>Refresh</Button>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => void load()} className="min-h-[44px]">
+                  <RefreshCw className="h-4 w-4" aria-hidden /> Refresh
+                </Button>
+                <Link
+                  href="/users"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-[var(--border)] px-3 text-fluid-xs font-medium text-foreground hover:bg-[var(--bgTertiary)]"
+                >
+                  Open Users <ArrowRight className="h-3 w-3" aria-hidden />
+                </Link>
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
+              {lastCreated ? (
+                <div role="status" className="rounded-md border border-success/40 bg-success/10 px-3 py-2 text-fluid-xs text-foreground">
+                  Created <span className="font-semibold">{lastCreated}</span>.{' '}
+                  <button
+                    type="button"
+                    onClick={() => { setLastCreated(null); }}
+                    className="text-primary underline"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              ) : null}
+
               <div className="flex flex-wrap items-center gap-2">
                 <label htmlFor="managed-search" className="sr-only">Search managed players</label>
                 <input
@@ -391,18 +669,100 @@ export default function OperatorPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <Button variant="outline" size="sm" onClick={() => void resetManagedPin(p.id, p.username)} disabled={busyManaged}>Reset PIN</Button>
+                      <Button variant="outline" size="sm" onClick={() => setPinModal(p)} disabled={busyManaged} className="min-h-[44px]">
+                        <KeyRound className="h-4 w-4" aria-hidden /> Reset PIN
+                      </Button>
                       {canDeletePlayers ? (
-                        <Button variant="destructive" size="sm" onClick={() => void deleteManaged(p.id)} disabled={busyManaged}>Deactivate</Button>
+                        <Button variant="destructive" size="sm" onClick={() => void deleteManaged(p.id)} disabled={busyManaged} className="min-h-[44px]">Deactivate</Button>
                       ) : null}
                     </div>
                   </li>
                 ))}
               </ul>
+
+              {/* Recent users list (last ~10) */}
+              {recentUsers.length > 0 ? (
+                <div className="space-y-1">
+                  <h3 className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Recent users</h3>
+                  <ul className="divide-y divide-[var(--border)] rounded border border-[var(--border)]">
+                    {recentUsers.slice(0, 10).map((p) => (
+                      <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-2 text-pos-body">
+                        <span className="min-w-0 truncate font-semibold text-[var(--textPrimary)]">{p.username}</span>
+                        <Link
+                          href={`/users?q=${encodeURIComponent(p.username)}`}
+                          className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline"
+                        >
+                          View <ArrowRight className="h-3 w-3" aria-hidden />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         ) : null}
       </div>
+
+      {/* Create managed player modal */}
+      <CreateManagedPlayerModal
+        open={createUserOpen}
+        onClose={() => setCreateUserOpen(false)}
+        onCreated={(username) => {
+          setCreateUserOpen(false);
+          setLastCreated(username);
+          void load();
+        }}
+      />
+
+      {/* Reset PIN modal (replaces window.prompt) */}
+      {pinModal ? (
+        <UserActionModal
+          mode="pin"
+          username={pinModal.username}
+          onClose={() => setPinModal(null)}
+          onSubmitPin={async (pin) => {
+            await resetManagedPin(pinModal, pin);
+            setPinModal(null);
+          }}
+        />
+      ) : null}
+
+      {/* Create team modal */}
+      {createTeamOpen ? (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Create team">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setCreateTeamOpen(false)} />
+          <div className="relative w-full max-w-md rounded-xl border border-border bg-background p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-fluid-lg font-semibold text-foreground">
+                <Plus className="h-5 w-5 text-primary" aria-hidden /> Create team
+              </h2>
+              <button type="button" onClick={() => setCreateTeamOpen(false)} aria-label="Close" className="rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground">
+                <ArrowRight className="h-4 w-4 rotate-45" aria-hidden />
+              </button>
+            </div>
+            <form onSubmit={createTeam} className="mt-4 space-y-3">
+              <div>
+                <label htmlFor="op-team-name" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Team name</label>
+                <Input id="op-team-name" value={teamName} onChange={(e) => setTeamName(e.target.value)} required className="mt-1 min-h-[44px]" />
+              </div>
+              <div>
+                <label htmlFor="op-team-tag" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Tag (1–4 chars)</label>
+                <Input id="op-team-tag" value={teamTag} onChange={(e) => setTeamTag(e.target.value.toUpperCase().slice(0, 4))} required maxLength={4} className="mt-1 min-h-[44px] font-mono" />
+              </div>
+              <div>
+                <label htmlFor="op-team-desc" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Description</label>
+                <Input id="op-team-desc" value={teamDesc} onChange={(e) => setTeamDesc(e.target.value)} className="mt-1 min-h-[44px]" />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setCreateTeamOpen(false)} className="min-h-[44px]">Cancel</Button>
+                <Button type="submit" variant="primary" size="sm" className="min-h-[44px]">Create team</Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
     </TenantLayout>
   );
 }

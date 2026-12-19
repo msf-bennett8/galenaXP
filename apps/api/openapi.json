@@ -1117,6 +1117,36 @@
         }
       }
     },
+    "/api/v1/tournaments/{id}/teams": {
+      "get": {
+        "operationId": "TournamentsController_listTeams",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TournamentTeamEntryResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tournaments/{id}/enter": {
       "post": {
         "operationId": "TournamentsController_enter",
@@ -1143,6 +1173,43 @@
         "responses": {
           "201": {
             "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/tournaments/{id}/teams/enter": {
+      "post": {
+        "operationId": "TournamentsController_enterTeam",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterTournamentTeamBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentTeamEntryResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -3972,6 +4039,43 @@
           "paymentMethod"
         ]
       },
+      "TournamentTeamEntryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tournamentId": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          },
+          "teamName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          },
+          "paidEntryFee": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tournamentId",
+          "teamId",
+          "teamName",
+          "status",
+          "paidEntryFee",
+          "createdAt"
+        ]
+      },
       "EnterTournamentBody": {
         "type": "object",
         "properties": {
@@ -3985,6 +4089,21 @@
         },
         "required": [
           "playerId"
+        ]
+      },
+      "EnterTournamentTeamBody": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paidEntryFee": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "teamId"
         ]
       },
       "CreateNoteBody": {

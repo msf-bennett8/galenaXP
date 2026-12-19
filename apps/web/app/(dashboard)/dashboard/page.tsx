@@ -17,6 +17,7 @@ import {
   Medal,
   BookOpen,
   Info,
+  Store,
 } from 'lucide-react';
 import {
   TenantLayout,
@@ -58,15 +59,22 @@ interface MatchRow {
   player2: { id: string; username: string };
 }
 
+interface LoungeStatus { state: string; message: string | null; updatedAt: string; }
+interface Preset { id: string; name: string; durationMinutes: number; price: number; active: boolean; }
+interface TournamentRow { id: string; name: string; date: string; entryFee: number; status: string; }
+interface TeamRow { id: string; name: string; tag: string; memberCount: number; status: string; }
+
 const STATIONS = [
   { id: '01186361-1997-4c83-9f50-dbf69a2595eb', name: 'Station 1' },
   { id: '0c277e80-0a47-4202-8fa9-ef9eb46c3818', name: 'Station 2' },
 ];
 
 const LEFT_NAV = [
-  { id: 'live', label: 'Live now' },
+  { id: 'live-now', label: 'Live now' },
+  { id: 'strip', label: 'Lounge & events' },
   { id: 'stats', label: 'Your stats' },
   { id: 'quick', label: 'Quick actions' },
+  { id: 'teams', label: 'Your teams' },
   { id: 'matches', label: 'Your last 5 matches' },
   { id: 'faqs', label: 'FAQs' },
 ];
@@ -90,6 +98,19 @@ const FAQS = [
   },
 ];
 
+const LOUNGE_LABEL: Record<string, string> = {
+  OPEN: 'Open now',
+  CLOSED: 'Closed',
+  OPENING_SOON: 'Opening soon',
+  CLOSING_SOON: 'Closing soon',
+};
+const LOUNGE_TONE: Record<string, 'success' | 'danger' | 'warning' | 'default'> = {
+  OPEN: 'success',
+  CLOSED: 'danger',
+  OPENING_SOON: 'warning',
+  CLOSING_SOON: 'warning',
+};
+
 export default function DashboardPage() {
   const { user, status } = useCurrentUser();
   const userLoading = status === 'loading';
@@ -98,6 +119,12 @@ export default function DashboardPage() {
   const [matches, setMatches] = useState<MatchRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Enhancement state — all additive to the existing dashboard
+  const [lounge, setLounge] = useState<LoungeStatus | null>(null);
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [tournaments, setTournaments] = useState<TournamentRow[]>([]);
+  const [myTeams, setMyTeams] = useState<TeamRow[]>([]);
 
   const load = useCallback(async () => {
     if (!user) {
@@ -128,6 +155,22 @@ export default function DashboardPage() {
         params: { path: { id: user.id } },
       });
       if (mRes.data) setMatches(mRes.data as MatchRow[]);
+
+      // Enhancements — lounge status, pricing presets, upcoming events, my teams.
+      const [lRes, pRes, tRes, teamsRes] = await Promise.all([
+        client.GET('/api/v1/lounge/status'),
+        client.GET('/api/v1/offers/presets'),
+        client.GET('/api/v1/tournaments'),
+        client.GET('/api/v1/teams', { params: { query: { mine: '1' } } }),
+      ]);
+      if (lRes.data) setLounge(lRes.data as unknown as LoungeStatus);
+      if (pRes.data) setPresets(pRes.data as unknown as Preset[]);
+      if (tRes.data) {
+        const all = tRes.data as unknown as TournamentRow[];
+        setTournaments(all.filter((t) => t.status !== 'completed').slice(0, 4));
+      }
+      if (teamsRes.data) setMyTeams(teamsRes.data as unknown as TeamRow[]);
+
       setError(null);
     } catch {
       setError('Failed to load dashboard data.');
@@ -157,6 +200,8 @@ export default function DashboardPage() {
     title: p.title,
     summary: p.summary,
   }));
+
+  const openPresets = presets.filter((p) => p.active);
 
   if (!userLoading && !user) {
     return (
@@ -323,6 +368,83 @@ export default function DashboardPage() {
           </div>
         </SectionCard>
 
+        {/* Lounge & events strip — NEW (additive) */}
+        <SectionCard
+          id="strip"
+          eyebrow="Lounge & events"
+          title="Open status, pricing & upcoming"
+          icon={<Store className="h-5 w-5" aria-hidden />}
+          description="Live lounge status, active pricing presets and upcoming tournaments — everything you need before you book."
+        >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="rounded-xl border border-border/60 bg-background/50 p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-fluid-base font-semibold text-foreground">Lounge status</h3>
+                {lounge ? (
+                  <Badge variant={LOUNGE_TONE[lounge.state] ?? 'default'}>
+                    {LOUNGE_LABEL[lounge.state] ?? lounge.state}
+                  </Badge>
+                ) : (
+                  <Badge variant="muted">—</Badge>
+                )}
+              </div>
+              <p className="mt-2 text-fluid-sm text-muted-foreground">
+                {lounge?.message
+                  ? lounge.message
+                  : lounge?.state === 'OPEN'
+                    ? 'Come in — stations available.'
+                    : lounge?.state === 'CLOSED'
+                      ? 'Closed now. Check back soon.'
+                      : 'Check the status page for live updates.'}
+              </p>
+              <Link
+                href="/status"
+                className="mt-3 inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline"
+              >
+                Status page <ArrowRight className="h-3 w-3" aria-hidden />
+              </Link>
+            </div>
+
+            <div className="rounded-xl border border-border/60 bg-background/50 p-5">
+              <h3 className="text-fluid-base font-semibold text-foreground">Pricing presets</h3>
+              <ul className="mt-2 space-y-1 text-fluid-xs text-muted-foreground">
+                {openPresets.slice(0, 3).map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{p.name}</span>
+                    <span className="font-mono text-foreground">KSh {p.price}</span>
+                  </li>
+                ))}
+                {openPresets.length === 0 ? <li className="italic">No active presets.</li> : null}
+              </ul>
+              <Link
+                href="/offers"
+                className="mt-3 inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline"
+              >
+                See all pricing <ArrowRight className="h-3 w-3" aria-hidden />
+              </Link>
+            </div>
+
+            <div className="rounded-xl border border-border/60 bg-background/50 p-5">
+              <h3 className="text-fluid-base font-semibold text-foreground">Upcoming events</h3>
+              <ul className="mt-2 space-y-1 text-fluid-xs text-muted-foreground">
+                {tournaments.slice(0, 3).map((t) => (
+                  <li key={t.id} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{t.name}</span>
+                    <span className="font-mono text-foreground">{new Date(t.date).toLocaleDateString()}</span>
+                  </li>
+                ))}
+                {tournaments.length === 0 ? <li className="italic">No upcoming tournaments.</li> : null}
+              </ul>
+              <Link
+                href="/tournaments"
+                className="mt-3 inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline"
+              >
+                Tournaments <ArrowRight className="h-3 w-3" aria-hidden />
+              </Link>
+            </div>
+          </div>
+        </SectionCard>
+
         {/* Your stats */}
         <SectionCard
           id="stats"
@@ -397,6 +519,50 @@ export default function DashboardPage() {
               </Link>
             ))}
           </div>
+        </SectionCard>
+
+        {/* Your teams — NEW (additive) */}
+        <SectionCard
+          id="teams"
+          eyebrow="Your teams"
+          title="Teams you belong to"
+          icon={<Users className="h-5 w-5" aria-hidden />}
+          description="Teams you captain or are a member of — open a team to see its roster, join requests and tournament entries."
+        >
+          {myTeams.length === 0 ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-6 text-fluid-sm text-muted-foreground">
+              <p>You are not in any team yet. Create one or request to join.</p>
+              <Link
+                href="/teams"
+                className="ms-auto inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-4 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Teams
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
+          ) : (
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {myTeams.map((t) => (
+                <li key={t.id}>
+                  <Link
+                    href="/teams"
+                    className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/50 p-4 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/15 text-sm font-semibold text-primary">
+                      {t.tag}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-fluid-sm font-semibold text-foreground">{t.name}</span>
+                      <span className="block truncate text-fluid-xs text-muted-foreground">
+                        {t.memberCount} member{t.memberCount === 1 ? '' : 's'}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </SectionCard>
 
         {/* Your last 5 matches */}

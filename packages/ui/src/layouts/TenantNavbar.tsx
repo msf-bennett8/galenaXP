@@ -62,9 +62,11 @@ const WORKSPACE: PanelLink[] = [
 ];
 
 const ADMIN_ITEMS: PanelLink[] = [
+  { href: '/operator', label: 'Operator', icon: Briefcase, roles: ['attendant', 'admin', 'superadmin'] },
   { href: '/ledger', label: 'Ledger', icon: Gamepad2, roles: ['attendant', 'admin', 'superadmin'] },
   { href: '/reconcile', label: 'Reconcile', icon: CheckCircle, roles: ['admin', 'superadmin'] },
-  { href: '/users', label: 'User Management', icon: Users, roles: ['admin', 'superadmin'] },
+  { href: '/users', label: 'Users', icon: Users, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/checklists', label: 'Checklists', icon: CheckCircle, roles: ['attendant', 'admin', 'superadmin'] },
   { href: '/status-board', label: 'Status Board', icon: Activity, roles: ['admin', 'superadmin'] },
   { href: '/ideas', label: 'Ideas Lab', icon: Gift, roles: ['admin', 'superadmin'] },
   { href: '/referrals', label: 'Referrals', icon: Users, roles: ['admin', 'superadmin'] },
