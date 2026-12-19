@@ -81,14 +81,14 @@ export default function StatusPage() {
     const client = createApiClient();
     const [issuesRes, loungeRes] = await Promise.all([
       client.GET('/api/v1/status/issues'),
-      client.GET('/api/v1/lounge/status'),
+      client.GET('/api/v1/lounge/status', {}),
     ]);
     if (issuesRes.error || !issuesRes.data) {
       setError('Failed to load status');
       return;
     }
     setData(issuesRes.data as StatusSummary);
-    if (loungeRes.data) setLounge(loungeRes.data as LoungeStatus);
+    if (loungeRes.data) setLounge(loungeRes.data as unknown as LoungeStatus);
     setError(null);
     setLastLoaded(new Date());
   }, []);
