@@ -1,0 +1,515 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  Trophy,
+  Users,
+  Swords,
+  Info,
+  ArrowRight,
+  Medal,
+  Crown,
+  Search,
+} from 'lucide-react';
+import {
+  TenantLayout,
+  TenantNavbar,
+  Footer,
+  Badge,
+  Button,
+} from '@galena-xp/ui';
+import { OnlineIndicator } from '@/components/OnlineIndicator';
+import { PageShell } from '@/components/marketing/PageShell';
+import { SectionCard } from '@/components/marketing/SectionCard';
+import { otherPlayersPages } from '@/lib/players-pages';
+import { createApiClient } from '@/lib/api/client';
+import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
+
+interface LeaderboardEntry {
+  id: string;
+  username: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  total: number;
+}
+
+interface PlayerSearchRow {
+  id: string;
+  username: string;
+}
+
+type MatchResult = 'p1win' | 'p2win' | 'draw';
+
+const STATIONS = [
+  { id: '01186361-1997-4c83-9f50-dbf69a2595eb', name: 'Station 1' },
+  { id: '0c277e80-0a47-4202-8fa9-ef9eb46c3818', name: 'Station 2' },
+];
+const STAFF_ROLES = ['attendant', 'admin', 'superadmin'] as const;
+
+const LEFT_NAV = [
+  { id: 'standings', label: 'Standings' },
+  { id: 'how-it-works', label: 'How the leaderboard works' },
+  { id: 'fair-play', label: 'Fair play & disputes' },
+];
+
+export default function LeaderboardPage() {
+  const { user, loading: userLoading } = useCurrentUser();
+  const [rows, setRows] = useState<LeaderboardEntry[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [recordOpen, setRecordOpen] = useState(false);
+
+  const isStaff = !!user && (STAFF_ROLES as readonly string[]).includes(user.role);
+  const isSignedIn = !!user;
+
+  const load = useCallback(async () => {
+    const client = createApiClient();
+    const { data, error: err } = await client.GET('/api/v1/players/leaderboard');
+    if (err || !data) {
+      setError('Failed to load leaderboard');
+      return;
+    }
+    setRows(data as LeaderboardEntry[]);
+    setError(null);
+  }, []);
+
+  useEffect(() => {
+    queueMicrotask(() => void load());
+  }, [load]);
+
+  const related = otherPlayersPages('leaderboard').map((p) => ({
+    href: p.href,
+    title: p.title,
+    summary: p.summary,
+  }));
+
+  return (
+    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+      <PageShell
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Leaderboard' }]}
+        eyebrow="Players"
+        title="Leaderboard"
+        description="Top players by match wins across the lounge. Every recorded match feeds your rank — managed players appear by display name only."
+        actions={
+          isSignedIn ? (
+            <Link
+              href="/tournaments"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-5 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Tournaments
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-5 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Sign in to see full standings
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          )
+        }
+        heroMeta={
+          <dl className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-border/60 bg-card/50 px-4 py-3">
+              <dt className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Ranked players
+              </dt>
+              <dd className="mt-0.5 font-display text-fluid-xl font-bold text-foreground">
+                {rows.length || '—'}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-border/60 bg-card/50 px-4 py-3">
+              <dt className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Top prize
+              </dt>
+              <dd className="mt-0.5 font-display text-fluid-xl font-bold text-foreground">
+                #1
+              </dd>
+            </div>
+          </dl>
+        }
+        leftHeading="On this page"
+        leftItems={LEFT_NAV}
+        rightSlot={
+          <div className="rounded-xl border border-border/60 bg-card/40 p-4">
+            <h2 className="flex items-center gap-2 text-fluid-sm font-semibold text-foreground">
+              <Info className="h-4 w-4 text-primary" aria-hidden />
+              How ranking works
+            </h2>
+            <p className="mt-1 text-fluid-xs leading-relaxed text-muted-foreground">
+              Ranked by total wins; ties are broken by matches played. Only players with at least one
+              recorded match appear.
+            </p>
+          </div>
+        }
+        related={related}
+        relatedHeading="More from Players"
+        ctaTitle={isStaff ? 'Record a match' : 'Climb the leaderboard'}
+        ctaBody={
+          isStaff
+            ? 'Record a match result between two players — it feeds the leaderboard automatically.'
+            : 'Book a session, play a match, and staff will record the result. Your rank updates immediately.'
+        }
+        ctaHref={isStaff ? undefined : '/book'}
+        ctaLabel={isStaff ? undefined : 'Book a session'}
+      >
+        {/* Standings */}
+        <SectionCard
+          id="standings"
+          eyebrow="Standings"
+          title="Top players"
+          icon={<Trophy className="h-5 w-5" aria-hidden />}
+          description="Ranked by match wins across the pilot lounge. Display name only — no personal data is shown."
+        >
+          {error && (
+            <div role="alert" className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">
+              {error}
+            </div>
+          )}
+
+          {rows.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-10 text-center text-fluid-sm text-muted-foreground">
+              No matches recorded yet. Be the first on the board.
+            </div>
+          ) : (
+            <>
+              {/* Desktop table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-fluid-sm">
+                  <thead>
+                    <tr className="border-b border-border/60 text-fluid-xs uppercase tracking-wider text-muted-foreground">
+                      <th scope="col" className="px-4 py-3 text-left w-20">Rank</th>
+                      <th scope="col" className="px-4 py-3 text-left">Player</th>
+                      <th scope="col" className="px-4 py-3 text-right">W</th>
+                      <th scope="col" className="px-4 py-3 text-right">L</th>
+                      <th scope="col" className="px-4 py-3 text-right">D</th>
+                      <th scope="col" className="px-4 py-3 text-right">Played</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r, i) => (
+                      <tr key={r.id} className="border-b border-border/40 last:border-b-0">
+                        <td className="px-4 py-3">
+                          <Badge variant={i === 0 ? 'success' : i < 3 ? 'default' : 'muted'}>
+                            <span className="inline-flex items-center gap-1">
+                              {i === 0 ? <Crown className="h-3 w-3" aria-hidden /> : null}
+                              #{i + 1}
+                            </span>
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-foreground">{r.username}</td>
+                        <td className="px-4 py-3 text-right font-mono">{r.wins}</td>
+                        <td className="px-4 py-3 text-right font-mono">{r.losses}</td>
+                        <td className="px-4 py-3 text-right font-mono">{r.draws}</td>
+                        <td className="px-4 py-3 text-right font-mono">{r.total}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile cards */}
+              <div className="grid grid-cols-1 gap-3 md:hidden">
+                {rows.map((r, i) => (
+                  <div
+                    key={r.id}
+                    className="rounded-xl border border-border/60 bg-background/50 p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-fluid-base font-semibold text-foreground">
+                        {r.username}
+                      </span>
+                      <Badge variant={i === 0 ? 'success' : i < 3 ? 'default' : 'muted'}>
+                        #{i + 1}
+                      </Badge>
+                    </div>
+                    <dl className="mt-3 grid grid-cols-4 gap-2 text-center">
+                      <div>
+                        <dt className="text-fluid-xs uppercase text-muted-foreground">W</dt>
+                        <dd className="font-mono text-fluid-base font-bold text-foreground">{r.wins}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-fluid-xs uppercase text-muted-foreground">L</dt>
+                        <dd className="font-mono text-fluid-base font-bold text-foreground">{r.losses}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-fluid-xs uppercase text-muted-foreground">D</dt>
+                        <dd className="font-mono text-fluid-base font-bold text-foreground">{r.draws}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-fluid-xs uppercase text-muted-foreground">Played</dt>
+                        <dd className="font-mono text-fluid-base font-bold text-foreground">{r.total}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {isStaff && (
+            <div className="mt-5 flex justify-end">
+              <Button variant="primary" size="lg" onClick={() => setRecordOpen(true)}>
+                <Medal className="h-4 w-4" aria-hidden />
+                Record match
+              </Button>
+            </div>
+          )}
+
+          {!isSignedIn && !userLoading && (
+            <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+              <p className="text-fluid-sm text-muted-foreground">
+                Sign in to see the full standings and your own match history.
+              </p>
+              <Link
+                href="/login"
+                className="ms-auto inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-4 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Sign in
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </div>
+          )}
+        </SectionCard>
+
+        {/* How it works */}
+        <SectionCard
+          id="how-it-works"
+          eyebrow="How it works"
+          title="Every match feeds your rank"
+          icon={<Swords className="h-5 w-5" aria-hidden />}
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-xl border border-border/60 bg-background/50 p-5">
+              <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                <Users className="h-4 w-4" aria-hidden />
+              </div>
+              <h3 className="text-fluid-base font-semibold text-foreground">Play a match</h3>
+              <p className="mt-1 text-fluid-sm leading-relaxed text-muted-foreground">
+                Staff record the result as it happens — <code className="rounded bg-background/80 px-1 text-fluid-xs">player 1 wins</code>,{' '}
+                <code className="rounded bg-background/80 px-1 text-fluid-xs">player 2 wins</code>, or{' '}
+                <code className="rounded bg-background/80 px-1 text-fluid-xs">draw</code>.
+              </p>
+            </div>
+            <div className="rounded-xl border border-border/60 bg-background/50 p-5">
+              <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                <Trophy className="h-4 w-4" aria-hidden />
+              </div>
+              <h3 className="text-fluid-base font-semibold text-foreground">Rank updates</h3>
+              <p className="mt-1 text-fluid-sm leading-relaxed text-muted-foreground">
+                Wins sort first; ties break by matches played. Only players with at least one recorded
+                match appear.
+              </p>
+            </div>
+            <div className="rounded-xl border border-border/60 bg-background/50 p-5">
+              <div className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                <Search className="h-4 w-4" aria-hidden />
+              </div>
+              <h3 className="text-fluid-base font-semibold text-foreground">Find a rival</h3>
+              <p className="mt-1 text-fluid-sm leading-relaxed text-muted-foreground">
+                Use <Link href="/discovery" className="text-primary hover:underline">Player discovery</Link> to find someone by username and challenge them.
+              </p>
+            </div>
+          </div>
+        </SectionCard>
+
+        {/* Fair play */}
+        <SectionCard
+          id="fair-play"
+          eyebrow="Fair play"
+          title="Cheating has no place here"
+          icon={<Info className="h-5 w-5" aria-hidden />}
+        >
+          <p className="text-fluid-sm leading-relaxed text-muted-foreground">
+            Tournament and match disputes must be raised within <strong className="text-foreground">24 hours</strong> of match
+            completion — see the <Link href="/legal/community-guidelines" className="text-primary hover:underline">Community Guidelines</Link>.
+            Repeated misconduct may result in suspension or ban.
+          </p>
+        </SectionCard>
+      </PageShell>
+
+      {recordOpen && isStaff ? (
+        <RecordMatchModal
+          onClose={() => setRecordOpen(false)}
+          onRecorded={async () => {
+            setRecordOpen(false);
+            await load();
+          }}
+        />
+      ) : null}
+    </TenantLayout>
+  );
+}
+
+function RecordMatchModal({
+  onClose,
+  onRecorded,
+}: {
+  onClose: () => void;
+  onRecorded: () => Promise<void> | void;
+}) {
+  const [query, setQuery] = useState('');
+  const [players, setPlayers] = useState<PlayerSearchRow[]>([]);
+  const [p1, setP1] = useState<PlayerSearchRow | null>(null);
+  const [p2, setP2] = useState<PlayerSearchRow | null>(null);
+  const [stationId, setStationId] = useState(STATIONS[0]!.id);
+  const [result, setResult] = useState<MatchResult>('p1win');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      try {
+        const client = createApiClient();
+        const { data } = await client.GET('/api/v1/players/search', { params: { query: { q: query } } });
+        if (!cancelled && data) setPlayers(data as PlayerSearchRow[]);
+      } catch {
+        /* ignore */
+      }
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [query]);
+
+  async function submit() {
+    if (!p1 || !p2) {
+      setError('Pick both players.');
+      return;
+    }
+    if (p1.id === p2.id) {
+      setError('Pick two different players.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const client = createApiClient();
+      const { error: err } = await client.POST('/api/v1/matches', {
+        body: { player1Id: p1.id, player2Id: p2.id, stationId, result },
+      });
+      if (err) {
+        setError('Failed to record match.');
+        return;
+      }
+      await onRecorded();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Record match"
+    >
+      <div className="w-full max-w-md space-y-4 rounded-xl border border-border bg-card p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-fluid-lg font-semibold text-foreground">Record match</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md p-1.5 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="Close"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-fluid-xs uppercase tracking-wider text-muted-foreground">
+            Search players
+          </label>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="username…"
+            className="w-full min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-fluid-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        </div>
+
+        <div className="grid max-h-40 grid-cols-1 gap-2 overflow-y-auto">
+          {players.map((pl) => (
+            <div
+              key={pl.id}
+              className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2"
+            >
+              <span className="text-fluid-sm text-foreground">{pl.username}</span>
+              <div className="flex gap-1">
+                <Button size="sm" variant={p1?.id === pl.id ? 'primary' : 'outline'} onClick={() => setP1(pl)}>
+                  P1
+                </Button>
+                <Button size="sm" variant={p2?.id === pl.id ? 'primary' : 'outline'} onClick={() => setP2(pl)}>
+                  P2
+                </Button>
+              </div>
+            </div>
+          ))}
+          {players.length === 0 && (
+            <p className="text-fluid-xs italic text-muted-foreground">No players match.</p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div>
+            <div className="mb-1 text-fluid-xs uppercase text-muted-foreground">Player 1</div>
+            <div className="rounded-md border border-border px-3 py-2 text-fluid-sm text-foreground">
+              {p1?.username ?? '—'}
+            </div>
+          </div>
+          <div>
+            <div className="mb-1 text-fluid-xs uppercase text-muted-foreground">Player 2</div>
+            <div className="rounded-md border border-border px-3 py-2 text-fluid-sm text-foreground">
+              {p2?.username ?? '—'}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-fluid-xs uppercase text-muted-foreground">
+            Station
+            <select
+              value={stationId}
+              onChange={(e) => setStationId(e.target.value)}
+              className="min-h-[44px] rounded-md border border-input bg-background px-2 py-2 text-fluid-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {STATIONS.map((st) => (
+                <option key={st.id} value={st.id}>{st.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-fluid-xs uppercase text-muted-foreground">
+            Result
+            <select
+              value={result}
+              onChange={(e) => setResult(e.target.value as MatchResult)}
+              className="min-h-[44px] rounded-md border border-input bg-background px-2 py-2 text-fluid-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="p1win">Player 1 wins</option>
+              <option value="p2win">Player 2 wins</option>
+              <option value="draw">Draw</option>
+            </select>
+          </label>
+        </div>
+
+        {error && (
+          <div role="alert" className="text-fluid-xs text-destructive">
+            {error}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="primary" onClick={() => void submit()} loading={busy}>Save match</Button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -80,6 +80,14 @@
       "lastUpdated": "Last updated",
       "externalOpens": "opens in a new tab"
     },
+    "shell": {
+      "onThisPage": "On this page",
+      "related": "Related",
+      "moreFromCompany": "More from Company",
+      "needHelp": "Need help?",
+      "needHelpBody": "Questions? Email hello@studio.dev.",
+      "lastUpdated": "Last updated"
+    },
     "about": {
       "meta": {
         "title": "About Galena XP",
