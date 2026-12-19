@@ -4,11 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbo -p 3000",
-    "prebuild": "pnpm --filter @galena-xp/shared build && pnpm --filter @galena-xp/database db:generate",
+    "prebuild": "pnpm --filter @galena-xp/database db:generate",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "generate:api": "openapi-typescript ../api/openapi.json -o lib/api/schema.d.ts",
     "test": "jest --config jest.config.js",
     "test:cov": "jest --config jest.config.js --coverage"

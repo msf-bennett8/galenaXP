@@ -3,7 +3,7 @@
     "version": "0.1.0",
     "private": true,
     "scripts": {
-        "prebuild": "pnpm --filter @galena-xp/shared build",
+        "prebuild": "",
         "predev": "pnpm --filter @galena-xp/shared build",
         "dev": "nest start --watch",
         "build": "nest build",
