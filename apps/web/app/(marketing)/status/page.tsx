@@ -16,7 +16,9 @@ import { TenantLayout, TenantNavbar, Footer, Badge } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
-import { otherOperationsPages } from '@/lib/operations-pages';
+import { otherOperationsPages, operationsPage } from '@/lib/operations-pages';
+import { FaqSection } from '@/components/marketing/FaqSection';
+import { JsonLd } from '@/components/marketing/JsonLd';
 import { createApiClient } from '@/lib/api/client';
 import { tenantConfig } from '@/lib/tenant.config';
 
@@ -107,9 +109,41 @@ export default function StatusPage() {
 
   const state = lounge?.state ?? null;
   const stateMeta = state ? STATE_COPY[state] : null;
+  const page = operationsPage('status');
 
   return (
     <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          name: page.serviceName,
+          description: page.summary,
+          provider: { '@type': 'Organization', name: 'Studio.dev', url: '/about' },
+          areaServed: { '@type': 'Place', name: 'Nairobi, Kenya' },
+        }}
+      />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: page.faqs.map((f) => ({
+            '@type': 'Question',
+            name: f.q,
+            acceptedAnswer: { '@type': 'Answer', text: f.a },
+          })),
+        }}
+      />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: '/' },
+            { '@type': 'ListItem', position: 2, name: 'Status', item: '/status' },
+          ],
+        }}
+      />
       <PageShell
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Status' }]}
         eyebrow="Operations"
@@ -336,6 +370,8 @@ export default function StatusPage() {
             </Link>
           </div>
         </SectionCard>
+
+        <FaqSection faqs={page.faqs} />
       </PageShell>
     </TenantLayout>
   );

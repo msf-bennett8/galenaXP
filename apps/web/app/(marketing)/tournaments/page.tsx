@@ -18,7 +18,6 @@ import {
   TenantNavbar,
   Footer,
   Badge,
-  Button,
   useTeams,
   getTournaments,
 } from '@galena-xp/ui';

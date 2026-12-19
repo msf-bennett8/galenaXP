@@ -4,22 +4,15 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarDays,
-  Clock,
-  MapPin,
   CreditCard,
   ShieldCheck,
   ArrowRight,
   Info,
-  Users,
 } from 'lucide-react';
 import {
   TenantLayout,
   TenantNavbar,
   Footer,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
   Button,
   Input,
   Badge,
@@ -27,7 +20,9 @@ import {
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
-import { otherOperationsPages } from '@/lib/operations-pages';
+import { otherOperationsPages, operationsPage } from '@/lib/operations-pages';
+import { FaqSection } from '@/components/marketing/FaqSection';
+import { JsonLd } from '@/components/marketing/JsonLd';
 import { createApiClient } from '@/lib/api/client';
 import { useDraft } from '@/lib/hooks/useDraft';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
@@ -55,7 +50,6 @@ export default function BookingsPage() {
   const { user } = useCurrentUser();
   const { state, update, clear, loaded } = useDraft('booking-verify', INITIAL_DRAFT);
   const [role, setRole] = useState<Role | null>(null);
-  const [roleLoaded, setRoleLoaded] = useState(false);
   const [verified, setVerified] = useState<VerifiedBooking | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,7 +63,7 @@ export default function BookingsPage() {
         const { data } = await client.POST('/api/v1/iam/me');
         if (active && data && 'role' in data) setRole((data as { role: Role }).role);
       } finally {
-        if (active) setRoleLoaded(true);
+        /* noop */
       }
     })();
     return () => {
@@ -79,6 +73,7 @@ export default function BookingsPage() {
 
   const isSignedIn = !!user;
   const isStaff = role ? STAFF.includes(role) : false;
+  const page = operationsPage('bookings');
 
   async function verify() {
     setError(null);
@@ -135,6 +130,27 @@ export default function BookingsPage() {
 
   return (
     <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          name: page.serviceName,
+          description: page.summary,
+          provider: { '@type': 'Organization', name: 'Studio.dev', url: '/about' },
+          areaServed: { '@type': 'Place', name: 'Nairobi, Kenya' },
+        }}
+      />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: page.faqs.map((f) => ({
+            '@type': 'Question',
+            name: f.q,
+            acceptedAnswer: { '@type': 'Answer', text: f.a },
+          })),
+        }}
+      />
       <PageShell
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Bookings' }]}
         eyebrow="Operations"
@@ -425,6 +441,8 @@ export default function BookingsPage() {
             <li>• <strong className="text-foreground">Managed players</strong> book through staff; the booking is linked to the same Player record.</li>
           </ul>
         </SectionCard>
+
+        <FaqSection faqs={page.faqs} />
       </PageShell>
     </TenantLayout>
   );

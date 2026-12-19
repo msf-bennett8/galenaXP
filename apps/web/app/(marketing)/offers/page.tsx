@@ -6,7 +6,6 @@ import {
   Tag,
   Coins,
   ArrowRight,
-  Info,
   Plus,
   Trash2,
   ShieldCheck,
@@ -15,11 +14,6 @@ import {
   TenantLayout,
   TenantNavbar,
   Footer,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardFooter,
   Button,
   Input,
   Badge,
@@ -27,7 +21,9 @@ import {
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
-import { otherOperationsPages } from '@/lib/operations-pages';
+import { otherOperationsPages, operationsPage } from '@/lib/operations-pages';
+import { FaqSection } from '@/components/marketing/FaqSection';
+import { JsonLd } from '@/components/marketing/JsonLd';
 import { createApiClient } from '@/lib/api/client';
 import { mutate } from '@/lib/offline/mutate';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
@@ -60,8 +56,8 @@ export default function OffersPage() {
   const [queued, setQueued] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const isSignedIn = !!user;
   const canEdit = role === 'admin' || role === 'superadmin';
+  const page = operationsPage('offers');
 
   const load = useCallback(async () => {
     const client = createApiClient();
@@ -132,6 +128,27 @@ export default function OffersPage() {
 
   return (
     <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          name: page.serviceName,
+          description: page.summary,
+          provider: { '@type': 'Organization', name: 'Studio.dev', url: '/about' },
+          areaServed: { '@type': 'Place', name: 'Nairobi, Kenya' },
+        }}
+      />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: page.faqs.map((f) => ({
+            '@type': 'Question',
+            name: f.q,
+            acceptedAnswer: { '@type': 'Answer', text: f.a },
+          })),
+        }}
+      />
       <PageShell
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Offers & discounts' }]}
         eyebrow="Operations"
@@ -283,6 +300,20 @@ export default function OffersPage() {
               </p>
             </div>
           </div>
+          <div className="mt-4 rounded-xl border border-primary/30 bg-primary/5 p-5">
+            <h3 className="text-fluid-base font-semibold text-foreground">How to claim</h3>
+            <ol className="mt-2 space-y-2 text-fluid-sm leading-relaxed text-muted-foreground">
+              <li>
+                <strong className="text-foreground">1.</strong> Pay for each of your first 5 EA Sports FC matches via M-Pesa — the attendant tags the session as M-Pesa.
+              </li>
+              <li>
+                <strong className="text-foreground">2.</strong> On your 6th match the counter records the session as free — no payment needed.
+              </li>
+              <li>
+                <strong className="text-foreground">3.</strong> The offer resets after the 6th match. Ask the attendant if you are unsure how many matches you have paid.
+              </li>
+            </ol>
+          </div>
         </SectionCard>
 
         {/* How offers work */}
@@ -386,6 +417,8 @@ export default function OffersPage() {
             </div>
           </SectionCard>
         )}
+
+        <FaqSection faqs={page.faqs} />
       </PageShell>
     </TenantLayout>
   );

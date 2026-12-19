@@ -25,7 +25,9 @@ import {
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
-import { otherOperationsPages } from '@/lib/operations-pages';
+import { otherOperationsPages, operationsPage } from '@/lib/operations-pages';
+import { FaqSection } from '@/components/marketing/FaqSection';
+import { JsonLd } from '@/components/marketing/JsonLd';
 import { createApiClient } from '@/lib/api/client';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 
@@ -79,6 +81,7 @@ export default function SessionsPage() {
 
   const isSignedIn = !!user;
   const isStaff = role ? STAFF.includes(role) : false;
+  const page = operationsPage('sessions');
 
   const refresh = useCallback(async () => {
     if (!isSignedIn) return;
@@ -173,6 +176,27 @@ export default function SessionsPage() {
           {announcement}
         </div>
       ) : null}
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          name: page.serviceName,
+          description: page.summary,
+          provider: { '@type': 'Organization', name: 'Studio.dev', url: '/about' },
+          areaServed: { '@type': 'Place', name: 'Nairobi, Kenya' },
+        }}
+      />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: page.faqs.map((f) => ({
+            '@type': 'Question',
+            name: f.q,
+            acceptedAnswer: { '@type': 'Answer', text: f.a },
+          })),
+        }}
+      />
       <PageShell
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Sessions & pricing' }]}
         eyebrow="Operations"
@@ -430,6 +454,8 @@ export default function SessionsPage() {
             <li>• <strong className="text-foreground">Equipment failure</strong> — the Lounge reschedules or refunds if a station is unavailable.</li>
           </ul>
         </SectionCard>
+
+        <FaqSection faqs={page.faqs} />
       </PageShell>
     </TenantLayout>
   );
