@@ -69,7 +69,7 @@ const ADMIN_ITEMS: PanelLink[] = [
   { href: '/checklists', label: 'Checklists', icon: CheckCircle, roles: ['attendant', 'admin', 'superadmin'] },
   { href: '/status-board', label: 'Status Board', icon: Activity, roles: ['admin', 'superadmin'] },
   { href: '/ideas', label: 'Ideas Lab', icon: Gift, roles: ['admin', 'superadmin'] },
-  { href: '/refer', label: 'Referrals', icon: Users, roles: ['admin', 'superadmin'] },git 
+  { href: '/refer', label: 'Referrals', icon: Users, roles: ['admin', 'superadmin'] },
   { href: '/jobs', label: 'Jobs', icon: Briefcase, roles: ['admin', 'superadmin'] },
   { href: '/errors', label: 'Error Logs', icon: AlertTriangle, roles: ['admin', 'superadmin'] },
 ];

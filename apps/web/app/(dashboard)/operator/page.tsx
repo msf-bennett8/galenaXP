@@ -36,6 +36,7 @@ import {
   Moon,
   KeyRound,
   UserPlus,
+  QrCode,
 } from 'lucide-react';
 import { createApiClient } from '@/lib/api/client';
 import { mutate } from '@/lib/offline/mutate';
@@ -73,6 +74,13 @@ interface ChecklistToday {
   closingItemsDone: number; closingItemsTotal: number;
 }
 interface UpcomingTournament { id: string; name: string; date: string; status: string; entryFee: number; }
+interface TodaySummary { mpesaCents: number; cashCents: number; splitCents: number; totalCents: number; count: number; }
+interface ActiveSession { id: string; stationId: string; startTime: string | null; paymentMethod: string; playerId: string | null; }
+
+const STATION_IDS = [
+  { id: '01186361-1997-4c83-9f50-dbf69a2595eb', name: 'Station 1' },
+  { id: '0c277e80-0a47-4202-8fa9-ef9eb46c3818', name: 'Station 2' },
+];
 
 const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ['year', 1000 * 60 * 60 * 24 * 365],
@@ -127,6 +135,8 @@ const NAV_CARDS: Array<{ href: string; label: string; desc: string; icon: React.
   { href: '/notifications', label: 'Notifications', desc: 'Mentions & alerts', icon: Bell, roles: ['attendant', 'admin', 'superadmin'] },
   { href: '/helpdesk', label: 'Helpdesk', desc: 'Tickets & reports', icon: LifeBuoy, roles: ['attendant', 'admin', 'superadmin'] },
   { href: '/offers', label: 'Pricing', desc: 'Presets & offers', icon: Store, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/scan', label: 'Scan QR', desc: 'QR scanner (player + staff)', icon: QrCode, roles: ['attendant', 'admin', 'superadmin'] },
+  { href: '/wallet', label: 'Wallet', desc: 'Payments & loyalty', icon: Wallet, roles: ['admin', 'superadmin'] },
 ];
 
 export default function OperatorPage() {
@@ -140,6 +150,8 @@ export default function OperatorPage() {
   const [presets, setPresets] = useState<Preset[]>([]);
   const [checklistToday, setChecklistToday] = useState<ChecklistToday | null>(null);
   const [upcoming, setUpcoming] = useState<UpcomingTournament[]>([]);
+  const [today, setToday] = useState<TodaySummary | null>(null);
+  const [activeStations, setActiveStations] = useState<Record<string, ActiveSession | null>>({});
 
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
@@ -147,6 +159,7 @@ export default function OperatorPage() {
   const [busyNote, setBusyNote] = useState(false);
   const [busyManaged, setBusyManaged] = useState(false);
   const [busyLounge, setBusyLounge] = useState(false);
+  const [loungeMessage, setLoungeMessage] = useState('');
   const [activeScope, setActiveScope] = useState<RoleScope>('admin-private');
 
   const [createUserOpen, setCreateUserOpen] = useState(false);
@@ -197,11 +210,32 @@ export default function OperatorPage() {
       client.GET('/api/v1/tournaments'),
       client.GET('/api/v1/players', { params: { query: { take: 10, skip: 0 } } }),
     ]);
+    // Today's total (payments/today-summary) + active stations — best-effort, non-blocking.
+    try {
+      const [todayRes, ...stationRes] = await Promise.all([
+        client.GET('/api/v1/payments/today-summary'),
+        ...STATION_IDS.map((s) =>
+          client.GET('/api/v1/sessions/active/{stationId}', { params: { path: { stationId: s.id } } }),
+        ),
+      ]);
+      if (todayRes.data) setToday(todayRes.data as unknown as TodaySummary);
+      const nextStations: Record<string, ActiveSession | null> = {};
+      STATION_IDS.forEach((s, i) => {
+        const r = stationRes[i];
+        nextStations[s.id] = (r?.data as ActiveSession | null) ?? null;
+      });
+      setActiveStations(nextStations);
+    } catch {
+      /* non-fatal — the rest of the page still loads */
+    }
     if (meRes.data && 'role' in meRes.data) setMe(meRes.data as unknown as MeResponse);
     if (nRes.data) setNotes(nRes.data as Note[]);
     if (hRes.data) setHandoffs(hRes.data as Handoff[]);
     if (mRes.data) setManaged(mRes.data as ManagedPlayerRow[]);
-    if (lRes.data) setLounge(lRes.data as unknown as LoungeStatus);
+    if (lRes.data) {
+      setLounge(lRes.data as unknown as LoungeStatus);
+      setLoungeMessage((lRes.data as unknown as LoungeStatus).message ?? '');
+    }
     if (pRes.data) setPresets(pRes.data as unknown as Preset[]);
     if (cRes.data) setChecklistToday(cRes.data as unknown as ChecklistToday);
     if (tRes.data) {
@@ -216,7 +250,11 @@ export default function OperatorPage() {
     else setError(null);
   }, [managedQuery]);
 
-  useEffect(() => { queueMicrotask(() => void load()); }, [load]);
+  useEffect(() => {
+    queueMicrotask(() => void load());
+    const t = setInterval(() => void load(), 30000);
+    return () => clearInterval(t);
+  }, [load]);
 
   async function addNote() {
     if (!canWriteNotes) return;
@@ -284,12 +322,15 @@ export default function OperatorPage() {
     } finally { setBusyManaged(false); }
   }
 
-  async function setLoungeState(next: (typeof LOUNGE_STATES)[number]) {
+  async function setLoungeState(next: (typeof LOUNGE_STATES)[number], messageOverride?: string) {
     if (!canToggleLounge) return;
     setBusyLounge(true); setError(null);
     try {
       const client = createApiClient();
-      const res = await client.PUT('/api/v1/lounge/status', { body: { state: next } });
+      const trimmed = (messageOverride ?? loungeMessage).trim();
+      const res = await client.PUT('/api/v1/lounge/status', {
+        body: { state: next, ...(trimmed ? { message: trimmed.slice(0, 200) } : {}) },
+      });
       if (res.error) { setError('Failed to update lounge status.'); return; }
       setLounge(res.data as unknown as LoungeStatus);
     } finally { setBusyLounge(false); }
@@ -342,7 +383,7 @@ export default function OperatorPage() {
         </header>
 
         {/* Live control strip */}
-        <section className="grid grid-cols-1 gap-3 lg:grid-cols-4">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
             <CardContent className="p-4 space-y-2">
               <div className="flex items-center justify-between">
@@ -368,6 +409,30 @@ export default function OperatorPage() {
                   Updated {relativeTime(lounge.updatedAt)}
                 </p>
               ) : null}
+              {canToggleLounge ? (
+                <div className="space-y-1.5 border-t border-[var(--border)] pt-2">
+                  <label htmlFor="lounge-message" className="sr-only">Lounge message</label>
+                  <input
+                    id="lounge-message"
+                    type="text"
+                    value={loungeMessage}
+                    onChange={(e) => setLoungeMessage(e.target.value)}
+                    placeholder="Optional message — e.g. Opens in 15 min"
+                    maxLength={200}
+                    className="w-full rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-2 py-1.5 text-pos-caption"
+                    disabled={busyLounge}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void setLoungeState((lounge?.state as (typeof LOUNGE_STATES)[number]) ?? 'OPEN')}
+                    disabled={busyLounge}
+                    className="min-h-[36px] w-full text-fluid-xs"
+                  >
+                    Save message
+                  </Button>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -379,12 +444,22 @@ export default function OperatorPage() {
               <div className="space-y-1 text-pos-body">
                 <div className="flex items-center gap-2">
                   <Sun className="h-4 w-4 text-primary" aria-hidden />
-                  <span>Opening {checklistToday ? `${checklistToday.openingItemsDone}/${checklistToday.openingItemsTotal}` : '—'}</span>
+                  <span>
+                    Opening{' '}
+                    {checklistToday?.opening
+                      ? `${checklistToday.openingItemsDone}/${checklistToday.openingItemsTotal}`
+                      : 'not started'}
+                  </span>
                   {checklistToday?.opening ? <Badge variant="success">done</Badge> : <Badge variant="warning">pending</Badge>}
                 </div>
                 <div className="flex items-center gap-2">
                   <Moon className="h-4 w-4 text-primary" aria-hidden />
-                  <span>Closing {checklistToday ? `${checklistToday.closingItemsDone}/${checklistToday.closingItemsTotal}` : '—'}</span>
+                  <span>
+                    Closing{' '}
+                    {checklistToday?.closing
+                      ? `${checklistToday.closingItemsDone}/${checklistToday.closingItemsTotal}`
+                      : 'not started'}
+                  </span>
                   {checklistToday?.closing ? <Badge variant="success">done</Badge> : <Badge variant="warning">pending</Badge>}
                 </div>
               </div>
@@ -404,7 +479,7 @@ export default function OperatorPage() {
                 {openPresets.slice(0, 3).map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-2">
                     <span className="truncate">{p.name}</span>
-                    <span className="font-mono">KSh {p.price}</span>
+                    <span className="font-mono">KSh {(p.price / 100).toFixed(0)}</span>
                   </li>
                 ))}
                 {openPresets.length === 0 ? <li className="italic text-[var(--textMuted)]">No active presets.</li> : null}
@@ -431,6 +506,52 @@ export default function OperatorPage() {
               </ul>
               <Link href="/tournaments" className="inline-flex items-center gap-1 text-fluid-xs font-medium text-primary hover:underline">
                 Tournaments <ArrowRight className="h-3 w-3" aria-hidden />
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardContent className="p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Today&apos;s total</span>
+                <Badge variant="muted">{today?.count ?? 0} payments</Badge>
+              </div>
+              <div className="font-display text-fluid-xl font-bold text-[var(--textPrimary)]">
+                KSh {today ? (today.totalCents / 100).toFixed(0) : '0'}
+              </div>
+              <ul className="space-y-0.5 text-pos-caption text-[var(--textSecondary)]">
+                <li className="flex justify-between"><span>M-Pesa</span><span className="font-mono">KSh {today ? (today.mpesaCents / 100).toFixed(0) : '0'}</span></li>
+                <li className="flex justify-between"><span>Cash</span><span className="font-mono">KSh {today ? (today.cashCents / 100).toFixed(0) : '0'}</span></li>
+              </ul>
+              <Link href="/ledger" className="inline-flex items-center gap-1 text-fluid-xs font-medium text-primary hover:underline">
+                Open ledger <ArrowRight className="h-3 w-3" aria-hidden />
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+            <CardContent className="p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Stations</span>
+                <Badge variant={Object.values(activeStations).filter(Boolean).length > 0 ? 'success' : 'muted'}>
+                  {Object.values(activeStations).filter(Boolean).length}/{STATION_IDS.length} active
+                </Badge>
+              </div>
+              <ul className="space-y-1 text-pos-caption text-[var(--textSecondary)]">
+                {STATION_IDS.map((s) => {
+                  const a = activeStations[s.id];
+                  return (
+                    <li key={s.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate">{s.name}</span>
+                      <span className={a ? 'text-[hsl(var(--pos-station-active))]' : 'text-[var(--textMuted)]'}>
+                        {a ? 'In session' : 'Idle'}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <Link href="/sessions" className="inline-flex items-center gap-1 text-fluid-xs font-medium text-primary hover:underline">
+                Open sessions <ArrowRight className="h-3 w-3" aria-hidden />
               </Link>
             </CardContent>
           </Card>
@@ -506,7 +627,7 @@ export default function OperatorPage() {
                 className="w-full min-h-[120px] rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body text-[var(--textPrimary)] placeholder:text-[var(--textMuted)] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2"
                 disabled={busyHandoff || !handoffDraft.loaded}
               />
-              <Button variant="primary" size="lg" onClick={addHandoff} loading={busyHandoff} disabled={!handoffDraft.state.content.trim() || !handoffDraft.loaded} className="w-full">
+              <Button variant="outline" size="lg" onClick={addHandoff} loading={busyHandoff} disabled={!handoffDraft.state.content.trim() || !handoffDraft.loaded} className="w-full border-primary/50 text-primary hover:bg-primary/10">
                 Save Handoff
               </Button>
               <div>
@@ -566,7 +687,7 @@ export default function OperatorPage() {
                     className="w-full min-h-[120px] rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body text-[var(--textPrimary)] placeholder:text-[var(--textMuted)] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2"
                     disabled={busyNote || !noteDraft.loaded}
                   />
-                  <Button variant="primary" size="lg" onClick={addNote} loading={busyNote} disabled={!noteDraft.state.content.trim() || !noteDraft.loaded} className="w-full">
+                  <Button variant="outline" size="lg" onClick={addNote} loading={busyNote} disabled={!noteDraft.state.content.trim() || !noteDraft.loaded} className="w-full border-primary/50 text-primary hover:bg-primary/10">
                     Save to {effectiveScope}
                   </Button>
                 </>
