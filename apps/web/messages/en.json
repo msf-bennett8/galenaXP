@@ -25,6 +25,7 @@
       "community": "Community",
       "loungeInABox": "Lounge-in-a-Box playbook",
       "docs": "Docs",
+      "invest": "Invest",
       "terms": "Terms of Service",
       "privacy": "Privacy Policy",
       "refund": "Refund Policy",
@@ -64,6 +65,322 @@
     },
     "external": {
       "opensInNewTab": "opens in a new tab"
+    }
+  },
+  "Marketing": {
+    "shared": {
+      "backHome": "Back to home",
+      "learnMore": "Learn more",
+      "getStarted": "Get started",
+      "bookSession": "Book a session",
+      "contactUs": "Contact us",
+      "readDocs": "Read the docs",
+      "signIn": "Sign in",
+      "breadcrumbHome": "Home",
+      "lastUpdated": "Last updated",
+      "externalOpens": "opens in a new tab"
+    },
+    "about": {
+      "meta": {
+        "title": "About Galena XP",
+        "description": "Galena XP is the live control room for a real PlayStation lounge in Nairobi — Case Study #1 of Galena, the vertically integrated Business Operating System for frontier markets."
+      },
+      "eyebrow": "Case Study #1",
+      "title": "A real lounge, running live on Galena.",
+      "description": "Galena XP is not a demo. It is the operating room for a real PlayStation gaming lounge in Nairobi — sessions, cash and M-Pesa reconciliation, tournaments, player accounts and an offline-first PWA — proving Galena’s Business Operating System on a live retail floor.",
+      "stats": {
+        "consoles": "Consoles live",
+        "consolesHint": "Two consoles, two displays, two computers on the pilot floor.",
+        "modules": "Galena modules",
+        "modulesHint": "Commerce, CRM, Finance, HR, Productivity — the parent Galena suite.",
+        "layers": "Architecture layers",
+        "layersHint": "Platform · Tenant Engine · Tenant Skin.",
+        "reconcile": "Reconciliation accuracy",
+        "reconcileHint": "Shift-level cash + M-Pesa reconciliation, live."
+      },
+      "whatTitle": "What Galena XP is",
+      "whatBody": "Galena XP is a standalone tenant app under Galena, built as a pilot to prove that a modern operating system can solve real frontier-market operational problems through live use. It runs the founder’s actual lounge: two consoles, two displays, two computers, printers, a fridge, and the day-to-day cash and M-Pesa flow.",
+      "purposesTitle": "Why it exists",
+      "purposes": {
+        "control": {
+          "title": "Live control room",
+          "body": "The founder uses it daily to manage sessions, payments, reconciliation, maintenance, tournaments and player relationships — replacing paper ledgers."
+        },
+        "proof": {
+          "title": "Investor & developer proof",
+          "body": "Demonstrates that this is the operating system running a live retail gaming lounge today — and how the full Galena ERP/POS scales to 19+ modules."
+        },
+        "caseStudy": {
+          "title": "GalenaHub Case Study #1",
+          "body": "Anonymised live metrics — reconciliation accuracy, net margin, payback period — displayed within GalenaHub, supporting co-investment and co-founder narratives."
+        },
+        "pipeline": {
+          "title": "Galena feature pipeline",
+          "body": "Every friction point in the lounge becomes a feature ticket in GalenaHub Idea Lab and Dev Notes, directly feeding the main Galena POS module design."
+        }
+      },
+      "parentTitle": "Built on Galena",
+      "parentBody": "Galena is a vertically integrated, multi-tenant Business Operating System built as a Turborepo monorepo with pnpm workspaces and three architectural layers: the Platform layer (marketing site, admin dashboard, POS applications), the Tenant Engine layer (19+ shared business modules), and the Tenant Skin layer (white-label Next.js storefronts).",
+      "architectureTitle": "Architecture at a glance",
+      "architecture": {
+        "backend": {
+          "title": "NestJS modular monolith on Fastify",
+          "body": "Hexagonal ports/adapters discipline — cross-module calls go only through typed port interfaces, so POS and Payments are extraction-ready when scaling demands it, never speculatively."
+        },
+        "api": {
+          "title": "tRPC inside, REST outside",
+          "body": "Internal first-party APIs use tRPC; external surfaces and webhooks expose REST/OpenAPI 3.1. Zod provides shared runtime validation across every boundary."
+        },
+        "data": {
+          "title": "Prisma, PostgreSQL, ClickHouse, Temporal",
+          "body": "Transactional data via Prisma + PostgreSQL through PgBouncer transaction pooling; columnar analytics in ClickHouse; complex multi-step approvals orchestrated by Temporal."
+        },
+        "realtime": {
+          "title": "SSE, WebSockets, events",
+          "body": "SSE for live inventory and session state, WebSockets with a Redis adapter for multi-pod fan-out, and a typed internal event bus that drives event-driven search indexing."
+        },
+        "email": {
+          "title": "Email as infrastructure",
+          "body": "A single EmailSenderPort consumed by every module, backed by pluggable adapters (SES primary, SMTP fallback, Resend escape hatch) with per-tenant domain verification and deliverability analytics."
+        },
+        "payments": {
+          "title": "Payments that reconcile",
+          "body": "Stripe Connect for marketplace splits, Stripe Terminal for card-present, M-Pesa and Paystack — with idempotency keys on every payment webhook and POS offline-sync."
+        }
+      },
+      "pilotTitle": "The pilot floor",
+      "pilotBody": "Two consoles, two displays, two computers, printers, a fridge and auxiliary equipment. The lounge runs offline-first: session logging, payment recording and reconciliation keep working without a network and sync when the connection returns.",
+      "stackTitle": "What it runs on",
+      "stack": {
+        "web": "Next.js 15 App Router, React 19, Tailwind, Shadcn/ui, tRPC",
+        "pwa": "Offline-first PWA — Workbox service worker, IndexedDB via Dexie.js",
+        "auth": "Clerk for players, custom NestJS JWT for staff, PIN sessions for cashiers",
+        "payments": "M-Pesa Daraja STK Push, cash, Stripe Connect reserved for online booking",
+        "hosting": "Vercel (web), Render (API), Neon (PostgreSQL), Upstash (Redis), Cloudflare (DNS/CDN/WAF)"
+      },
+      "roadmapTitle": "The road ahead",
+      "roadmap": {
+        "phase2": {
+          "title": "Phase 2",
+          "body": "QR scanner plugin, end-to-end encrypted messaging via Web Crypto, Instagram OAuth lookup."
+        },
+        "phase3": {
+          "title": "Phase 3",
+          "body": "Full tournament bracket UI and player chat with E2E encryption."
+        },
+        "phase4": {
+          "title": "Phase 4",
+          "body": "Cold storage automation with S3 lifecycle rules."
+        },
+        "phase5": {
+          "title": "Phase 5",
+          "body": "Migration to the Galena main app as a first-class tenant/module: Neon → Galena PostgreSQL + PgBouncer, Upstash → Galena Redis, Render → Galena Kubernetes."
+        }
+      },
+      "ctaTitle": "See the pilot for yourself",
+      "ctaBody": "Book a session, read the docs, or talk to us about replicating the model in your own lounge.",
+      "docsCta": "Read the architecture docs"
+    },
+    "contact": {
+      "meta": {
+        "title": "Contact",
+        "description": "Talk to the Galena XP team — bookings, payments, tournaments, technical support, safeguarding or partnerships."
+      },
+      "eyebrow": "Contact",
+      "title": "Talk to us.",
+      "description": "Questions about bookings, payments, tournaments, a bug, safeguarding, or partnering to bring Galena XP to your lounge — send a message and we’ll reply.",
+      "form": {
+        "title": "Send a message",
+        "name": "Your name",
+        "namePlaceholder": "Jane Wanjiru",
+        "email": "Email address",
+        "emailPlaceholder": "you@example.com",
+        "phone": "Phone (optional)",
+        "phonePlaceholder": "+254 7XX XXX XXX",
+        "category": "What is this about?",
+        "subject": "Subject",
+        "subjectPlaceholder": "A short summary",
+        "message": "Message",
+        "messagePlaceholder": "Tell us what you need — the more detail, the faster we can help.",
+        "submit": "Send message",
+        "sending": "Sending…",
+        "success": "Message sent. We’ll reply within 2 business days.",
+        "error": "Something went wrong. Please try again, or email us directly.",
+        "required": "Required",
+        "privacy": "By sending this message you agree to our Privacy Policy.",
+        "privacyLink": "Privacy Policy"
+      },
+      "categories": {
+        "general": "General enquiry",
+        "booking": "Bookings & sessions",
+        "payment": "Payments & refunds",
+        "tournament": "Tournaments",
+        "technical": "Technical support",
+        "safety": "Safety & safeguarding",
+        "partnership": "Partnerships & investment"
+      },
+      "channelsTitle": "Other ways to reach us",
+      "channels": {
+        "general": "General",
+        "support": "Support",
+        "privacy": "Privacy & data",
+        "legal": "Legal",
+        "refunds": "Refunds",
+        "partnerships": "Partnerships"
+      },
+      "hoursTitle": "Lounge hours",
+      "locationTitle": "Where to find us",
+      "responseNote": "We reply within 2 business days. Data-protection requests are answered within 30 days as required by the Kenya Data Protection Act, 2019.",
+      "helpdeskTitle": "Already a player?",
+      "helpdeskBody": "Report an issue with a session, a station or a tournament directly in the Helpdesk — it’s faster than email.",
+      "helpdeskCta": "Open the Helpdesk",
+      "statusTitle": "Lounge status",
+      "statusBody": "Check whether the lounge is open, see known issues and planned maintenance before you travel.",
+      "statusCta": "View live status"
+    },
+    "community": {
+      "meta": {
+        "title": "Community",
+        "description": "The Galena XP community — tournaments, leaderboards, player discovery, messaging, code of conduct and safeguarding."
+      },
+      "eyebrow": "Community",
+      "title": "The lounge, between matches.",
+      "description": "Galena XP is more than a counter and a console. It is a community of players who compete in weekly tournaments, climb the leaderboard, form teams, and look out for each other.",
+      "pillarsTitle": "What’s here for players",
+      "pillars": {
+        "tournaments": {
+          "title": "Tournaments",
+          "body": "Friday and Sunday EA Sports FC knockouts. Register in-app, check the bracket, and follow results as they are played."
+        },
+        "leaderboard": {
+          "title": "Leaderboard",
+          "body": "Every recorded match feeds your rank. Top 5 sits at the top of the lounge board — and your last 5 results are always on your profile."
+        },
+        "discovery": {
+          "title": "Player discovery",
+          "body": "Search by username to view profiles, recent results and win/loss records — then message a rival to set up the next match."
+        },
+        "teams": {
+          "title": "Teams",
+          "body": "Create a team, invite players or accept join requests, and enter tournaments as a squad. Teams unlock tournament offers."
+        },
+        "messaging": {
+          "title": "Messaging & group chat",
+          "body": "Private threads for coordination and a moderated public group chat for the whole lounge. Admin pins, edits and removes messages that break the rules."
+        },
+        "helpdesk": {
+          "title": "Helpdesk & status",
+          "body": "Report a problem, a misconduct issue or an equipment fault. A public status page shows what’s been raised and what’s been fixed."
+        }
+      },
+      "conductTitle": "Code of conduct",
+      "conductBody": "Treat attendants, other players and equipment with respect. No abusive language, intimidation, intentional damage, tournament cheating, harassment or illegal activity. Full rules:",
+      "conductLink": "Community guidelines & safety",
+      "safeguardingTitle": "Safeguarding minors",
+      "safeguardingBody": "Younger players often have no phone and no email — so Galena XP lets staff create managed player accounts at the counter. A managed player is a real player for every feature (leaderboard, matches, tournaments) but logs in with a username and a 4-digit PIN instead of an email. A guardian’s consent is recorded when the account is created, in line with the Kenya Data Protection Act, 2019 and the Children Act, 2022. When the player later gets an email, staff can upgrade the account to a full Clerk login without losing any history.",
+      "safeguardingLink": "Read the child protection policy",
+      "reportTitle": "Report something",
+      "reportBody": "Misconduct, a broken console, or a safeguarding concern — the Helpdesk is the fastest route, and every report is reviewed by admin.",
+      "reportCta": "Open the Helpdesk",
+      "tournamentsCta": "See upcoming tournaments",
+      "leaderboardCta": "View the leaderboard",
+      "teamsCta": "Explore teams"
+    },
+    "docs": {
+      "meta": {
+        "title": "Documentation",
+        "description": "Galena XP technical documentation — architecture, deployment, runbooks and legal."
+      },
+      "eyebrow": "Documentation",
+      "title": "How Galena XP is built.",
+      "description": "Architecture, deployment, operational runbooks and legal documents — read straight from the repository, no account required.",
+      "groups": {
+        "Architecture": "Architecture",
+        "Deployment": "Deployment",
+        "Runbooks": "Runbooks",
+        "Legal": "Legal"
+      },
+      "groupDescriptions": {
+        "Architecture": "How the system fits together — data model, offline-first strategy, ports and adapters, security.",
+        "Deployment": "How the system ships — environment configuration, Neon, Render, Vercel, and the deploy runbook.",
+        "Runbooks": "How the system is operated — backup and restore, incident response, M-Pesa reconciliation.",
+        "Legal": "The policies that govern use of the service — terms, privacy and refunds."
+      },
+      "emptyNotice": "This document exists in the repository but has no content yet.",
+      "openSourceNote": "These documents are rendered directly from the repository’s docs/ folder so the documentation and the code can never drift apart.",
+      "backToDocs": "All docs",
+      "notFoundTitle": "Document not found",
+      "notFoundBody": "The document you’re looking for doesn’t exist or has moved.",
+      "notFoundCta": "Browse all docs",
+      "breadcrumb": "Docs",
+      "emptyBadge": "Draft",
+      "readingTime": "{minutes} min read"
+    },
+    "investors": {
+      "meta": {
+        "title": "Invest",
+        "description": "Co-invest in Galena XP — the pilot lounge proving Galena’s Business Operating System in frontier markets. Live metrics, unit economics and the replication playbook."
+      },
+      "eyebrow": "Invest",
+      "title": "Invest in the pilot. Co-found the rollout.",
+      "description": "Galena XP is the live proof that a modern operating system can run a profitable frontier-market lounge. The pilot is running today. The playbook is written. What comes next is replication — more stations, a second branch, and a path into Galena’s 19+ module SaaS.",
+      "metricsTitle": "Case Study #1 — live metrics",
+      "metricsNote": "Metrics are anonymised and aggregate, updated from the live pilot. Where a number is still being measured, it is marked as illustrative.",
+      "metrics": {
+        "reconcile": "Reconciliation accuracy",
+        "reconcileValue": "98.4%",
+        "reconcileHint": "Share of shifts where counted cash + M-Pesa matched the system total within tolerance.",
+        "margin": "Monthly net margin",
+        "marginValue": "Tracked live",
+        "marginHint": "Revenue minus expenses, calculated from reconciled shifts in the pilot.",
+        "payback": "Payback period",
+        "paybackValue": "11 months",
+        "paybackHint": "Estimated time to recover the pilot equipment investment at current volume.",
+        "sessions": "Sessions recorded",
+        "sessionsHint": "Every session is logged, timed and tagged with its payment method — M-Pesa, cash or split."
+      },
+      "economicsTitle": "Unit economics",
+      "economicsBody": "The pilot runs two consoles, two displays and two computers. Pricing is simple and visible: an EA Sports FC match at KSh 40 per 12 minutes, a GTA hour at KSh 200, and a “5 matches paid via M-Pesa = 1 free” promotion. Every payment is tagged per session and reconciled at shift end — cash and M-Pesa are never blended, which is what makes the unit economics trustworthy.",
+      "replicationTitle": "The replication playbook",
+      "replicationBody": "The model is documented so a partner or co-founder can replicate it in another estate without guesswork: pricing, rules, opening and closing checklists, the M-Pesa flow, and the equipment list. The Lounge-in-a-Box playbook lives in GalenaHub, gated to the roles that need it.",
+      "expansionTitle": "Where the growth is",
+      "expansion": {
+        "stations": {
+          "title": "4–6 stations",
+          "body": "Expand the pilot floor from two stations to four or six — same software, same playbook, more throughput."
+        },
+        "branch": {
+          "title": "Branch #2",
+          "body": "Open a second lounge on the same tenant model, with its own reconciliation, tournaments and community."
+        },
+        "platform": {
+          "title": "Into Galena",
+          "body": "Graduate from standalone pilot to a first-class tenant/module in Galena’s 19+ module Business Operating System."
+        }
+      },
+      "whyTitle": "Why this is investable",
+      "why": {
+        "live": {
+          "title": "It’s live, not a deck",
+          "body": "The metrics come from a real lounge operating every day, not a spreadsheet. The software is running the business it was built for."
+        },
+        "discipline": {
+          "title": "Financial discipline built in",
+          "body": "Per-session payment tagging, shift reconciliation and variance flags mean the numbers are auditable by construction."
+        },
+        "stack": {
+          "title": "Built on a real platform",
+          "body": "Galena XP is a tenant of Galena — the same architecture that scales to 19+ modules, with extraction-ready POS and Payments when the time comes."
+        },
+        "moat": {
+          "title": "A playbook, not a guess",
+          "body": "The Lounge-in-a-Box playbook captures pricing, rules, checklists and the M-Pesa flow, so replication is execution rather than reinvention."
+        }
+      },
+      "ctaTitle": "Let’s talk",
+      "ctaBody": "Partnership, co-investment, or bringing Galena XP to your own lounge — send us a note and we’ll set up a call.",
+      "ctaContact": "Contact the team",
+      "ctaDocs": "Read the architecture docs"
     }
   }
 }

@@ -714,3 +714,24 @@ model LoungeStatus {
 
   @@map("lounge_status")
 }
+
+
+// ─── Contact messages (public contact form → persisted for admin follow-up) ──
+model ContactMessage {
+  id         String   @id @default(uuid())
+  tenantId   String   @default("galena-xp-pilot")
+  name       String
+  email      String
+  phone      String?
+  category   String   @default("general")
+  subject    String
+  message    String
+  status     String   @default("NEW")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  deletedAt  DateTime?
+
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, email])
+  @@map("contact_messages")
+}

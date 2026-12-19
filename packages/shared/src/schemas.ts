@@ -196,3 +196,30 @@ export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>;
 export type ShiftReconciliationInput = z.infer<typeof shiftReconciliationSchema>;
 export type CreateNoteInput = z.infer<typeof createNoteSchema>;
 export type CreateIssueInput = z.infer<typeof createIssueSchema>;
+
+// ─── Contact (public contact form) ──────────────────────────────────────────
+
+export const contactCategorySchema = z.enum([
+  'general',
+  'booking',
+  'payment',
+  'tournament',
+  'technical',
+  'safety',
+  'partnership',
+]);
+export type ContactCategory = z.infer<typeof contactCategorySchema>;
+
+export const contactMessageSchema = z.object({
+  name: z.string().min(2).max(120),
+  email: z.string().email().max(200),
+  phone: z.string().min(7).max(20).optional().or(z.literal('')),
+  category: contactCategorySchema.default('general'),
+  subject: z.string().min(2).max(160),
+  message: z.string().min(10).max(5000),
+  /** Honeypot — must be empty; bots fill it. */
+  website: z.string().max(0).optional().or(z.literal('')),
+  /** Time-trap — must be ≥ 2s after form render; set by the client. */
+  renderedAt: z.coerce.number().optional(),
+});
+export type ContactMessageInput = z.infer<typeof contactMessageSchema>;

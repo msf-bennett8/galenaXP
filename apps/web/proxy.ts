@@ -18,6 +18,12 @@ const PUBLIC_PATHS = [
   '/player/register',
   '/player/forgot-password',
   '/player/reset-password',
+  // Public marketing / footer pages (no auth required).
+  '/about',
+  '/contact',
+  '/community',
+  '/docs',
+  '/investors',
 ];
 
 export default clerkMiddleware(async (auth, req) => {

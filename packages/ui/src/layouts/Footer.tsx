@@ -55,6 +55,7 @@ const GROUPS: ReadonlyArray<FooterGroup> = [
         roles: ['superadmin'],
       },
       { href: '/docs', labelKey: 'docs' },
+      { href: '/investors', labelKey: 'invest' },
     ],
   },
   {

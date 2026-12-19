@@ -18,3 +18,17 @@ export const LOUNGE_STATES = ['OPEN', 'CLOSED', 'OPENING_SOON', 'CLOSING_SOON'] 
 
 /** Checklist types. */
 export const CHECKLIST_TYPES = ['opening', 'closing'] as const;
+
+/** Contact form categories (public contact page). */
+export const CONTACT_CATEGORIES = [
+  'general',
+  'booking',
+  'payment',
+  'tournament',
+  'technical',
+  'safety',
+  'partnership',
+] as const;
+
+/** Contact message lifecycle states. */
+export const CONTACT_MESSAGE_STATUSES = ['NEW', 'READ', 'RESOLVED'] as const;
