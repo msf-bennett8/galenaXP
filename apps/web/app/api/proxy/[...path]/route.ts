@@ -47,14 +47,9 @@ async function handler(
 
   const isPublic = isPublicGet(request.method, upstreamPath);
 
-  let bearer: string | null = null;
-  if (!isPublic) {
-    bearer = await resolveBearer();
-    if (!bearer) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-  } else {
-    bearer = await resolveBearer();
+  const bearer = await resolveBearer();
+  if (!isPublic && !bearer) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const searchParams = request.nextUrl.searchParams.toString();

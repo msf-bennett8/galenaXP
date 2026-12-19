@@ -264,7 +264,7 @@ export function NotesPageClient() {
           <EmptyState scope={activeTab} onNew={handleStartCreate} />
         ) : filtered.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">
-            No notes match "{query}".
+            No notes match &ldquo;{query}&rdquo;.
             <button type="button" onClick={() => setQuery('')} className="ml-1 font-medium text-primary hover:underline">
               Clear
             </button>

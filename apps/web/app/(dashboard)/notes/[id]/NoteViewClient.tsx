@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Copy, ClipboardType, ExternalLink, Pencil, Trash2 } from 'lucide-react';
+import { Check, Copy, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { apiFetch } from '@/lib/api-client';
@@ -47,15 +47,8 @@ export function NoteViewClient({
       }
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
-    } catch {}
-  }
-
-  async function handleCopyTitle() {
-    try {
-      await navigator.clipboard.writeText(note.title);
-      toast.success('Title copied');
     } catch {
-      toast.error('Failed to copy title');
+      /* clipboard unavailable — silently ignore */
     }
   }
 

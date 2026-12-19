@@ -36,9 +36,17 @@ describe('Footer', () => {
 
   it('renders five links per group for superadmin', () => {
     renderFooter('superadmin');
+    // Company gained "Invest" (and includes the superadmin-gated Lounge-in-a-Box
+    // link when rendered as superadmin), so it has 6 links; the other groups have 5.
+    const expectedByGroup: Record<string, number> = {
+      Operations: 5,
+      Players: 5,
+      Company: 6,
+      Legal: 5,
+    };
     for (const group of ['Operations', 'Players', 'Company', 'Legal']) {
       const nav = screen.getByRole('navigation', { name: group });
-      expect(within(nav).getAllByRole('link')).toHaveLength(5);
+      expect(within(nav).getAllByRole('link')).toHaveLength(expectedByGroup[group]!);
     }
   });
 

@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const note = await getNote(slug);
   if (!note) return { title: 'Note not found' };
-  const description = note.body.replace(/[#*_`>\[\]]/g, '').slice(0, 155).trim();
+  const description = note.body.replace(/[#*_`>[\]]/g, '').slice(0, 155).trim();
   return {
     title: note.title,
     description,

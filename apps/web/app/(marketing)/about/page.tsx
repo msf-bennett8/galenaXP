@@ -19,7 +19,6 @@ import {
   Users,
   Wifi,
 } from 'lucide-react';
-import { Button } from '@galena-xp/ui';
 import { Hero } from '@/components/marketing/Hero';
 import { Breadcrumbs } from '@/components/marketing/Breadcrumbs';
 import { SectionHeading } from '@/components/marketing/SectionHeading';
@@ -67,9 +66,12 @@ export default async function AboutPage() {
         description={t('description')}
         actions={
           <>
-            <Button asChild={false}>
-              <Link href="/book">{shared('bookSession')}</Link>
-            </Button>
+            <Link
+              href="/book"
+              className="inline-flex min-h-[44px] items-center rounded-md bg-primary px-5 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {shared('bookSession')}
+            </Link>
             <Link
               href="/docs"
               className="inline-flex min-h-[44px] items-center rounded-md border border-border px-4 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

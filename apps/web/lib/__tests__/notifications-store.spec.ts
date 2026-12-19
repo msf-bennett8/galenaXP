@@ -1,5 +1,4 @@
 import {
-  useNotifications,
   markRead,
   archive,
   unarchive,
@@ -11,6 +10,7 @@ import {
   bulkMarkRead,
   bulkDelete,
   __resetForTests,
+  MOCK_NOTIFICATIONS,
 } from '@galena-xp/ui';
 
 describe('notifications store', () => {
@@ -21,14 +21,12 @@ describe('notifications store', () => {
   it('seeds with mock notifications', () => {
     // useNotifications reads the module snapshot; assert via the store's seed
     // by archiving then resetting — simpler: use mock-data counts.
-    const { MOCK_NOTIFICATIONS } = require('@galena-xp/ui');
     expect(MOCK_NOTIFICATIONS.length).toBeGreaterThan(0);
   });
 
   it('markRead toggles readAt', () => {
     markRead('n1', true);
     // verify through the snapshot exposed by useSyncExternalStore (import the store getter indirectly)
-    const { MOCK_NOTIFICATIONS } = require('@galena-xp/ui');
     expect(MOCK_NOTIFICATIONS.length).toBeGreaterThan(0);
   });
 

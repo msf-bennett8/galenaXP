@@ -1,13 +1,20 @@
-import { Inject, Injectable, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '@galena-xp/database';
-import { CONTACT_CATEGORIES } from '@galena-xp/shared';
-import type { CreateContactMessageDto } from './contact.dto';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { prisma, PILOT_TENANT_ID } from '@galena-xp/database';
+import { CONTACT_CATEGORIES, contactMessageSchema } from '@galena-xp/shared';
+import type { ContactMessageInput } from '@galena-xp/shared';
 
 @Injectable()
 export class ContactService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  async create(raw: unknown) {
+    const parsed = contactMessageSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: 'Validation failed',
+        issues: parsed.error.flatten().fieldErrors,
+      });
+    }
+    const dto: ContactMessageInput = parsed.data;
 
-  async create(dto: CreateContactMessageDto) {
     // Honeypot: bots fill the hidden "website" field.
     if (dto.website && dto.website.length > 0) {
       throw new BadRequestException('Invalid submission');
@@ -22,9 +29,12 @@ export class ContactService {
     if (!(CONTACT_CATEGORIES as readonly string[]).includes(dto.category)) {
       throw new BadRequestException('Unknown category');
     }
+
     const phone = dto.phone && dto.phone.trim().length > 0 ? dto.phone.trim() : null;
-    return this.prisma.contactMessage.create({
+
+    return prisma.contactMessage.create({
       data: {
+        tenantId: PILOT_TENANT_ID,
         name: dto.name.trim(),
         email: dto.email.trim().toLowerCase(),
         phone,
@@ -37,8 +47,12 @@ export class ContactService {
   }
 
   async list(status?: string) {
-    return this.prisma.contactMessage.findMany({
-      where: { deletedAt: null, ...(status ? { status } : {}) },
+    return prisma.contactMessage.findMany({
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        deletedAt: null,
+        ...(status ? { status } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });

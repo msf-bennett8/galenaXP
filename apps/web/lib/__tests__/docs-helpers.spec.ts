@@ -1,4 +1,5 @@
-import { groupDocs, type DocMeta } from '@/lib/docs';
+import { groupDocs } from '@/lib/docs-groups';
+import type { DocMeta } from '@/lib/docs';
 
 describe('groupDocs', () => {
   const sample: DocMeta[] = [

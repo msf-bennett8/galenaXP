@@ -169,7 +169,7 @@ export default async function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-semibold text-[hsl(var(--foreground))]">Change password</p>
-                <p className="text-xs text-[hsl(var(--muted-foreground))]">We'll email you a secure reset link.</p>
+                <p className="text-xs text-[hsl(var(--muted-foreground))]">We&apos;ll email you a secure reset link.</p>
               </div>
               <button className="inline-flex min-h-[40px] items-center rounded-md border border-[hsl(var(--border))] px-4 py-2 text-sm font-medium">Send reset link</button>
             </div>

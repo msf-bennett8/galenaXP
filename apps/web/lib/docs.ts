@@ -53,7 +53,7 @@ function summarize(body: string): string {
     if (line.startsWith('# ')) return line.slice(2).trim();
   }
   for (const line of lines) {
-    const clean = line.replace(/[#>*_`\[\]]/g, '').trim();
+    const clean = line.replace(/[#>*_`[\]]/g, '').trim();
     if (clean.length > 24) return clean.slice(0, 180);
   }
   return '';
@@ -86,7 +86,7 @@ export async function getAllDocs(): Promise<DocMeta[]> {
     if (!group) continue;
     const base = rel[rel.length - 1] ?? '';
     const slug = rel.join('/').replace(/\.md$/i, '');
-    let body = '';
+    let body: string;
     try {
       body = await fs.readFile(full, 'utf8');
     } catch {
@@ -133,11 +133,4 @@ export async function getDocBySlug(slug: string): Promise<Doc | null> {
   }
 }
 
-export function groupDocs(docs: DocMeta[]): Record<DocMeta['group'], DocMeta[]> {
-  return {
-    Architecture: docs.filter((d) => d.group === 'Architecture'),
-    Deployment: docs.filter((d) => d.group === 'Deployment'),
-    Runbooks: docs.filter((d) => d.group === 'Runbooks'),
-    Legal: docs.filter((d) => d.group === 'Legal'),
-  };
-}
+export { groupDocs } from './docs-groups';
