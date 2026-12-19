@@ -1592,6 +1592,11 @@ export interface components {
             endTime: string | null;
             paymentMethod: string;
         };
+        EnterTournamentBody: {
+            /** Format: uuid */
+            playerId: string;
+            paidEntryFee?: boolean;
+        };
         CreateNoteBody: {
             /** @enum {string} */
             roleScope: "superadmin-private" | "superadmin-public" | "admin-private" | "admin-public";
@@ -2640,7 +2645,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterTournamentBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {

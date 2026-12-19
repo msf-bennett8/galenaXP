@@ -20,7 +20,6 @@ import { otherPlayerActionPages } from '@/lib/player-actions-pages';
 import { createApiClient } from '@/lib/api/client';
 import { QrDisplay } from '@/components/marketing/QrDisplay';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
-import { QrDisplay } from '@/components/marketing/QrDisplay';
 
 interface Tournament {
   id: string;

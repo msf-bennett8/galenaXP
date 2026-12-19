@@ -27,6 +27,7 @@ import {
 } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
+import { QrDisplay } from '@/components/marketing/QrDisplay';
 
 const ROLE_LABEL: Record<string, string> = {
   player: 'Player',

@@ -6,7 +6,6 @@ import { TournamentsService } from './tournaments.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
 import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiBody } from '@nestjs/swagger';
 import { EnterTournamentBody } from './tournaments.dto';
 
 const createSchema = z.object({

@@ -1130,6 +1130,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterTournamentBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -3960,6 +3970,21 @@
           "startTime",
           "endTime",
           "paymentMethod"
+        ]
+      },
+      "EnterTournamentBody": {
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paidEntryFee": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "playerId"
         ]
       },
       "CreateNoteBody": {
