@@ -52,6 +52,7 @@ describe('IamService.adminLogin — unified dispatch', () => {
         tenantId: 'galena-xp-pilot',
         username: 'brian_k',
         isManaged: true,
+        status: 'ACTIVE',
         pinHash,
         pinFailedAttempts: 0,
         pinLockedUntil: null,
@@ -74,6 +75,7 @@ describe('IamService.adminLogin — unified dispatch', () => {
       tenantId: 'galena-xp-pilot',
       username: 'brian_k',
       isManaged: true,
+      status: 'ACTIVE',
       pinHash,
       pinFailedAttempts: 0,
       pinLockedUntil: null,
@@ -86,6 +88,26 @@ describe('IamService.adminLogin — unified dispatch', () => {
     expect(mockPlayerUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ data: { pinFailedAttempts: { increment: 1 } } }),
     );
+  });
+
+  it('non-ACTIVE managed player (BANNED) is rejected before any PIN check', async () => {
+    const pinHash = await argonHash('1234');
+    mockPlayerFindFirst.mockResolvedValueOnce({
+      id: 'p1',
+      tenantId: 'galena-xp-pilot',
+      username: 'brian_k',
+      isManaged: true,
+      status: 'BANNED',
+      pinHash,
+      pinFailedAttempts: 0,
+      pinLockedUntil: null,
+    });
+
+    await expect(iam.adminLogin({ identifier: 'brian_k', password: '1234' })).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    // Rejected before touching the lockout counter — no prisma.player.update call.
+    expect(mockPlayerUpdate).not.toHaveBeenCalled();
   });
 
   it('Clerk-backed player → PlayerRequiresClerkError (hand off to /player/login)', async () => {

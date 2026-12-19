@@ -22,7 +22,7 @@ export default async function OG() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 999, background: '#22d3ee' }} />
+          <span style={{ display: 'block', width: 12, height: 12, borderRadius: 999, background: '#22d3ee' }} />
           <span style={{ fontSize: 18, letterSpacing: 6, textTransform: 'uppercase', color: '#22d3ee', fontWeight: 600 }}>
             Operations · Sessions
           </span>
