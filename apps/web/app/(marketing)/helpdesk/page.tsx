@@ -12,17 +12,7 @@ import {
   ArrowRight,
   HelpCircle,
 } from 'lucide-react';
-import {
-  TenantLayout,
-  TenantNavbar,
-  Footer,
-  Card,
-  CardContent,
-  Button,
-  Input,
-  Badge,
-} from '@galena-xp/ui';
-import { OnlineIndicator } from '@/components/OnlineIndicator';
+import { Card, CardContent, Button, Input, Badge } from '@galena-xp/ui';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { otherPlayersPages } from '@/lib/players-pages';
@@ -129,7 +119,7 @@ export default function HelpdeskPage() {
   }));
 
   return (
-    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <>
       <PageShell
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Help & support' }]}
         eyebrow="Players"
@@ -453,6 +443,6 @@ export default function HelpdeskPage() {
           </div>
         </SectionCard>
       </PageShell>
-    </TenantLayout>
+    </>
   );
 }

@@ -9,15 +9,7 @@ import {
   ArrowRight,
   Info,
 } from 'lucide-react';
-import {
-  TenantLayout,
-  TenantNavbar,
-  Footer,
-  Button,
-  Input,
-  Badge,
-} from '@galena-xp/ui';
-import { OnlineIndicator } from '@/components/OnlineIndicator';
+import { Button, Input, Badge } from '@galena-xp/ui';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { otherOperationsPages, operationsPage } from '@/lib/operations-pages';
@@ -129,7 +121,7 @@ export default function BookingsPage() {
   }));
 
   return (
-    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <>
       <JsonLd
         data={{
           '@context': 'https://schema.org',
@@ -444,6 +436,6 @@ export default function BookingsPage() {
 
         <FaqSection faqs={page.faqs} />
       </PageShell>
-    </TenantLayout>
+    </>
   );
 }

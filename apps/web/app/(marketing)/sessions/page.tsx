@@ -11,9 +11,6 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
-  TenantLayout,
-  TenantNavbar,
-  Footer,
   Card,
   CardHeader,
   CardTitle,
@@ -22,7 +19,6 @@ import {
   Button,
   Badge,
 } from '@galena-xp/ui';
-import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { otherOperationsPages, operationsPage } from '@/lib/operations-pages';
@@ -170,7 +166,7 @@ export default function SessionsPage() {
   }));
 
   return (
-    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <>
       {isStaff ? (
         <div aria-live="assertive" className="sr-only">
           {announcement}
@@ -457,6 +453,6 @@ export default function SessionsPage() {
 
         <FaqSection faqs={page.faqs} />
       </PageShell>
-    </TenantLayout>
+    </>
   );
 }

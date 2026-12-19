@@ -8,6 +8,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
       banner={<OnlineIndicator />}
       navbar={<TenantNavbar />}
       footer={<Footer />}
+      dense
     >
       <div className="mx-auto w-full max-w-[1920px]">{children}</div>
     </TenantLayout>

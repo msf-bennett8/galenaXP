@@ -9,8 +9,6 @@ import {
   Swords,
   Info,
 } from 'lucide-react';
-import { TenantLayout, TenantNavbar, Footer } from '@galena-xp/ui';
-import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { otherPlayersPages } from '@/lib/players-pages';
@@ -38,7 +36,7 @@ export default function DiscoveryPage() {
   }));
 
   return (
-    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <>
       <PageShell
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Player discovery' }]}
         eyebrow="Players"
@@ -170,6 +168,6 @@ export default function DiscoveryPage() {
           </div>
         </SectionCard>
       </PageShell>
-    </TenantLayout>
+    </>
   );
 }

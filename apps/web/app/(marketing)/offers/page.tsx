@@ -10,15 +10,7 @@ import {
   Trash2,
   ShieldCheck,
 } from 'lucide-react';
-import {
-  TenantLayout,
-  TenantNavbar,
-  Footer,
-  Button,
-  Input,
-  Badge,
-} from '@galena-xp/ui';
-import { OnlineIndicator } from '@/components/OnlineIndicator';
+import { Button, Input, Badge } from '@galena-xp/ui';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { otherOperationsPages, operationsPage } from '@/lib/operations-pages';
@@ -125,7 +117,7 @@ export default function OffersPage() {
   }));
 
   return (
-    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <>
       <JsonLd
         data={{
           '@context': 'https://schema.org',
@@ -418,6 +410,6 @@ export default function OffersPage() {
 
         <FaqSection faqs={page.faqs} />
       </PageShell>
-    </TenantLayout>
+    </>
   );
 }

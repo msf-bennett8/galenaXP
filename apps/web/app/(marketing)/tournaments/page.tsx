@@ -13,15 +13,7 @@ import {
   ArrowRight,
   Medal,
 } from 'lucide-react';
-import {
-  TenantLayout,
-  TenantNavbar,
-  Footer,
-  Badge,
-  useTeams,
-  getTournaments,
-} from '@galena-xp/ui';
-import { OnlineIndicator } from '@/components/OnlineIndicator';
+import { Badge, useTeams, getTournaments } from '@galena-xp/ui';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { otherPlayersPages } from '@/lib/players-pages';
@@ -49,7 +41,7 @@ export default function TournamentsPage() {
   }));
 
   return (
-    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <>
       <PageShell
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Tournaments' }]}
         eyebrow="Players"
@@ -313,6 +305,6 @@ export default function TournamentsPage() {
           </ul>
         </SectionCard>
       </PageShell>
-    </TenantLayout>
+    </>
   );
 }

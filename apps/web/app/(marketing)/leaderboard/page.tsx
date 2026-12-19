@@ -12,14 +12,7 @@ import {
   Crown,
   Search,
 } from 'lucide-react';
-import {
-  TenantLayout,
-  TenantNavbar,
-  Footer,
-  Badge,
-  Button,
-} from '@galena-xp/ui';
-import { OnlineIndicator } from '@/components/OnlineIndicator';
+import { Badge, Button } from '@galena-xp/ui';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { otherPlayersPages } from '@/lib/players-pages';
@@ -86,7 +79,7 @@ export default function LeaderboardPage() {
   }));
 
   return (
-    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <>
       <PageShell
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Leaderboard' }]}
         eyebrow="Players"
@@ -340,7 +333,7 @@ export default function LeaderboardPage() {
           }}
         />
       ) : null}
-    </TenantLayout>
+    </>
   );
 }
 

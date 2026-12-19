@@ -20,8 +20,6 @@ import {
   UserCheck,
   Mail,
 } from 'lucide-react';
-import { TenantLayout, TenantNavbar, Footer } from '@galena-xp/ui';
-import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { companyPage } from '@/lib/company-pages';
@@ -55,7 +53,7 @@ export default function AccountsPage() {
   });
 
   return (
-    <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+    <>
       <PageShell
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Accounts' }]}
         eyebrow="Players"
@@ -492,6 +490,6 @@ export default function AccountsPage() {
           </div>
         </SectionCard>
       </PageShell>
-    </TenantLayout>
+    </>
   );
 }
