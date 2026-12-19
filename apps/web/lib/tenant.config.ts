@@ -24,6 +24,7 @@ export const tenantConfig = {
       legal: 'legal@studio.dev',
       refunds: 'refunds@studio.dev',
       partnerships: 'partners@studio.dev',
+      safeguarding: 'safeguarding@galenahub.com',
     },
     hours: [
       { days: 'Monday – Friday', time: '10:00 – 22:30' },

@@ -24,6 +24,8 @@ const PUBLIC_PATHS = [
   '/community',
   '/docs',
   '/investors',
+  // Legal pages — public; the footer links are visible to anonymous visitors.
+  '/legal',
 ];
 
 export default clerkMiddleware(async (auth, req) => {

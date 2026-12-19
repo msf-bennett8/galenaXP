@@ -1,10 +1,10 @@
-﻿# Galena XP — Refund Policy
+# Galena XP — Refund Policy
 
 **Effective Date**: 1 December 2026  
-**Last Updated**: 1 December 2026  
-**Version**: 1.0
+**Last Updated**: 19 December 2026  
+**Version**: 2.0
 
-This Refund Policy applies to all payments made for Sessions, tournaments, and other services at the **Galena XP** pilot lounge operated by **Studio.dev**.
+This Refund Policy applies to all payments made for Sessions, tournaments, and other services at the **Galena XP** pilot lounge operated by **Studio.dev** under the **Galena Group**.
 
 ---
 
@@ -26,6 +26,9 @@ All session payments are recorded against a specific booking and reconciled at s
 | **M-Pesa payment failure but money deducted** | Investigated within 24 hours; refund processed after M-Pesa confirmation. |
 | **Tournament cancellation by Lounge** | Full entry fee refund. |
 | **Tournament disqualification** (conduct violation) | No refund. |
+| **Booking cancelled by Player ≥ 2 hours before start** | Full refund or credit, at Player's choice. |
+| **Booking cancelled by Player < 2 hours before start** | 50% credit; no cash refund. |
+| **Equipment damage deposit** (if applied) | Refunded on return of equipment in good condition. |
 
 ---
 
@@ -39,6 +42,8 @@ All session payments are recorded against a specific booking and reconciled at s
 
 3.4 **Wrong PIN / Insufficient Funds on Player Side**: If a refund fails due to Player-side M-Pesa issues, the Player is responsible for resolving with Safaricom; the Lounge will retry within 7 days.
 
+3.5 **Receipt required**: Provide the M-Pesa receipt number and the booking UUID when requesting an M-Pesa refund.
+
 ---
 
 ## 4. Cash Refund Process
@@ -46,6 +51,8 @@ All session payments are recorded against a specific booking and reconciled at s
 4.1 Cash refunds are processed **at the Lounge** by an Admin, with a written record in the shift report.
 
 4.2 Cash refunds exceeding **KSh 500** require Superadmin approval.
+
+4.3 Cash refunds are evidenced by the booking UUID (or receipt) and a signed refund record in the shift report.
 
 ---
 
@@ -57,31 +64,47 @@ All session payments are recorded against a specific booking and reconciled at s
 
 ---
 
-## 6. Dispute Resolution
+## 6. Tournament Refunds
 
-6.1 If you believe a refund was incorrectly denied, raise a dispute via the in-app **Helpdesk** within **7 days** of the transaction.
+6.1 **Cancellation by Lounge** — full entry fee refund (M-Pesa or cash as originally paid).
 
-6.2 Disputes are reviewed by Admin. Escalation to Superadmin is available if unresolved within 3 business days.
+6.2 **Disqualification** (conduct violation) — no refund.
 
-6.3 The Lounge's shift reconciliation report is the authoritative record for payment verification.
+6.3 **Player withdrawal before the tournament starts** — full credit or refund at Admin discretion. After the tournament starts, no refund.
+
+6.4 **Tournament format change** by the Lounge that materially affects play — full refund or credit at Player's choice.
 
 ---
 
-## 7. Chargebacks
+## 7. Dispute Resolution
 
-7.1 Fraudulent chargebacks (where the Player did receive the Session) will result in:
+7.1 If you believe a refund was incorrectly denied, raise a dispute via the in-app **Helpdesk** within **7 days** of the transaction.
+
+7.2 Disputes are reviewed by Admin. Escalation to Superadmin is available if unresolved within 3 business days.
+
+7.3 The Lounge's shift reconciliation report is the authoritative record for payment verification.
+
+7.4 For managed players (minors), refund requests must be made by the **guardian** whose contact is on record.
+
+---
+
+## 8. Chargebacks
+
+8.1 Fraudulent chargebacks (where the Player did receive the Session) will result in:
 - Immediate account suspension
 - Permanent booking restriction
 - Recovery action for the disputed amount
 
-7.2 We cooperate fully with M-Pesa dispute investigations.
+8.2 We cooperate fully with M-Pesa dispute investigations.
 
 ---
 
-## 8. Contact
+## 9. Contact
 
 **Refund inquiries**: refunds@studio.dev  
 **In-person**: Ask the attendant to escalate to Admin.
+
+**Studio.dev** (operating under **Galena Group** — registration in progress), Nairobi, Kenya.
 
 ---
 
