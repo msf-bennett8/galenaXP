@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { IamService } from './iam.service';
 import { IamController } from './iam.controller';
@@ -7,6 +7,7 @@ import { OptionalAdminJwtGuard } from './optional-admin-jwt.guard';
 import { RolesGuard } from './roles.guard';
 import { SuperIdentityGuard } from './super-identity.guard';
 
+@Global()
 @Module({
   imports: [
     JwtModule.registerAsync({

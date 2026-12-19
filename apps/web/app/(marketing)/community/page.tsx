@@ -4,7 +4,6 @@ import { getTranslations } from 'next-intl/server';
 import {
   Trophy,
   Users,
-  UserPlus,
   MessageSquare,
   LifeBuoy,
   ShieldCheck,
@@ -35,14 +34,14 @@ export default async function CommunityPage() {
   const shared = await getTranslations('Marketing.shared');
 
   return (
-    <div className="pb-16">
-      <div className="mx-auto max-w-[1200px] px-0 pt-6">
+    <div className="w-full pb-16">
+      <div className="w-full pt-6">
         <Breadcrumbs crumbs={[{ label: shared('breadcrumbHome'), href: '/' }, { label: t('meta.title') }]} />
       </div>
 
       <Hero eyebrow={t('eyebrow')} title={t('title')} description={t('description')} />
 
-      <div className="mx-auto max-w-[1200px] px-0">
+      <div className="w-full">
         <section aria-labelledby="pillars" className="py-12">
           <SectionHeading title={<span id="pillars">{t('pillarsTitle')}</span>} />
           <FeatureGrid
@@ -81,8 +80,8 @@ export default async function CommunityPage() {
           />
         </section>
 
-        <section aria-labelledby="conduct" className="grid grid-cols-1 gap-6 border-t border-border/60 py-12 md:grid-cols-2">
-          <div className="rounded-2xl border border-border/60 bg-card/40 p-6">
+        <section aria-labelledby="conduct" className="grid grid-cols-1 gap-6 border-t border-border/60 py-12 lg:grid-cols-2">
+          <div className="rounded-2xl border border-border/60 bg-card/40 p-6 sm:p-8">
             <h2 id="conduct" className="font-display text-fluid-xl font-bold text-foreground">
               {t('conductTitle')}
             </h2>
@@ -95,7 +94,7 @@ export default async function CommunityPage() {
             </Link>
           </div>
 
-          <div className="rounded-2xl border border-border/60 bg-card/40 p-6">
+          <div className="rounded-2xl border border-border/60 bg-card/40 p-6 sm:p-8">
             <h2 className="flex items-center gap-2 font-display text-fluid-xl font-bold text-foreground">
               <ShieldCheck className="h-5 w-5 text-primary" aria-hidden />
               {t('safeguardingTitle')}

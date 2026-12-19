@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Mail, MapPin, Clock, ShieldCheck, LifeBuoy, Activity } from 'lucide-react';
+import { Mail, MapPin, Clock, LifeBuoy, Activity } from 'lucide-react';
 import { tenantConfig } from '@/lib/tenant.config';
 import { Hero } from '@/components/marketing/Hero';
 import { Breadcrumbs } from '@/components/marketing/Breadcrumbs';
@@ -36,27 +36,26 @@ export default async function ContactPage() {
   ];
 
   return (
-    <div className="pb-16">
-      <div className="mx-auto max-w-[1200px] px-0 pt-6">
+    <div className="w-full pb-16">
+      <div className="w-full pt-6">
         <Breadcrumbs crumbs={[{ label: shared('breadcrumbHome'), href: '/' }, { label: t('meta.title') }]} />
       </div>
 
       <Hero eyebrow={t('eyebrow')} title={t('title')} description={t('description')} />
 
-      <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-10 px-0 py-12 lg:grid-cols-[1.4fr_1fr]">
-        {/* Form */}
+      {/* Full-width 2-column: form left (wider), channels right */}
+      <div className="grid w-full grid-cols-1 gap-10 py-12 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-14">
         <section aria-labelledby="contact-form" className="rounded-2xl border border-border/60 bg-card/40 p-6 sm:p-8">
           <SectionHeading title={<span id="contact-form">{t('form.title')}</span>} />
           <ContactForm />
         </section>
 
-        {/* Channels + hours + location */}
-        <aside className="space-y-6">
+        <aside className="grid grid-cols-1 gap-6">
           <section aria-labelledby="channels" className="rounded-2xl border border-border/60 bg-card/40 p-6">
             <h2 id="channels" className="text-fluid-base font-semibold text-foreground">
               {t('channelsTitle')}
             </h2>
-            <ul className="mt-4 space-y-3">
+            <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
               {channelRows.map((c) => (
                 <li key={c.key} className="flex items-start gap-3">
                   <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />

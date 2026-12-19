@@ -38,8 +38,8 @@ export default async function InvestorsPage() {
   const shared = await getTranslations('Marketing.shared');
 
   return (
-    <div className="pb-16">
-      <div className="mx-auto max-w-[1200px] px-0 pt-6">
+    <div className="w-full pb-16">
+      <div className="w-full pt-6">
         <Breadcrumbs crumbs={[{ label: shared('breadcrumbHome'), href: '/' }, { label: t('meta.title') }]} />
       </div>
 
@@ -65,8 +65,8 @@ export default async function InvestorsPage() {
         }
       />
 
-      <div className="mx-auto max-w-[1200px] px-0">
-        {/* Metrics */}
+      <div className="w-full">
+        {/* Metrics — full-width 4-up */}
         <section aria-labelledby="metrics" className="py-12">
           <SectionHeading
             eyebrow="Case Study #1"
@@ -101,25 +101,25 @@ export default async function InvestorsPage() {
           </div>
         </section>
 
-        {/* Unit economics */}
-        <section aria-labelledby="economics" className="border-t border-border/60 py-12">
-          <SectionHeading
-            eyebrow="Unit economics"
-            title={<span id="economics">{t('economicsTitle')}</span>}
-            description={t('economicsBody')}
-          />
+        {/* Unit economics + replication — 2-column split on lg+ */}
+        <section className="grid grid-cols-1 gap-10 border-t border-border/60 py-12 lg:grid-cols-2 lg:gap-14">
+          <div>
+            <SectionHeading
+              eyebrow="Unit economics"
+              title={<span id="economics">{t('economicsTitle')}</span>}
+              description={t('economicsBody')}
+            />
+          </div>
+          <div>
+            <SectionHeading
+              eyebrow="Playbook"
+              title={<span id="replication">{t('replicationTitle')}</span>}
+              description={t('replicationBody')}
+            />
+          </div>
         </section>
 
-        {/* Replication */}
-        <section aria-labelledby="replication" className="border-t border-border/60 py-12">
-          <SectionHeading
-            eyebrow="Playbook"
-            title={<span id="replication">{t('replicationTitle')}</span>}
-            description={t('replicationBody')}
-          />
-        </section>
-
-        {/* Expansion */}
+        {/* Expansion — 3-up */}
         <section aria-labelledby="expansion" className="border-t border-border/60 py-12">
           <SectionHeading
             eyebrow="Growth"
@@ -146,7 +146,7 @@ export default async function InvestorsPage() {
           />
         </section>
 
-        {/* Why investable */}
+        {/* Why investable — 4-up on lg+ */}
         <section aria-labelledby="why" className="border-t border-border/60 py-12">
           <SectionHeading
             eyebrow="Why now"

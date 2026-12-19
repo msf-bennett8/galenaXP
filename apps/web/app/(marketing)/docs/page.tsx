@@ -35,15 +35,15 @@ export default async function DocsIndexPage() {
   };
 
   return (
-    <div className="pb-16">
-      <div className="mx-auto max-w-[1200px] px-0 pt-6">
+    <div className="w-full pb-16">
+      <div className="w-full pt-6">
         <Breadcrumbs crumbs={[{ label: shared('breadcrumbHome'), href: '/' }, { label: t('breadcrumb') }]} />
       </div>
 
       <Hero eyebrow={t('eyebrow')} title={t('title')} description={t('description')} />
 
-      <div className="mx-auto max-w-[1200px] px-0 py-12">
-        <p className="mb-8 max-w-3xl text-fluid-sm leading-relaxed text-muted-foreground">{t('openSourceNote')}</p>
+      <div className="w-full py-12">
+        <p className="mb-8 text-fluid-sm leading-relaxed text-muted-foreground">{t('openSourceNote')}</p>
         <div className="space-y-12">
           {(Object.entries(grouped) as Array<[string, typeof docs]>).map(([group, list]) =>
             list.length === 0 ? null : (
@@ -52,7 +52,7 @@ export default async function DocsIndexPage() {
                   {group}
                 </h2>
                 <p className="mt-1 text-fluid-sm text-muted-foreground">{groupDescriptions[group]}</p>
-                <ul className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <ul className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {list.map((d) => (
                     <li key={d.slug}>
                       <Link

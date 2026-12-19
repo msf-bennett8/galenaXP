@@ -12,12 +12,9 @@ import {
   Radio,
   Rocket,
   Server,
-  ShieldCheck,
   Sparkles,
   Target,
   Trophy,
-  Users,
-  Wifi,
 } from 'lucide-react';
 import { Hero } from '@/components/marketing/Hero';
 import { Breadcrumbs } from '@/components/marketing/Breadcrumbs';
@@ -33,13 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    openGraph: {
-      type: 'website',
-      title,
-      description,
-      url: '/about',
-      siteName: 'Galena XP',
-    },
+    openGraph: { type: 'website', title, description, url: '/about', siteName: 'Galena XP' },
     twitter: { card: 'summary_large_image', title, description },
     alternates: { canonical: '/about' },
   };
@@ -50,8 +41,8 @@ export default async function AboutPage() {
   const shared = await getTranslations('Marketing.shared');
 
   return (
-    <div className="pb-16">
-      <div className="mx-auto max-w-[1200px] px-0 pt-6">
+    <div className="w-full pb-16">
+      <div className="w-full pt-6">
         <Breadcrumbs
           crumbs={[
             { label: shared('breadcrumbHome'), href: '/' },
@@ -74,7 +65,7 @@ export default async function AboutPage() {
             </Link>
             <Link
               href="/docs"
-              className="inline-flex min-h-[44px] items-center rounded-md border border-border px-4 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] items-center rounded-md border border-border px-5 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t('docsCta')}
             </Link>
@@ -82,8 +73,8 @@ export default async function AboutPage() {
         }
       />
 
-      <div className="mx-auto max-w-[1200px] px-0">
-        {/* Stats */}
+      <div className="w-full">
+        {/* Stats — full-width 4-up on md+ */}
         <section aria-labelledby="about-stats" className="py-12">
           <h2 id="about-stats" className="sr-only">
             {t('meta.title')} — {t('eyebrow')}
@@ -116,47 +107,44 @@ export default async function AboutPage() {
           </div>
         </section>
 
-        {/* What it is */}
-        <section aria-labelledby="what" className="border-t border-border/60 py-12">
+        {/* What it is + Why it exists — 2-column split on lg+ */}
+        <section className="grid grid-cols-1 gap-10 border-t border-border/60 py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-14">
           <SectionHeading
             eyebrow={t('eyebrow')}
             title={<span id="what">{t('whatTitle')}</span>}
             description={t('whatBody')}
           />
+          <div>
+            <SectionHeading title={<span id="purposes">{t('purposesTitle')}</span>} />
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {(
+                [
+                  ['control', <Activity key="i" className="h-5 w-5" aria-hidden />],
+                  ['proof', <Sparkles key="i" className="h-5 w-5" aria-hidden />],
+                  ['caseStudy', <Trophy key="i" className="h-5 w-5" aria-hidden />],
+                  ['pipeline', <Rocket key="i" className="h-5 w-5" aria-hidden />],
+                ] as const
+              ).map(([k, icon]) => (
+                <li
+                  key={k}
+                  className="rounded-xl border border-border/60 bg-card/50 p-5 transition-colors hover:border-primary/50"
+                >
+                  <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                    {icon}
+                  </div>
+                  <h3 className="text-fluid-base font-semibold text-foreground">
+                    {t(`purposes.${k}.title`)}
+                  </h3>
+                  <p className="mt-2 text-fluid-sm leading-relaxed text-muted-foreground">
+                    {t(`purposes.${k}.body`)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
 
-        {/* Why it exists */}
-        <section aria-labelledby="purposes" className="border-t border-border/60 py-12">
-          <SectionHeading
-            title={<span id="purposes">{t('purposesTitle')}</span>}
-          />
-          <FeatureGrid
-            features={[
-              {
-                icon: <Activity className="h-5 w-5" aria-hidden />,
-                title: t('purposes.control.title'),
-                body: t('purposes.control.body'),
-              },
-              {
-                icon: <Sparkles className="h-5 w-5" aria-hidden />,
-                title: t('purposes.proof.title'),
-                body: t('purposes.proof.body'),
-              },
-              {
-                icon: <Trophy className="h-5 w-5" aria-hidden />,
-                title: t('purposes.caseStudy.title'),
-                body: t('purposes.caseStudy.body'),
-              },
-              {
-                icon: <Rocket className="h-5 w-5" aria-hidden />,
-                title: t('purposes.pipeline.title'),
-                body: t('purposes.pipeline.body'),
-              },
-            ]}
-          />
-        </section>
-
-        {/* Parent: Galena */}
+        {/* Parent: Galena — architecture cards, 6-up on xl+ */}
         <section aria-labelledby="parent" className="border-t border-border/60 py-12">
           <SectionHeading
             eyebrow="Galena"
@@ -199,14 +187,14 @@ export default async function AboutPage() {
           />
         </section>
 
-        {/* Pilot floor */}
+        {/* Pilot floor — stack cards full-width 5-up on xl */}
         <section aria-labelledby="pilot" className="border-t border-border/60 py-12">
           <SectionHeading
             eyebrow="Pilot"
             title={<span id="pilot">{t('pilotTitle')}</span>}
             description={t('pilotBody')}
           />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {(['web', 'pwa', 'auth', 'payments', 'hosting'] as const).map((k) => (
               <div
                 key={k}
@@ -218,13 +206,13 @@ export default async function AboutPage() {
           </div>
         </section>
 
-        {/* Roadmap */}
+        {/* Roadmap — horizontal 4-up on lg+ */}
         <section aria-labelledby="roadmap" className="border-t border-border/60 py-12">
           <SectionHeading
             eyebrow="Roadmap"
             title={<span id="roadmap">{t('roadmapTitle')}</span>}
           />
-          <ol className="space-y-4">
+          <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {(['phase2', 'phase3', 'phase4', 'phase5'] as const).map((phase, idx) => (
               <li
                 key={phase}
@@ -236,7 +224,7 @@ export default async function AboutPage() {
                 >
                   {idx + 2}
                 </span>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-fluid-base font-semibold text-foreground">
                     {t(`roadmap.${phase}.title`)}
                   </h3>
