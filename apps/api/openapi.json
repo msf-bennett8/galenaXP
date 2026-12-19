@@ -948,6 +948,32 @@
         ]
       }
     },
+    "/api/v1/payments/mine": {
+      "get": {
+        "operationId": "PaymentsController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPaymentsResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/reconciliation/close-shift": {
       "post": {
         "operationId": "ReconciliationController_close",
@@ -3704,6 +3730,93 @@
         },
         "required": [
           "received"
+        ]
+      },
+      "MyPaymentRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "mpesaReceipt": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "sessionId",
+          "method",
+          "amount",
+          "mpesaReceipt",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "PaymentSummary": {
+        "type": "object",
+        "properties": {
+          "totalCents": {
+            "type": "number"
+          },
+          "mpesaCents": {
+            "type": "number"
+          },
+          "cashCents": {
+            "type": "number"
+          },
+          "splitCents": {
+            "type": "number"
+          },
+          "mpesaMatchCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "totalCents",
+          "mpesaCents",
+          "cashCents",
+          "splitCents",
+          "mpesaMatchCount"
+        ]
+      },
+      "MyPaymentsResponse": {
+        "type": "object",
+        "properties": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyPaymentRow"
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/PaymentSummary"
+          }
+        },
+        "required": [
+          "payments",
+          "summary"
         ]
       },
       "CloseShiftBody": {

@@ -85,4 +85,55 @@ export class PaymentsService {
 
     return { received: true, paymentId: payment.id, status: outcome };
   }
+
+  /**
+   * The signed-in user's own payments. Payments are tied to Sessions
+   * (Payment.sessionId → Session.playerId) — walk-in sessions have
+   * playerId = null and are therefore not included. Returns the payments
+   * (most recent 100) plus a summary for the Wallet page.
+   */
+  async mine(userId: string) {
+    const payments = await prisma.payment.findMany({
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        session: { playerId: userId },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        id: true,
+        sessionId: true,
+        method: true,
+        amount: true,
+        mpesaReceipt: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    let totalCents = 0;
+    let mpesaCents = 0;
+    let cashCents = 0;
+    let splitCents = 0;
+    let mpesaMatchCount = 0;
+
+    for (const p of payments) {
+      if (p.status !== 'confirmed') continue;
+      totalCents += p.amount;
+      if (p.method === 'mpesa') {
+        mpesaCents += p.amount;
+        mpesaMatchCount += 1;
+      } else if (p.method === 'cash') {
+        cashCents += p.amount;
+      } else if (p.method === 'split') {
+        splitCents += p.amount;
+      }
+    }
+
+    return {
+      payments,
+      summary: { totalCents, mpesaCents, cashCents, splitCents, mpesaMatchCount },
+    };
+  }
 }

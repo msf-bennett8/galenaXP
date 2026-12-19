@@ -1,12 +1,24 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { PaymentsService } from './payments.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
+import { CurrentUser } from '../iam/current-user.decorator';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
-import { RecordCashBody, InitiateMpesaBody, PaymentResponse, MpesaCallbackResponse } from './payments.dto';
+import type { AuthUser } from '../iam/roles';
+import {
+  RecordCashBody,
+  InitiateMpesaBody,
+  PaymentResponse,
+  MpesaCallbackResponse,
+  MyPaymentsResponse,
+} from './payments.dto';
 
-const cashSchema = z.object({ sessionId: z.string().uuid(), amountCents: z.number().int().positive(), idempotencyKey: z.string().uuid() });
+const cashSchema = z.object({
+  sessionId: z.string().uuid(),
+  amountCents: z.number().int().positive(),
+  idempotencyKey: z.string().uuid(),
+});
 const mpesaSchema = z.object({
   sessionId: z.string().uuid(),
   amountCents: z.number().int().positive(),
@@ -42,5 +54,13 @@ export class PaymentsController {
   @ApiResponse({ status: 201, type: MpesaCallbackResponse })
   callback(@Body() body: unknown): Promise<MpesaCallbackResponse> {
     return this.payments.handleMpesaCallback(body) as unknown as Promise<MpesaCallbackResponse>;
+  }
+
+  @Get('mine')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @RequireRoles('player', 'admin', 'superadmin')
+  @ApiResponse({ status: 200, type: MyPaymentsResponse })
+  mine(@CurrentUser() user: AuthUser): Promise<MyPaymentsResponse> {
+    return this.payments.mine(user.userId) as unknown as Promise<MyPaymentsResponse>;
   }
 }

@@ -468,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payments/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentsController_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reconciliation/close-shift": {
         parameters: {
             query?: never;
@@ -1515,6 +1531,29 @@ export interface components {
             paymentId?: string;
             status?: string;
         };
+        MyPaymentRow: {
+            id: string;
+            sessionId: string;
+            method: string;
+            amount: number;
+            mpesaReceipt: string | null;
+            status: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PaymentSummary: {
+            totalCents: number;
+            mpesaCents: number;
+            cashCents: number;
+            splitCents: number;
+            mpesaMatchCount: number;
+        };
+        MyPaymentsResponse: {
+            payments: components["schemas"]["MyPaymentRow"][];
+            summary: components["schemas"]["PaymentSummary"];
+        };
         CloseShiftBody: {
             openingFloat: number;
             mpesaTotal: number;
@@ -2452,6 +2491,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MpesaCallbackResponse"];
+                };
+            };
+        };
+    };
+    PaymentsController_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPaymentsResponse"];
                 };
             };
         };
