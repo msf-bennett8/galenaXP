@@ -1,5 +1,6 @@
 'use client';
 
+import type * as React from 'react';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -39,23 +40,14 @@ import { NotificationContextMenu, type NotificationContextAction } from '@galena
 
 type Tab = 'all' | 'unread' | 'mentions' | 'archive';
 
-function kindIcon(kind: NotificationItem['kind']) {
-  switch (kind) {
-    case 'deployment_failed':
-    case 'workflow_failed':
-      return AlertTriangle;
-    case 'security_alert':
-      return ShieldAlert;
-    case 'invite_received':
-      return UserPlus;
-    case 'comment_mention':
-      return MessageSquare;
-    case 'approval_decided':
-      return CheckCheck;
-    default:
-      return InboxIcon;
-  }
-}
+const KIND_ICON: Record<NotificationItem['kind'], React.ElementType> = {
+  deployment_failed: AlertTriangle,
+  workflow_failed: AlertTriangle,
+  security_alert: ShieldAlert,
+  invite_received: UserPlus,
+  comment_mention: MessageSquare,
+  approval_decided: CheckCheck,
+};
 
 function relativeTime(iso: string): string {
   const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
@@ -223,7 +215,7 @@ export function NotificationsPageClient() {
             {visible.map((n) => {
               const unread = n.readAt === null && n.archivedAt === null;
               const pinned = !!n.pinnedAt;
-              const Icon = kindIcon(n.kind);
+              const Icon = KIND_ICON[n.kind] ?? InboxIcon;
               return (
                 <li
                   key={n.id}
@@ -388,7 +380,7 @@ function DetailPane({
   onDelete: () => void;
   onClose: () => void;
 }) {
-  const Icon = kindIcon(item.kind);
+  const Icon = KIND_ICON[item.kind] ?? InboxIcon;
   const unread = item.readAt === null && item.archivedAt === null;
   const pinned = !!item.pinnedAt;
 
