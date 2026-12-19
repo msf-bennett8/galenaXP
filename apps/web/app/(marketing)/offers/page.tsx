@@ -26,7 +26,6 @@ import { FaqSection } from '@/components/marketing/FaqSection';
 import { JsonLd } from '@/components/marketing/JsonLd';
 import { createApiClient } from '@/lib/api/client';
 import { mutate } from '@/lib/offline/mutate';
-import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 
 interface Preset {
   id: string;
@@ -48,7 +47,6 @@ const LEFT_NAV = [
 ];
 
 export default function OffersPage() {
-  const { user } = useCurrentUser();
   const [presets, setPresets] = useState<Preset[]>([]);
   const [role, setRole] = useState<Role | null>(null);
   const [form, setForm] = useState(INITIAL);
