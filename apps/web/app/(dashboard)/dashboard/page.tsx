@@ -161,7 +161,7 @@ export default function DashboardPage() {
         client.GET('/api/v1/lounge/status'),
         client.GET('/api/v1/offers/presets'),
         client.GET('/api/v1/tournaments'),
-        client.GET('/api/v1/teams', { params: { query: { mine: '1' } } }),
+        client.GET('/api/v1/teams', { params: { query: { mine: true } } }),
       ]);
       if (lRes.data) setLounge(lRes.data as unknown as LoungeStatus);
       if (pRes.data) setPresets(pRes.data as unknown as Preset[]);
