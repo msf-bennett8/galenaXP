@@ -136,7 +136,8 @@ export function ReferralForm() {
           aria-invalid={!!errors.consent}
         />
         <span className="text-muted-foreground">
-          I have my friend&apos;s permission to share their name and phone with Galena XP so staff can follow up. They can opt out at any time.
+          I have my friend&apos;s permission to share their name and phone with Galena XP so staff can follow up. They can opt out at any time. See our{' '}
+          <a href="/legal/privacy" className="text-primary hover:underline">Privacy Policy</a>.
         </span>
       </label>
       {errors.consent && <p role="alert" className="text-fluid-xs text-destructive">{errors.consent}</p>}

@@ -2,13 +2,10 @@ import type { Metadata } from 'next';
 import type * as React from 'react';
 import Link from 'next/link';
 import {
-  HelpCircle,
   UserPlus,
   CalendarDays,
   CreditCard,
-  Clock,
   Trophy,
-  Users,
   ShieldCheck,
   RotateCcw,
   LifeBuoy,
@@ -18,7 +15,7 @@ import {
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { JsonLd } from '@/components/marketing/JsonLd';
-import { otherSupportLegalPages, supportLegalPage } from '@/lib/support-legal-pages';
+import { otherSupportLegalPages } from '@/lib/support-legal-pages';
 
 export const metadata: Metadata = {
   title: 'FAQs',
@@ -216,7 +213,6 @@ const FAQ_GROUPS: FaqGroup[] = [
 ];
 
 export default function FaqsPage() {
-  const page = supportLegalPage('faqs');
   const related = otherSupportLegalPages('faqs').map((p) => ({
     href: p.href,
     title: p.title,
@@ -236,6 +232,16 @@ export default function FaqsPage() {
             name: f.q,
             acceptedAnswer: { '@type': 'Answer', text: f.a },
           })),
+        }}
+      />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: '/' },
+            { '@type': 'ListItem', position: 2, name: 'FAQs', item: '/faqs' },
+          ],
         }}
       />
       <PageShell

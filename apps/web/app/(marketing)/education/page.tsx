@@ -10,10 +10,12 @@ import {
   HeartPulse,
   ArrowRight,
   Coins,
-  Info,
+  ListChecks,
+  Library,
 } from 'lucide-react';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
+import { FaqSection } from '@/components/marketing/FaqSection';
 import { JsonLd } from '@/components/marketing/JsonLd';
 import { otherSupportLegalPages, supportLegalPage } from '@/lib/support-legal-pages';
 
@@ -27,6 +29,7 @@ export const metadata: Metadata = {
 
 const LEFT_NAV = [
   { id: 'start', label: 'Start here' },
+  { id: 'checklist', label: 'New player checklist' },
   { id: 'how-to-play', label: 'How to play' },
   { id: 'pricing', label: 'What it costs' },
   { id: 'bookings', label: 'Booking & sessions' },
@@ -34,6 +37,21 @@ const LEFT_NAV = [
   { id: 'managed', label: 'Managed players & minors' },
   { id: 'responsible', label: 'Responsible play' },
   { id: 'fair-play', label: 'Fair play' },
+  { id: 'glossary', label: 'Glossary' },
+  { id: 'faqs', label: 'FAQs' },
+];
+
+const GLOSSARY: Array<{ term: string; def: string }> = [
+  { term: 'Booking', def: 'A reservation for a Session, represented by a UUID v7 ticket and an HMAC signature.' },
+  { term: 'Session', def: 'A reserved period of gameplay on a designated Station (console + display).' },
+  { term: 'Station', def: 'A console + display pair — currently Station 1 and Station 2 in the pilot lounge.' },
+  { term: 'UUID ticket', def: 'The unique booking identifier the attendant uses to verify a Booking at the counter.' },
+  { term: 'M-Pesa', def: 'The Kenyan mobile-money method used for session payments — payment must be tagged M-Pesa per session.' },
+  { term: 'Split payment', def: 'A session paid partly in M-Pesa and partly in cash — the method is tagged split; the totals are never blended.' },
+  { term: 'Leaderboard', def: 'The ranked list of players by match wins; every recorded match feeds the rank.' },
+  { term: 'Managed player', def: 'A player account created by staff at the counter (username + 4-digit PIN) with recorded guardian consent — for minors and phone-less players.' },
+  { term: 'Clerk account', def: 'A self-registered player account (email + username) for 18+ players — Clerk is the identity provider.' },
+  { term: 'Claim (upgrade)', def: 'The staff-initiated flow that links a managed player to a Clerk account when the player gets an email — all history is preserved.' },
 ];
 
 export default function EducationPage() {
@@ -56,6 +74,27 @@ export default function EducationPage() {
           areaServed: { '@type': 'Place', name: 'Nairobi, Kenya' },
         }}
       />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: page.faqs.map((f) => ({
+            '@type': 'Question',
+            name: f.q,
+            acceptedAnswer: { '@type': 'Answer', text: f.a },
+          })),
+        }}
+      />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: '/' },
+            { '@type': 'ListItem', position: 2, name: 'Education', item: '/education' },
+          ],
+        }}
+      />
       <PageShell
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Education' }]}
         eyebrow="Support & Legal"
@@ -69,6 +108,26 @@ export default function EducationPage() {
             Book a session
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
+        }
+        heroMeta={
+          <dl className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-border/60 bg-card/50 px-4 py-3">
+              <dt className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Sections
+              </dt>
+              <dd className="mt-0.5 font-display text-fluid-xl font-bold text-foreground">
+                11
+              </dd>
+            </div>
+            <div className="rounded-xl border border-border/60 bg-card/50 px-4 py-3">
+              <dt className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Last updated
+              </dt>
+              <dd className="mt-0.5 text-fluid-sm font-semibold text-foreground">
+                {page.lastUpdated}
+              </dd>
+            </div>
+          </dl>
         }
         leftHeading="On this page"
         leftItems={LEFT_NAV}
@@ -90,7 +149,6 @@ export default function EducationPage() {
         ctaHref="/faqs"
         ctaLabel="Read the FAQs"
       >
-        {/* Start here */}
         <SectionCard
           id="start"
           eyebrow="Start here"
@@ -120,7 +178,21 @@ export default function EducationPage() {
           </div>
         </SectionCard>
 
-        {/* How to play */}
+        <SectionCard
+          id="checklist"
+          eyebrow="New player checklist"
+          title="What to do before you arrive"
+          icon={<ListChecks className="h-5 w-5" aria-hidden />}
+        >
+          <ul className="space-y-2 text-fluid-sm leading-relaxed text-muted-foreground">
+            <li>• <strong className="text-foreground">Book a slot</strong> — signed-in players book in-app; walk-ins are accommodated when possible.</li>
+            <li>• <strong className="text-foreground">Bring your ticket</strong> — the booking UUID (or the ticket text) is what the attendant verifies.</li>
+            <li>• <strong className="text-foreground">Decide how you&apos;ll pay</strong> — M-Pesa, cash, or split (tagged per session).</li>
+            <li>• <strong className="text-foreground">Minors</strong> — under-13s require the guardian physically present at check-in; guardian consent is recorded for every managed player.</li>
+            <li>• <strong className="text-foreground">Check the status page</strong> — the lounge state card shows if the lounge is Open, Closed, Opening soon, or Closing soon.</li>
+          </ul>
+        </SectionCard>
+
         <SectionCard
           id="how-to-play"
           eyebrow="How to play"
@@ -147,7 +219,6 @@ export default function EducationPage() {
           </ol>
         </SectionCard>
 
-        {/* Pricing */}
         <SectionCard
           id="pricing"
           eyebrow="What it costs"
@@ -189,7 +260,6 @@ export default function EducationPage() {
           </div>
         </SectionCard>
 
-        {/* Bookings & sessions */}
         <SectionCard
           id="bookings"
           eyebrow="Booking & sessions"
@@ -220,7 +290,6 @@ export default function EducationPage() {
           </div>
         </SectionCard>
 
-        {/* Tournaments & leaderboard */}
         <SectionCard
           id="tournaments"
           eyebrow="Tournaments & leaderboard"
@@ -257,7 +326,6 @@ export default function EducationPage() {
           </div>
         </SectionCard>
 
-        {/* Managed players */}
         <SectionCard
           id="managed"
           eyebrow="Managed players & minors"
@@ -289,7 +357,6 @@ export default function EducationPage() {
           </div>
         </SectionCard>
 
-        {/* Responsible play */}
         <SectionCard
           id="responsible"
           eyebrow="Responsible play"
@@ -304,7 +371,6 @@ export default function EducationPage() {
           </ul>
         </SectionCard>
 
-        {/* Fair play */}
         <SectionCard
           id="fair-play"
           eyebrow="Fair play"
@@ -318,6 +384,24 @@ export default function EducationPage() {
             <li>• Repeated misconduct may result in suspension or ban — see the <Link href="/legal/terms" className="text-primary hover:underline">Terms of Service</Link>.</li>
           </ul>
         </SectionCard>
+
+        <SectionCard
+          id="glossary"
+          eyebrow="Glossary"
+          title="Lounge terms"
+          icon={<Library className="h-5 w-5" aria-hidden />}
+        >
+          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {GLOSSARY.map((g) => (
+              <div key={g.term} className="rounded-xl border border-border/60 bg-background/50 p-4">
+                <dt className="text-fluid-base font-semibold text-foreground">{g.term}</dt>
+                <dd className="mt-1 text-fluid-sm leading-relaxed text-muted-foreground">{g.def}</dd>
+              </div>
+            ))}
+          </dl>
+        </SectionCard>
+
+        <FaqSection faqs={page.faqs} />
       </PageShell>
     </>
   );
