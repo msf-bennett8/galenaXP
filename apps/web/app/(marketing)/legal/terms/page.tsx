@@ -9,7 +9,8 @@ export const dynamic = 'force-static';
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: 'Terms of Service',
-    description: 'Galena XP Terms of Service — bookings, sessions, payments, conduct and account rules for the pilot lounge.',
+    description:
+      'Galena XP Terms of Service — bookings, sessions, payments, conduct and account rules for the pilot lounge.',
     alternates: { canonical: '/legal/terms' },
     robots: { index: true, follow: true },
   };

@@ -9,7 +9,8 @@ export const dynamic = 'force-static';
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: 'Refund Policy',
-    description: 'Galena XP Refund Policy — eligibility, M-Pesa and cash refund process, disputes and chargebacks.',
+    description:
+      'Galena XP Refund Policy — eligibility, M-Pesa and cash refund process, disputes and chargebacks.',
     alternates: { canonical: '/legal/refund' },
     robots: { index: true, follow: true },
   };

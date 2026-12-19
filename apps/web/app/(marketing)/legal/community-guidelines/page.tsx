@@ -9,7 +9,8 @@ export const dynamic = 'force-static';
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: 'Community Guidelines & Safety',
-    description: 'Galena XP community guidelines — code of conduct, tournament fair play, chat moderation, reporting and enforcement.',
+    description:
+      'Galena XP community guidelines — code of conduct, tournament fair play, chat moderation, reporting and enforcement.',
     alternates: { canonical: '/legal/community-guidelines' },
     robots: { index: true, follow: true },
   };
