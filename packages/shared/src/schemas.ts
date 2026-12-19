@@ -207,6 +207,7 @@ export const contactCategorySchema = z.enum([
   'technical',
   'safety',
   'partnership',
+  'referral',
 ]);
 export type ContactCategory = z.infer<typeof contactCategorySchema>;
 

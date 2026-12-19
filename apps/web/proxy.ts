@@ -38,6 +38,10 @@ const PUBLIC_PATHS = [
   '/bookings',
   '/sessions',
   '/offers',
+  // Support & Legal navbar pages — public.
+  '/refer',
+  '/education',
+  '/faqs',
 ];
 
 export default clerkMiddleware(async (auth, req) => {

@@ -33,6 +33,7 @@ export default async function ContactPage() {
     { key: 'legal', label: t('channels.legal'), email: contact.emails.legal },
     { key: 'refunds', label: t('channels.refunds'), email: contact.emails.refunds },
     { key: 'partnerships', label: t('channels.partnerships'), email: contact.emails.partnerships },
+    { key: 'safeguarding', label: 'Safeguarding', email: contact.emails.safeguarding },
   ];
 
   return (
