@@ -29,6 +29,7 @@ export const CONTACT_CATEGORIES = [
   'safety',
   'partnership',
   'referral',
+  'training',
 ] as const;
 
 /** Contact message lifecycle states. */

@@ -2062,7 +2062,10 @@ export interface operations {
     };
     PlayersController_recent: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description How many recent matches to return (1–50, default 5) */
+                take?: number;
+            };
             header?: never;
             path: {
                 id: string;

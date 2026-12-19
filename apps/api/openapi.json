@@ -282,6 +282,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "take",
+            "required": false,
+            "in": "query",
+            "description": "How many recent matches to return (1–50, default 5)",
+            "schema": {
+              "type": "number"
+            }
           }
         ],
         "responses": {

@@ -64,9 +64,12 @@ export class PlayersController {
   }
 
   @Get(':id/matches')
+  @ApiQuery({ name: 'take', required: false, type: Number, description: 'How many recent matches to return (1–50, default 5)' })
   @ApiResponse({ status: 200, isArray: true })
-  recent(@Param('id') id: string): Promise<unknown[]> {
-    return this.players.recentMatches(id) as unknown as Promise<unknown[]>;
+  recent(@Param('id') id: string, @Query('take') take?: string): Promise<unknown[]> {
+    const parsed = take ? Number(take) : undefined;
+    const limit = parsed && Number.isFinite(parsed) ? Math.max(1, Math.min(50, Math.floor(parsed))) : 5;
+    return this.players.recentMatches(id, limit) as unknown as Promise<unknown[]>;
   }
 
   // ─── Managed players (staff-only) ────────────────────────────────────────

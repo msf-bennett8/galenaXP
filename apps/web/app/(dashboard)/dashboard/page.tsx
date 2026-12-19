@@ -23,7 +23,6 @@ import {
   TenantNavbar,
   Footer,
   Badge,
-  Button,
 } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
@@ -33,7 +32,6 @@ import { JsonLd } from '@/components/marketing/JsonLd';
 import { otherWorkspacePages } from '@/lib/workspace-pages';
 import { createApiClient } from '@/lib/api/client';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
-import { tenantConfig } from '@/lib/tenant.config';
 
 interface LeaderboardEntry {
   id: string;

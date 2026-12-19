@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Bell, Settings, LifeBuoy, ArrowRight, Info } from 'lucide-react';
+import { Bell, ArrowRight } from 'lucide-react';
 import { TenantLayout, TenantNavbar, Footer } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { NotificationsPageClient } from './NotificationsPageClient';

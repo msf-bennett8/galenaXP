@@ -41,6 +41,16 @@ const LEFT_NAV = [
 export default function BookingsPage() {
   const { user } = useCurrentUser();
   const { state, update, clear, loaded } = useDraft('booking-verify', INITIAL_DRAFT);
+
+  // Prefill from ?uuid=&sig= (set by the /scan QR scanner).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const uuid = params.get('uuid');
+    const sig = params.get('sig');
+    if (uuid) update({ uuidV7: uuid });
+    if (sig) update({ signature: sig });
+  }, [update]);
   const [role, setRole] = useState<Role | null>(null);
   const [verified, setVerified] = useState<VerifiedBooking | null>(null);
   const [error, setError] = useState<string | null>(null);
