@@ -53,11 +53,11 @@ export function NotFoundClient() {
         {liveMessage}
       </div>
 
-      <div className="mx-auto flex w-full max-w-[1100px] flex-col items-center px-0 py-10 sm:py-14">
-        {/* The error card */}
+      <div className="flex w-full flex-col gap-8 py-8 sm:py-10">
+        {/* Error card — full width (Rule 7), content centred inside */}
         <section
           aria-labelledby="nf-heading"
-          className="w-full max-w-[640px] rounded-2xl border border-border/60 bg-card/40 p-6 text-center sm:p-10"
+          className="w-full rounded-2xl border border-border/60 bg-card/40 p-6 text-center sm:p-10"
         >
           <p
             aria-hidden
@@ -67,11 +67,11 @@ export function NotFoundClient() {
           </p>
           <h1
             id="nf-heading"
-            className="mt-4 font-display text-fluid-2xl font-bold leading-tight tracking-tight text-foreground"
+            className="mx-auto mt-4 max-w-2xl font-display text-fluid-2xl font-bold leading-tight tracking-tight text-foreground"
           >
             This page wandered off.
           </h1>
-          <p className="mx-auto mt-3 max-w-md text-fluid-sm leading-relaxed text-muted-foreground">
+          <p className="mx-auto mt-3 max-w-2xl text-fluid-sm leading-relaxed text-muted-foreground">
             The link may be broken, or the page may have moved. Pick a destination below, or head
             back the way you came.
           </p>
@@ -102,8 +102,8 @@ export function NotFoundClient() {
             </Link>
           </div>
 
-          {/* Inline search — a plain GET form to /search (works pre-hydration) */}
-          <form action="/search" method="get" role="search" className="mx-auto mt-6 max-w-md">
+          {/* Inline search — plain GET form to /search (works pre-hydration) */}
+          <form action="/search" method="get" role="search" className="mx-auto mt-6 max-w-xl">
             <label htmlFor="nf-search" className="sr-only">Search Galena XP</label>
             <div className="relative">
               <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -129,8 +129,8 @@ export function NotFoundClient() {
           </p>
         </section>
 
-        {/* Role-aware suggestions */}
-        <section aria-labelledby="nf-suggestions" className="mt-8 w-full max-w-[1100px]">
+        {/* Role-aware suggestions — full width grid */}
+        <section aria-labelledby="nf-suggestions" className="w-full">
           <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
             <div className="flex items-center gap-2">
               <Compass className="h-5 w-5 text-primary" aria-hidden />
@@ -151,7 +151,7 @@ export function NotFoundClient() {
               {loading ? 'Loading your shortcuts…' : `${links.length} suggestions`}
             </p>
           </header>
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-6">
             {links.map((l) => (
               <li key={l.href}>
                 <Link
@@ -171,9 +171,9 @@ export function NotFoundClient() {
           </ul>
         </section>
 
-        {/* Need-help line */}
-        <section aria-labelledby="nf-help" className="mt-8 w-full max-w-[1100px]">
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-5">
+        {/* Need-help band — full width */}
+        <section aria-labelledby="nf-help" className="w-full">
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-5 sm:p-6">
             <LifeBuoy className="h-5 w-5 shrink-0 text-primary" aria-hidden />
             <div className="min-w-0 flex-1">
               <h2 id="nf-help" className="text-fluid-base font-semibold text-foreground">
