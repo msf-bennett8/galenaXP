@@ -23,6 +23,8 @@ interface StationCardProps {
   onAction: (stationId: string, action: 'match' | 'hour') => Promise<void>;
 }
 
+const OVERDUE_MINUTES = 180;
+
 export function StationCard({ station, activeSession, onAction }: StationCardProps) {
   const [busy, setBusy] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -43,7 +45,8 @@ export function StationCard({ station, activeSession, onAction }: StationCardPro
 
   const isActive = Boolean(activeSession);
   const startedAt = activeSession?.startTime ? new Date(activeSession.startTime) : null;
-  const elapsed = startedAt ? Math.floor((now - startedAt.getTime()) / 60000) : 0;
+  const elapsed = startedAt ? Math.max(0, Math.floor((now - startedAt.getTime()) / 60000)) : 0;
+  const overdue = isActive && elapsed >= OVERDUE_MINUTES;
 
   const paymentVariant =
     activeSession?.paymentMethod === 'mpesa'
@@ -53,17 +56,17 @@ export function StationCard({ station, activeSession, onAction }: StationCardPro
         : 'split';
 
   return (
-    <Card className="@container flex flex-col h-full bg-[var(--bgSecondary)] border-[var(--border)]">
+    <Card className="@container flex h-full flex-col rounded-xl border-border/60 bg-card/40">
       <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-        <div>
+        <div className="min-w-0">
           <CardTitle className="text-fluid-lg uppercase tracking-wider">{station.name}</CardTitle>
-          <div className="text-pos-caption text-[var(--textMuted)] mt-1">
+          <div className="mt-1 text-fluid-xs text-muted-foreground">
             {isActive ? 'In session' : 'Available'}
           </div>
         </div>
         <div
           aria-hidden
-          className={`h-4 w-4 rounded-full ${
+          className={`h-4 w-4 shrink-0 rounded-full ${
             isActive ? 'bg-[hsl(var(--pos-station-active))]' : 'bg-[hsl(var(--pos-station-idle))]'
           }`}
         />
@@ -71,20 +74,21 @@ export function StationCard({ station, activeSession, onAction }: StationCardPro
 
       <CardContent className="flex-1">
         {isActive && activeSession ? (
-          <div className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-4 @sm:p-3 @md:p-4">
-            {/* Card responds to its OWN width, not the viewport */}
+          <div className="rounded-xl border border-border/60 bg-background/50 p-4 @sm:p-3 @md:p-4">
             <div className="flex flex-col @sm:flex-row @sm:justify-between @sm:items-center gap-1 @sm:gap-3">
-              <span className="text-pos-caption text-[var(--textMuted)] uppercase">Payment</span>
+              <span className="text-fluid-xs uppercase tracking-wider text-muted-foreground">Payment</span>
               <Badge variant={paymentVariant}>{activeSession.paymentMethod}</Badge>
             </div>
-            <div className="flex flex-col @sm:flex-row @sm:justify-between @sm:items-center gap-1 @sm:gap-3 mt-2">
-              <span className="text-pos-caption text-[var(--textMuted)] uppercase">Elapsed</span>
-              <span className="text-pos-body font-bold">{elapsed} min</span>
+            <div className="mt-2 flex flex-col @sm:flex-row @sm:justify-between @sm:items-center gap-1 @sm:gap-3">
+              <span className="text-fluid-xs uppercase tracking-wider text-muted-foreground">Elapsed</span>
+              <span className={`font-mono text-fluid-sm font-bold ${overdue ? 'text-[hsl(var(--pos-variance-negative))]' : 'text-foreground'}`}>
+                {overdue ? 'Overdue' : `${elapsed} min`}
+              </span>
             </div>
           </div>
         ) : (
-          <div className="h-full flex flex-col items-center justify-center py-6 text-[var(--textMuted)]">
-            <span className="text-pos-body italic">Ready to play</span>
+          <div className="flex h-full flex-col items-center justify-center py-6 text-muted-foreground">
+            <span className="text-fluid-sm italic">Ready to play</span>
           </div>
         )}
       </CardContent>
