@@ -42,6 +42,8 @@ const PUBLIC_PATHS = [
   '/refer',
   '/education',
   '/faqs',
+  // Site search — public (role-filtering happens client-side).
+  '/search',
 ];
 
 export default clerkMiddleware(async (auth, req) => {
