@@ -139,6 +139,47 @@ const NAV_CARDS: Array<{ href: string; label: string; desc: string; icon: React.
   { href: '/wallet', label: 'Wallet', desc: 'Payments & loyalty', icon: Wallet, roles: ['admin', 'superadmin'] },
 ];
 
+/** Clean section frame — mirrors the image-2 SectionCard look (rounded-2xl / border-border/60 / bg-card/40). */
+function Panel({
+  title,
+  eyebrow,
+  description,
+  actions,
+  children,
+  className = '',
+}: {
+  title?: string;
+  eyebrow?: string;
+  description?: string;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={`w-full rounded-2xl border border-border/60 bg-card/40 p-5 sm:p-6 ${className}`}>
+      {(eyebrow || title || description || actions) && (
+        <header className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-border/60 pb-4">
+          <div className="min-w-0">
+            {eyebrow && (
+              <p className="text-fluid-xs font-semibold uppercase tracking-[0.2em] text-primary">{eyebrow}</p>
+            )}
+            {title && (
+              <h2 className="mt-1 font-display text-fluid-xl font-bold leading-tight tracking-tight text-foreground">
+                {title}
+              </h2>
+            )}
+            {description && (
+              <p className="mt-2 max-w-2xl text-fluid-sm leading-relaxed text-muted-foreground">{description}</p>
+            )}
+          </div>
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        </header>
+      )}
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
 export default function OperatorPage() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -354,14 +395,19 @@ export default function OperatorPage() {
 
   const lastHandoff = handoffs[0] ?? null;
   const openPresets = presets.filter((p) => p.active);
+  const activeStationCount = Object.values(activeStations).filter(Boolean).length;
 
   return (
     <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
-      <div className="space-y-6 h-full flex flex-col">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h1 className="text-pos-display font-bold uppercase tracking-tight">Operator</h1>
-            <p className="text-pos-body text-[var(--textSecondary)]">
+      <div className="space-y-5 h-full flex flex-col">
+        {/* Hero — same header, clean tokens (image-2 look) */}
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border/60 pb-5">
+          <div className="min-w-0 space-y-1">
+            <p className="text-fluid-xs font-semibold uppercase tracking-[0.2em] text-primary">Admin</p>
+            <h1 className="font-display text-fluid-2xl font-bold uppercase leading-tight tracking-tight text-foreground">
+              Operator
+            </h1>
+            <p className="max-w-2xl text-fluid-sm leading-relaxed text-muted-foreground">
               Staff home — live status, quick actions, role-scoped notes, handoff and managed players.
             </p>
           </div>
@@ -382,12 +428,12 @@ export default function OperatorPage() {
           </div>
         </header>
 
-        {/* Live control strip */}
+        {/* Live control strip — 6 cards (layout unchanged) */}
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+          <Card className="rounded-xl border-border/60 bg-card/40">
             <CardContent className="p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Lounge</span>
+                <span className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Lounge</span>
                 {lounge ? <Badge variant={LOUNGE_TONE[lounge.state] ?? 'default'}>{LOUNGE_LABEL[lounge.state] ?? lounge.state}</Badge> : <Badge variant="muted">…</Badge>}
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -398,28 +444,26 @@ export default function OperatorPage() {
                     variant={lounge?.state === s ? 'primary' : 'outline'}
                     disabled={!canToggleLounge || busyLounge}
                     onClick={() => void setLoungeState(s)}
-                    className="min-h-[44px] text-fluid-xs"
+                    className="min-h-[40px] text-fluid-xs"
                   >
                     {LOUNGE_LABEL[s]}
                   </Button>
                 ))}
               </div>
               {lounge?.updatedAt ? (
-                <p className="text-pos-caption text-[var(--textMuted)]">
-                  Updated {relativeTime(lounge.updatedAt)}
-                </p>
+                <p className="text-fluid-xs text-muted-foreground">Updated {relativeTime(lounge.updatedAt)}</p>
               ) : null}
               {canToggleLounge ? (
-                <div className="space-y-1.5 border-t border-[var(--border)] pt-2">
+                <div className="space-y-1.5 border-t border-border/60 pt-2">
                   <label htmlFor="lounge-message" className="sr-only">Lounge message</label>
                   <input
                     id="lounge-message"
                     type="text"
                     value={loungeMessage}
                     onChange={(e) => setLoungeMessage(e.target.value)}
-                    placeholder="Optional message — e.g. Opens in 15 min"
+                    placeholder="Optional message"
                     maxLength={200}
-                    className="w-full rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-2 py-1.5 text-pos-caption"
+                    className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-fluid-xs text-foreground"
                     disabled={busyLounge}
                   />
                   <Button
@@ -436,12 +480,12 @@ export default function OperatorPage() {
             </CardContent>
           </Card>
 
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+          <Card className="rounded-xl border-border/60 bg-card/40">
             <CardContent className="p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Checklists today</span>
+                <span className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Checklists today</span>
               </div>
-              <div className="space-y-1 text-pos-body">
+              <div className="space-y-1 text-fluid-sm">
                 <div className="flex items-center gap-2">
                   <Sun className="h-4 w-4 text-primary" aria-hidden />
                   <span>
@@ -469,20 +513,20 @@ export default function OperatorPage() {
             </CardContent>
           </Card>
 
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+          <Card className="rounded-xl border-border/60 bg-card/40">
             <CardContent className="p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Pricing presets</span>
+                <span className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Pricing presets</span>
                 <Badge variant="muted">{openPresets.length} active</Badge>
               </div>
-              <ul className="space-y-1 text-fluid-xs text-[var(--textSecondary)]">
+              <ul className="space-y-1 text-fluid-xs text-muted-foreground">
                 {openPresets.slice(0, 3).map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-2">
                     <span className="truncate">{p.name}</span>
-                    <span className="font-mono">KSh {(p.price / 100).toFixed(0)}</span>
+                    <span className="font-mono text-foreground">KSh {(p.price / 100).toFixed(0)}</span>
                   </li>
                 ))}
-                {openPresets.length === 0 ? <li className="italic text-[var(--textMuted)]">No active presets.</li> : null}
+                {openPresets.length === 0 ? <li className="italic">No active presets.</li> : null}
               </ul>
               <Link href="/offers" className="inline-flex items-center gap-1 text-fluid-xs font-medium text-primary hover:underline">
                 Manage pricing <ArrowRight className="h-3 w-3" aria-hidden />
@@ -490,19 +534,19 @@ export default function OperatorPage() {
             </CardContent>
           </Card>
 
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+          <Card className="rounded-xl border-border/60 bg-card/40">
             <CardContent className="p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Upcoming events</span>
+                <span className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Upcoming events</span>
               </div>
-              <ul className="space-y-1 text-fluid-xs text-[var(--textSecondary)]">
+              <ul className="space-y-1 text-fluid-xs text-muted-foreground">
                 {upcoming.slice(0, 3).map((t) => (
                   <li key={t.id} className="flex items-center justify-between gap-2">
                     <span className="truncate">{t.name}</span>
-                    <span className="font-mono">{new Date(t.date).toLocaleDateString()}</span>
+                    <span className="font-mono text-foreground">{new Date(t.date).toLocaleDateString()}</span>
                   </li>
                 ))}
-                {upcoming.length === 0 ? <li className="italic text-[var(--textMuted)]">No upcoming events.</li> : null}
+                {upcoming.length === 0 ? <li className="italic">No upcoming events.</li> : null}
               </ul>
               <Link href="/tournaments" className="inline-flex items-center gap-1 text-fluid-xs font-medium text-primary hover:underline">
                 Tournaments <ArrowRight className="h-3 w-3" aria-hidden />
@@ -510,18 +554,18 @@ export default function OperatorPage() {
             </CardContent>
           </Card>
 
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+          <Card className="rounded-xl border-border/60 bg-card/40">
             <CardContent className="p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Today&apos;s total</span>
+                <span className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Today&apos;s total</span>
                 <Badge variant="muted">{today?.count ?? 0} payments</Badge>
               </div>
-              <div className="font-display text-fluid-xl font-bold text-[var(--textPrimary)]">
+              <div className="font-display text-fluid-xl font-bold text-foreground">
                 KSh {today ? (today.totalCents / 100).toFixed(0) : '0'}
               </div>
-              <ul className="space-y-0.5 text-pos-caption text-[var(--textSecondary)]">
-                <li className="flex justify-between"><span>M-Pesa</span><span className="font-mono">KSh {today ? (today.mpesaCents / 100).toFixed(0) : '0'}</span></li>
-                <li className="flex justify-between"><span>Cash</span><span className="font-mono">KSh {today ? (today.cashCents / 100).toFixed(0) : '0'}</span></li>
+              <ul className="space-y-0.5 text-fluid-xs text-muted-foreground">
+                <li className="flex justify-between"><span>M-Pesa</span><span className="font-mono text-foreground">KSh {today ? (today.mpesaCents / 100).toFixed(0) : '0'}</span></li>
+                <li className="flex justify-between"><span>Cash</span><span className="font-mono text-foreground">KSh {today ? (today.cashCents / 100).toFixed(0) : '0'}</span></li>
               </ul>
               <Link href="/ledger" className="inline-flex items-center gap-1 text-fluid-xs font-medium text-primary hover:underline">
                 Open ledger <ArrowRight className="h-3 w-3" aria-hidden />
@@ -529,21 +573,21 @@ export default function OperatorPage() {
             </CardContent>
           </Card>
 
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+          <Card className="rounded-xl border-border/60 bg-card/40">
             <CardContent className="p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Stations</span>
-                <Badge variant={Object.values(activeStations).filter(Boolean).length > 0 ? 'success' : 'muted'}>
-                  {Object.values(activeStations).filter(Boolean).length}/{STATION_IDS.length} active
+                <span className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Stations</span>
+                <Badge variant={activeStationCount > 0 ? 'success' : 'muted'}>
+                  {activeStationCount}/{STATION_IDS.length} active
                 </Badge>
               </div>
-              <ul className="space-y-1 text-pos-caption text-[var(--textSecondary)]">
+              <ul className="space-y-1 text-fluid-xs text-muted-foreground">
                 {STATION_IDS.map((s) => {
                   const a = activeStations[s.id];
                   return (
                     <li key={s.id} className="flex items-center justify-between gap-2">
                       <span className="truncate">{s.name}</span>
-                      <span className={a ? 'text-[hsl(var(--pos-station-active))]' : 'text-[var(--textMuted)]'}>
+                      <span className={a ? 'text-[hsl(var(--pos-station-active))]' : 'text-muted-foreground'}>
                         {a ? 'In session' : 'Idle'}
                       </span>
                     </li>
@@ -557,12 +601,12 @@ export default function OperatorPage() {
           </Card>
         </section>
 
-        {/* On-duty card (preserved) */}
-        <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
+        {/* On-duty bar (preserved — same layout) */}
+        <Card className="rounded-2xl border-border/60 bg-card/40">
           <CardContent className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between p-4">
             <div className="space-y-1">
-              <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">On Duty</div>
-              <div className="text-pos-body font-semibold">
+              <div className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">On Duty</div>
+              <div className="text-fluid-sm font-semibold">
                 {me ? (
                   <span className="flex items-center gap-2">
                     {me.username ?? me.email ?? me.userId}
@@ -572,26 +616,26 @@ export default function OperatorPage() {
               </div>
             </div>
             <div className="space-y-1 sm:text-right">
-              <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Last Handoff</div>
-              <div className="text-pos-body">
+              <div className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Last Handoff</div>
+              <div className="text-fluid-sm">
                 {lastHandoff ? (
                   <>
-                    <span className="font-mono">{new Date(lastHandoff.shiftDate).toLocaleString()}</span>
-                    <span className="ml-2 text-[var(--textMuted)]">({relativeTime(lastHandoff.shiftDate)})</span>
+                    <span className="font-mono text-foreground">{new Date(lastHandoff.shiftDate).toLocaleString()}</span>
+                    <span className="ml-2 text-muted-foreground">({relativeTime(lastHandoff.shiftDate)})</span>
                   </>
-                ) : <span className="text-[var(--textMuted)] italic">None yet</span>}
+                ) : <span className="text-muted-foreground italic">None yet</span>}
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Navigation cards */}
+        {/* Navigation cards — same 14, clean cards */}
         <section aria-label="Quick navigation" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {visibleCards.map((c) => (
             <Link
               key={c.href}
               href={c.href}
-              className="group flex flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--bgSecondary)] p-4 transition-colors hover:border-primary/50 hover:bg-[var(--bgTertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group flex flex-col gap-2 rounded-xl border border-border/60 bg-card/40 p-4 transition-colors hover:border-primary/50 hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary">
                 <c.icon className="h-4 w-4" aria-hidden />
@@ -603,19 +647,20 @@ export default function OperatorPage() {
         </section>
 
         {error && (
-          <div role="alert" className="rounded border border-[var(--danger)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--danger)]">{error}</div>
+          <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">
+            {error}
+          </div>
         )}
         {queued && (
-          <div role="status" className="rounded border border-[var(--warning)] bg-[var(--bgSecondary)] px-4 py-3 text-pos-body text-[var(--warning)]">
+          <div role="status" className="rounded-md border border-[hsl(var(--pos-station-maintenance))]/50 bg-[hsl(var(--pos-station-maintenance))]/10 px-4 py-3 text-fluid-sm text-[hsl(var(--pos-station-maintenance))]">
             Offline — saved locally. Will sync when online.
           </div>
         )}
 
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 3xl:max-w-[1600px] mx-auto w-full">
-          {/* Handoff card — preserved verbatim */}
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex flex-col">
-            <CardHeader><CardTitle className="text-fluid-lg">Shift Handoff</CardTitle></CardHeader>
-            <CardContent className="space-y-3 flex-1">
+        {/* Handoff + notes — same two-column grid, same content, clean frames */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1">
+          <Panel title="Shift Handoff" eyebrow="Handoff" className="flex flex-col">
+            <div className="space-y-3 flex-1">
               <label htmlFor="handoff-content" className="sr-only">Handoff note</label>
               <textarea
                 id="handoff-content"
@@ -624,53 +669,70 @@ export default function OperatorPage() {
                 rows={4}
                 autoCapitalize="sentences"
                 placeholder="Rain 4–6 PM, slow traffic. Customer Brian owes KSh 50."
-                className="w-full min-h-[120px] rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body text-[var(--textPrimary)] placeholder:text-[var(--textMuted)] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2"
+                className="w-full min-h-[120px] rounded-md border border-input bg-background px-3 py-2 text-fluid-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 disabled={busyHandoff || !handoffDraft.loaded}
               />
-              <Button variant="outline" size="lg" onClick={addHandoff} loading={busyHandoff} disabled={!handoffDraft.state.content.trim() || !handoffDraft.loaded} className="w-full border-primary/50 text-primary hover:bg-primary/10">
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={addHandoff}
+                loading={busyHandoff}
+                disabled={!handoffDraft.state.content.trim() || !handoffDraft.loaded}
+                className="w-full border-primary/50 text-primary hover:bg-primary/10"
+              >
                 Save Handoff
               </Button>
               <div>
-                <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)] mb-2">Recent Handoffs</div>
-                <ul className="space-y-2 flex-1 overflow-y-auto">
+                <div className="mb-2 text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Recent Handoffs</div>
+                <ul className="space-y-2">
                   {handoffs.length === 0 && (
-                    <li className="text-pos-caption text-[var(--textMuted)] italic">No handoffs yet.</li>
+                    <li className="rounded-md border border-dashed border-border/60 bg-background/40 px-3 py-4 text-fluid-xs italic text-muted-foreground">
+                      No handoffs yet.
+                    </li>
                   )}
                   {handoffs.map((h) => {
                     const isMine = me?.userId === h.attendantId;
                     return (
-                      <li key={h.id} className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1">
+                      <li key={h.id} className="rounded-md border border-border/60 bg-background/50 p-3 space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="text-pos-caption text-[var(--textMuted)]">{new Date(h.shiftDate).toLocaleString()}</div>
+                          <div className="text-fluid-xs text-muted-foreground">{new Date(h.shiftDate).toLocaleString()}</div>
                           <Badge variant={isMine ? 'mpesa' : 'muted'}>{isMine ? 'You' : 'Attendant'}</Badge>
                         </div>
-                        <div className="text-pos-body whitespace-pre-wrap">{h.content}</div>
+                        <div className="text-fluid-sm whitespace-pre-wrap text-foreground">{h.content}</div>
                         <div className="flex justify-end">
-                          <Button variant="ghost" size="sm" onClick={() => void copyToClipboard(h.content)} aria-label="Copy handoff to clipboard">Copy</Button>
+                          <Button variant="ghost" size="sm" onClick={() => void copyToClipboard(h.content)} aria-label="Copy handoff to clipboard">
+                            Copy
+                          </Button>
                         </div>
                       </li>
                     );
                   })}
                 </ul>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </Panel>
 
-          {/* Role-scoped notes — preserved verbatim */}
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)] flex flex-col">
-            <CardHeader><CardTitle className="text-fluid-lg">Role-Scoped Notes</CardTitle></CardHeader>
+          <Panel title="Role-Scoped Notes" eyebrow="Notes" className="flex flex-col">
             {canWriteNotes && (
-              <div role="tablist" aria-label="Note scope" className="flex flex-wrap gap-2 px-4 pb-3 border-b border-[var(--border)]">
+              <div role="tablist" aria-label="Note scope" className="mb-3 flex flex-wrap gap-2">
                 {availableScopes.map((s) => (
-                  <Button key={s.value} role="tab" aria-selected={effectiveScope === s.value} variant={effectiveScope === s.value ? 'primary' : 'outline'} size="sm" onClick={() => setActiveScope(s.value)}>
+                  <Button
+                    key={s.value}
+                    role="tab"
+                    aria-selected={effectiveScope === s.value}
+                    variant={effectiveScope === s.value ? 'primary' : 'outline'}
+                    size="sm"
+                    onClick={() => setActiveScope(s.value)}
+                    className="min-h-[40px]"
+                  >
                     {s.label}
                   </Button>
                 ))}
               </div>
             )}
-            <CardContent className="space-y-3 flex-1">
+            <div className="space-y-3 flex-1">
               {!canWriteNotes && (
-                <div className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-caption text-[var(--textMuted)]">
+                <div className="rounded-md border border-border/60 bg-background/50 px-3 py-2 text-fluid-xs text-muted-foreground">
                   Notes are restricted to admin and superadmin roles.
                 </div>
               )}
@@ -684,71 +746,82 @@ export default function OperatorPage() {
                     rows={4}
                     autoCapitalize="sentences"
                     placeholder={effectiveScope === 'superadmin-private' ? 'Your eyes only: supplier contacts, payback targets, savings goals…' : effectiveScope === 'admin-private' ? 'Your eyes only: shift plans, targets, reminders…' : 'Visible to admins and superadmins…'}
-                    className="w-full min-h-[120px] rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body text-[var(--textPrimary)] placeholder:text-[var(--textMuted)] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2"
+                    className="w-full min-h-[120px] rounded-md border border-input bg-background px-3 py-2 text-fluid-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     disabled={busyNote || !noteDraft.loaded}
                   />
-                  <Button variant="outline" size="lg" onClick={addNote} loading={busyNote} disabled={!noteDraft.state.content.trim() || !noteDraft.loaded} className="w-full border-primary/50 text-primary hover:bg-primary/10">
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    onClick={addNote}
+                    loading={busyNote}
+                    disabled={!noteDraft.state.content.trim() || !noteDraft.loaded}
+                    className="w-full border-primary/50 text-primary hover:bg-primary/10"
+                  >
                     Save to {effectiveScope}
                   </Button>
                 </>
               )}
               <div>
-                <div className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)] mb-2">{effectiveScope} · {visibleNotes.length} note{visibleNotes.length === 1 ? '' : 's'}</div>
-                <ul className="space-y-2 flex-1 overflow-y-auto">
+                <div className="mb-2 text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {effectiveScope} · {visibleNotes.length} note{visibleNotes.length === 1 ? '' : 's'}
+                </div>
+                <ul className="space-y-2">
                   {visibleNotes.length === 0 && (
-                    <li className="text-pos-caption text-[var(--textMuted)] italic">No notes in this scope yet.</li>
+                    <li className="rounded-md border border-dashed border-border/60 bg-background/40 px-3 py-4 text-fluid-xs italic text-muted-foreground">
+                      No notes in this scope yet.
+                    </li>
                   )}
                   {visibleNotes.map((n) => {
                     const isMine = n.authorId === me?.userId;
                     return (
-                      <li key={n.id} className="rounded border border-[var(--border)] bg-[var(--bgTertiary)] p-3 space-y-1">
+                      <li key={n.id} className="rounded-md border border-border/60 bg-background/50 p-3 space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="text-pos-caption text-[var(--textMuted)]">{new Date(n.createdAt).toLocaleString()}</div>
+                          <div className="text-fluid-xs text-muted-foreground">{new Date(n.createdAt).toLocaleString()}</div>
                           <div className="flex items-center gap-2">
                             <Badge variant="default">{n.roleScope}</Badge>
                             {isMine && (
-                              <Button variant="ghost" size="sm" onClick={() => void deleteNote(n.id)} aria-label="Delete note" disabled={busyNote}>Delete</Button>
+                              <Button variant="ghost" size="sm" onClick={() => void deleteNote(n.id)} aria-label="Delete note" disabled={busyNote}>
+                                Delete
+                              </Button>
                             )}
                           </div>
                         </div>
-                        <div className="text-pos-body whitespace-pre-wrap">{n.content}</div>
+                        <div className="text-fluid-sm whitespace-pre-wrap text-foreground">{n.content}</div>
                       </li>
                     );
                   })}
                 </ul>
               </div>
-            </CardContent>
-            <CardFooter className="pt-0">
-              <div className="text-pos-caption text-[var(--textMuted)]">Private notes are visible only to you. Public notes are visible to admins and superadmins.</div>
-            </CardFooter>
-          </Card>
+            </div>
+            <p className="mt-4 text-fluid-xs text-muted-foreground">
+              Private notes are visible only to you. Public notes are visible to admins and superadmins.
+            </p>
+          </Panel>
         </section>
 
-        {/* Users — managed players (preserved + reset PIN now via modal) */}
+        {/* Managed players — same layout, clean frame */}
         {canManagePlayers ? (
-          <Card className="bg-[var(--bgSecondary)] border-[var(--border)]">
-            <CardHeader className="flex-row items-start justify-between gap-3">
-              <div>
-                <CardTitle className="text-fluid-lg">Users — managed players</CardTitle>
-                <p className="text-pos-caption text-[var(--textMuted)] mt-1">
-                  Accounts created by staff for walk-in players (no email, no Clerk). PIN is {PLAYER_PIN_LENGTH} digits — share it with the player at the counter.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
+          <Panel
+            title="Users — managed players"
+            eyebrow="Managed players"
+            description={`Accounts created by staff for walk-in players (no email, no Clerk). PIN is ${PLAYER_PIN_LENGTH} digits — share it with the player at the counter.`}
+            actions={
+              <>
                 <Button variant="outline" size="sm" onClick={() => void load()} className="min-h-[44px]">
                   <RefreshCw className="h-4 w-4" aria-hidden /> Refresh
                 </Button>
                 <Link
                   href="/users"
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-[var(--border)] px-3 text-fluid-xs font-medium text-foreground hover:bg-[var(--bgTertiary)]"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Open Users <ArrowRight className="h-3 w-3" aria-hidden />
                 </Link>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
+              </>
+            }
+          >
+            <div className="space-y-3">
               {lastCreated ? (
-                <div role="status" className="rounded-md border border-success/40 bg-success/10 px-3 py-2 text-fluid-xs text-foreground">
+                <div role="status" className="rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-fluid-xs text-foreground">
                   Created <span className="font-semibold">{lastCreated}</span>.{' '}
                   <button
                     type="button"
@@ -768,23 +841,23 @@ export default function OperatorPage() {
                   value={managedQuery}
                   onChange={(e) => setManagedQuery(e.target.value)}
                   placeholder="Search username…"
-                  className="flex-1 min-w-[200px] rounded border border-[var(--input)] bg-[var(--bgTertiary)] px-3 py-2 text-pos-body"
+                  className="flex-1 min-w-[200px] rounded-md border border-input bg-background px-3 py-2 text-fluid-sm"
                 />
                 <Badge variant="muted">{managed.length} player{managed.length === 1 ? '' : 's'}</Badge>
               </div>
 
-              <ul className="divide-y divide-[var(--border)] rounded border border-[var(--border)]">
+              <ul className="divide-y divide-border/60 rounded-md border border-border/60">
                 {managed.length === 0 && (
-                  <li className="px-3 py-4 text-pos-caption text-[var(--textMuted)] italic">No managed players yet.</li>
+                  <li className="px-3 py-4 text-fluid-xs italic text-muted-foreground">No managed players yet.</li>
                 )}
                 {managed.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                     <div className="min-w-0">
-                      <div className="text-pos-body font-semibold text-[var(--textPrimary)] truncate">
+                      <div className="text-fluid-sm font-semibold text-foreground truncate">
                         {p.username}
                         {p.isMinor ? <Badge variant="muted" className="ms-2">Minor</Badge> : null}
                       </div>
-                      <div className="text-pos-caption text-[var(--textMuted)]">
+                      <div className="text-fluid-xs text-muted-foreground">
                         Guardian: {p.guardianName ?? '—'} · {p.guardianPhone ?? '—'}
                         {p.consentGivenAt ? <> · consent {new Date(p.consentGivenAt).toLocaleDateString()}</> : null}
                       </div>
@@ -794,21 +867,22 @@ export default function OperatorPage() {
                         <KeyRound className="h-4 w-4" aria-hidden /> Reset PIN
                       </Button>
                       {canDeletePlayers ? (
-                        <Button variant="destructive" size="sm" onClick={() => void deleteManaged(p.id)} disabled={busyManaged} className="min-h-[44px]">Deactivate</Button>
+                        <Button variant="destructive" size="sm" onClick={() => void deleteManaged(p.id)} disabled={busyManaged} className="min-h-[44px]">
+                          Deactivate
+                        </Button>
                       ) : null}
                     </div>
                   </li>
                 ))}
               </ul>
 
-              {/* Recent users list (last ~10) */}
               {recentUsers.length > 0 ? (
                 <div className="space-y-1">
-                  <h3 className="text-pos-caption uppercase tracking-wider text-[var(--textMuted)]">Recent users</h3>
-                  <ul className="divide-y divide-[var(--border)] rounded border border-[var(--border)]">
+                  <h3 className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Recent users</h3>
+                  <ul className="divide-y divide-border/60 rounded-md border border-border/60">
                     {recentUsers.slice(0, 10).map((p) => (
-                      <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-2 text-pos-body">
-                        <span className="min-w-0 truncate font-semibold text-[var(--textPrimary)]">{p.username}</span>
+                      <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-2 text-fluid-sm">
+                        <span className="min-w-0 truncate font-semibold text-foreground">{p.username}</span>
                         <Link
                           href={`/users?q=${encodeURIComponent(p.username)}`}
                           className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline"
@@ -820,12 +894,11 @@ export default function OperatorPage() {
                   </ul>
                 </div>
               ) : null}
-            </CardContent>
-          </Card>
+            </div>
+          </Panel>
         ) : null}
       </div>
 
-      {/* Create managed player modal */}
       <CreateManagedPlayerModal
         open={createUserOpen}
         onClose={() => setCreateUserOpen(false)}
@@ -836,7 +909,6 @@ export default function OperatorPage() {
         }}
       />
 
-      {/* Reset PIN modal (replaces window.prompt) */}
       {pinModal ? (
         <UserActionModal
           mode="pin"
@@ -849,7 +921,6 @@ export default function OperatorPage() {
         />
       ) : null}
 
-      {/* Create team modal */}
       {createTeamOpen ? (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Create team">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setCreateTeamOpen(false)} />
@@ -883,7 +954,6 @@ export default function OperatorPage() {
           </div>
         </div>
       ) : null}
-
     </TenantLayout>
   );
 }
