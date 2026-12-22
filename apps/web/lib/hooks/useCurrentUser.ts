@@ -8,6 +8,7 @@ export type CurrentUser = {
   role: 'player' | 'attendant' | 'admin' | 'superadmin';
   email?: string;
   username?: string;
+  impersonatingSuper?: boolean;
 };
 
 export type CurrentUserStatus = 'loading' | 'authenticated' | 'anonymous' | 'error';
@@ -40,7 +41,11 @@ export function useCurrentUser(): {
           setError('Could not resolve your session.');
           return;
         }
-        if (data && 'role' in data && 'userId' in data) {
+        if (
+          data &&
+          typeof (data as { role?: unknown }).role === 'string' &&
+          typeof (data as { userId?: unknown }).userId === 'string'
+        ) {
           const u = data as CurrentUser;
           setUser({ ...u, id: u.userId });
           setStatus('authenticated');

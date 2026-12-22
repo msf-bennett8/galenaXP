@@ -1352,6 +1352,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AuthUserDto: {
+            userId: string;
+            tenantId: string;
+            /** @enum {string} */
+            role: "player" | "attendant" | "admin" | "superadmin";
+            email?: string;
+            username?: string;
+        };
+        SessionMeDto: {
+            userId: string;
+            /** @enum {string} */
+            role: "player" | "attendant" | "admin" | "superadmin";
+            email?: string;
+            username?: string;
+            impersonatingSuper: boolean;
+        };
         CreatePlayerBody: {
             clerkUserId: string;
             /** Format: email */
@@ -2022,11 +2038,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AuthUserDto"];
+                };
             };
         };
     };
@@ -2039,11 +2057,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SessionMeDto"];
+                };
             };
         };
     };

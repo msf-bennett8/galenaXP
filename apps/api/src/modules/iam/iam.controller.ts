@@ -1,4 +1,6 @@
 import { Body, Controller, Post, UseGuards, Req } from '@nestjs/common';
+import { ApiOkResponse } from '@nestjs/swagger';
+import { AuthUserDto, SessionMeDto } from './iam.dto';
 import { z } from 'zod';
 import { IamService, PlayerRequiresClerkError } from './iam.service';
 import { AdminJwtGuard } from './admin-jwt.guard';
@@ -75,12 +77,14 @@ export class IamController {
   @Post('admin/me')
   @UseGuards(AdminJwtGuard, RolesGuard)
   @RequireRoles('admin', 'superadmin')
+  @ApiOkResponse({ type: AuthUserDto })
   me(@CurrentUser() user: AuthUser) {
     return user;
   }
 
   @Post('me')
   @UseGuards(AdminJwtGuard)
+  @ApiOkResponse({ type: SessionMeDto })
   async anyAuthenticated(
     @CurrentUser() user: AuthUser,
     @Req() req: { cookies?: Record<string, string> },
@@ -103,6 +107,12 @@ export class IamController {
       username = staffRow?.username ?? username;
     }
 
-    return { role: user.role, email: user.email, username, impersonatingSuper };
+    return {
+      userId: user.userId,
+      role: user.role,
+      email: user.email,
+      username,
+      impersonatingSuper,
+    };
   }
 }

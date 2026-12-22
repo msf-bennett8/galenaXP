@@ -72,8 +72,15 @@
         "operationId": "IamController_me",
         "parameters": [],
         "responses": {
-          "201": {
-            "description": ""
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUserDto"
+                }
+              }
+            }
           }
         }
       }
@@ -83,8 +90,15 @@
         "operationId": "IamController_anyAuthenticated",
         "parameters": [],
         "responses": {
-          "201": {
-            "description": ""
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionMeDto"
+                }
+              }
+            }
           }
         }
       }
@@ -3133,6 +3147,68 @@
       }
     },
     "schemas": {
+      "AuthUserDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "player",
+              "attendant",
+              "admin",
+              "superadmin"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "tenantId",
+          "role"
+        ]
+      },
+      "SessionMeDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "player",
+              "attendant",
+              "admin",
+              "superadmin"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "impersonatingSuper": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "userId",
+          "role",
+          "impersonatingSuper"
+        ]
+      },
       "CreatePlayerBody": {
         "type": "object",
         "properties": {

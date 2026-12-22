@@ -141,13 +141,17 @@ export function TenantNavbar() {
           return;
         }
         const json = (await res.json()) as {
+          userId?: string;
           role?: Role;
           email?: string;
           username?: string;
           impersonatingSuper?: boolean;
         };
         if (active) {
-          if (json.role) {
+          // Same strict contract as `useCurrentUser()`: a session is only
+          // "authenticated" when the API returns both `userId` and `role`.
+          // This keeps the nav panel and every page gate on one identity.
+          if (json.role && typeof json.userId === 'string') {
             setRole(json.role);
             setAuthStatus('authenticated');
           } else {

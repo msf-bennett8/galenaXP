@@ -1,4 +1,5 @@
 import { prisma } from '@galena-xp/database';
+import { IamController } from '../src/modules/iam/iam.controller';
 import { AdminJwtGuard } from '../src/modules/iam/admin-jwt.guard';
 import { IamService } from '../src/modules/iam/iam.service';
 import { BookingsController } from '../src/modules/bookings/bookings.controller';
@@ -64,5 +65,36 @@ describe('booking ownership', () => {
       /only book for themselves/,
     );
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/v1/iam/me', () => {
+  it('returns userId alongside role for an authenticated staff session', async () => {
+    const controller = new IamController({} as never);
+    findStaff.mockResolvedValue({ username: 'attendant1' });
+    const user = {
+      userId: 's1',
+      tenantId: 't1',
+      role: 'attendant' as const,
+      email: 'a@b.c',
+    };
+    const res = await controller.anyAuthenticated(user, {});
+    expect(typeof res.userId).toBe('string');
+    expect(res.userId).toBe('s1');
+    expect(res.role).toBe('attendant');
+  });
+
+  it('reports impersonatingSuper=true for a superadmin session', async () => {
+    const controller = new IamController({} as never);
+    const user = {
+      userId: 's1',
+      tenantId: 't1',
+      role: 'superadmin' as const,
+      email: 'a@b.c',
+    };
+    const res = await controller.anyAuthenticated(user, {});
+    expect(res.userId).toBe('s1');
+    expect(res.role).toBe('superadmin');
+    expect(res.impersonatingSuper).toBe(true);
   });
 });
