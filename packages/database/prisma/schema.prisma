@@ -82,6 +82,8 @@ model Tenant {
   teamJoinRequests TeamJoinRequest[]
   tournamentTeamEntries TournamentTeamEntry[]
   loungeStatus   LoungeStatus?
+  contactMessages ContactMessage[]
+  ideas          Idea[]
 
   @@map("tenants")
 }

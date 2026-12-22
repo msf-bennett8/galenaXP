@@ -1,17 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
   Gamepad2,
   Receipt,
   AlertTriangle,
-  CheckCircle2,
   Clock,
   Sun,
   Moon,
-  Info,
   ArrowRight,
   RefreshCw,
 } from 'lucide-react';
@@ -184,6 +182,40 @@ export default function StatusBoardPage() {
                   );
                 })}
               </ul>
+            </SectionCard>
+
+            <SectionCard id="checklists" eyebrow="Checklists" title="Today's checklists" icon={<Sun className="h-5 w-5" aria-hidden />}>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-border/60 bg-background/50 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-1.5 text-fluid-sm font-semibold text-foreground">
+                      <Sun className="h-4 w-4 text-primary" aria-hidden /> Opening
+                    </h3>
+                    {checklist?.opening ? <Badge variant="success">Submitted</Badge> : <Badge variant="warning">Pending</Badge>}
+                  </div>
+                  <p className="mt-1 text-fluid-xs text-muted-foreground">
+                    {checklist?.opening ? `${checklist.openingItemsDone}/${checklist.openingItemsTotal} steps done` : 'Not started'}
+                    {checklist?.opening ? ` · ${new Date(checklist.opening.completedAt).toLocaleTimeString()}` : ''}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border/60 bg-background/50 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-1.5 text-fluid-sm font-semibold text-foreground">
+                      <Moon className="h-4 w-4 text-primary" aria-hidden /> Closing
+                    </h3>
+                    {checklist?.closing ? <Badge variant="success">Submitted</Badge> : <Badge variant="warning">Pending</Badge>}
+                  </div>
+                  <p className="mt-1 text-fluid-xs text-muted-foreground">
+                    {checklist?.closing ? `${checklist.closingItemsDone}/${checklist.closingItemsTotal} steps done` : 'Not started'}
+                    {checklist?.closing ? ` · ${new Date(checklist.closing.completedAt).toLocaleTimeString()}` : ''}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4">
+                <Link href="/checklists" className="inline-flex min-h-[44px] items-center gap-2 text-fluid-xs font-semibold text-primary hover:underline">
+                  Open checklists <ArrowRight className="h-3 w-3" aria-hidden />
+                </Link>
+              </div>
             </SectionCard>
 
             <SectionCard id="totals" eyebrow="Today's totals" title="Confirmed payments" icon={<Receipt className="h-5 w-5" aria-hidden />}>

@@ -51,7 +51,7 @@ export default function JobsPage() {
     setLoading(true);
     try {
       const client = createApiClient();
-      const res = await client.GET('/api/v1/jobs/recent');
+      const res = await client.GET('/api/v1/jobs/recent', {});
       if (res.data) setJobs(res.data as unknown as JobRow[]);
       setError(null);
     } catch { setError('Failed to load jobs.'); } finally { setLoading(false); }

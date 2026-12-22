@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Gift, Plus, RefreshCw, CheckCircle2, Trash2, Filter } from 'lucide-react';
 import { TenantLayout, TenantNavbar, Footer, Badge, Button, Input } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
@@ -57,7 +56,7 @@ export default function IdeasPage() {
     setLoading(true);
     try {
       const client = createApiClient();
-      const res = await client.GET('/api/v1/ideas');
+      const res = await client.GET('/api/v1/ideas', {});
       if (res.data) setIdeas(res.data as unknown as Idea[]);
       setError(null);
     } catch {

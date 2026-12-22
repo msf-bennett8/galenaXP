@@ -45,7 +45,7 @@ export default function ErrorsPage() {
     setLoading(true);
     try {
       const client = createApiClient();
-      const res = await client.GET('/api/v1/errors/overview');
+      const res = await client.GET('/api/v1/errors/overview', {});
       if (res.data) setData(res.data as unknown as Overview);
       setError(null);
     } catch { setError('Failed to load error overview.'); } finally { setLoading(false); }
