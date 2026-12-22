@@ -733,6 +733,8 @@ model ContactMessage {
   updatedAt  DateTime @updatedAt
   deletedAt  DateTime?
 
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
   @@index([tenantId, status, createdAt])
   @@index([tenantId, email])
   @@map("contact_messages")
