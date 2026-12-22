@@ -16,7 +16,7 @@ interface Idea {
   title: string;
   body: string;
   status: 'OPEN' | 'PLANNED' | 'DONE' | 'REJECTED';
-  roleScope: string;
+  roleScope: 'superadmin-private' | 'superadmin-public' | 'admin-private' | 'admin-public';
   authorId: string;
   tags: string[];
   createdAt: string;
@@ -49,7 +49,12 @@ export default function IdeasPage() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Idea['status'] | 'ALL'>('ALL');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [form, setForm] = useState({ title: '', body: '', roleScope: 'admin-private' as string, tags: '' });
+  const [form, setForm] = useState<{
+    title: string;
+    body: string;
+    roleScope: 'superadmin-private' | 'superadmin-public' | 'admin-private' | 'admin-public';
+    tags: string;
+  }>({ title: '', body: '', roleScope: 'admin-private', tags: '' });
 
   const load = useCallback(async () => {
     if (!allowed) { setLoading(false); return; }
@@ -139,7 +144,7 @@ export default function IdeasPage() {
                 </div>
                 <div>
                   <label htmlFor="idea-scope" className="mb-1 block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Scope</label>
-                  <select id="idea-scope" value={form.roleScope} onChange={(e) => setForm({ ...form, roleScope: e.target.value })} className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-fluid-sm text-foreground">
+                  <select id="idea-scope" value={form.roleScope} onChange={(e) => { const v = e.target.value; if (v === 'superadmin-private' || v === 'superadmin-public' || v === 'admin-private' || v === 'admin-public') setForm({ ...form, roleScope: v }); }} className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-fluid-sm text-foreground">
                     <option value="admin-private">Admin private</option>
                     <option value="admin-public">Admin public</option>
                     {user?.role === 'superadmin' && (<><option value="superadmin-private">Superadmin private</option><option value="superadmin-public">Superadmin public</option></>)}

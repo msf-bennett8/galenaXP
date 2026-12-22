@@ -748,13 +748,20 @@ enum IdeaStatus {
   REJECTED
 }
 
+enum IdeaRoleScope {
+  superadmin_private @map("superadmin-private")
+  superadmin_public  @map("superadmin-public")
+  admin_private      @map("admin-private")
+  admin_public       @map("admin-public")
+}
+
 model Idea {
   id         String     @id @default(uuid())
   tenantId   String     @default("galena-xp-pilot")
   title      String
   body       String
-  status     IdeaStatus @default(OPEN)
-  roleScope  String     @default("admin-private")
+  status     IdeaStatus     @default(OPEN)
+  roleScope  IdeaRoleScope  @default(admin_private)
   authorId   String
   tags       String[]   @default([])
   createdAt  DateTime   @default(now())
