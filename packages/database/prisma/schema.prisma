@@ -735,3 +735,31 @@ model ContactMessage {
   @@index([tenantId, email])
   @@map("contact_messages")
 }
+
+// ─── Ideas Lab (GalenaHub Idea Lab — dogfooding insights) ──────────────────
+enum IdeaStatus {
+  OPEN
+  PLANNED
+  DONE
+  REJECTED
+}
+
+model Idea {
+  id         String     @id @default(uuid())
+  tenantId   String     @default("galena-xp-pilot")
+  title      String
+  body       String
+  status     IdeaStatus @default(OPEN)
+  roleScope  String     @default("admin-private")
+  authorId   String
+  tags       String[]   @default([])
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  deletedAt  DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, roleScope])
+  @@map("ideas")
+}

@@ -204,6 +204,32 @@ export type ShiftReconciliationInput = z.infer<typeof shiftReconciliationSchema>
 export type CreateNoteInput = z.infer<typeof createNoteSchema>;
 export type CreateIssueInput = z.infer<typeof createIssueSchema>;
 
+// ─── Ideas Lab ──────────────────────────────────────────────────────────────
+
+export const ideaStatusSchema = z.enum(['OPEN', 'PLANNED', 'DONE', 'REJECTED']);
+export type IdeaStatus = z.infer<typeof ideaStatusSchema>;
+
+export const ideaRoleScopeSchema = z.enum([
+  'superadmin-private',
+  'superadmin-public',
+  'admin-private',
+  'admin-public',
+]);
+export type IdeaRoleScope = z.infer<typeof ideaRoleScopeSchema>;
+
+export const createIdeaSchema = z.object({
+  title: z.string().min(2).max(160),
+  body: z.string().min(2).max(10000),
+  roleScope: ideaRoleScopeSchema.default('admin-private'),
+  tags: z.array(z.string().max(40)).default([]),
+});
+export type CreateIdeaInput = z.infer<typeof createIdeaSchema>;
+
+export const updateIdeaStatusSchema = z.object({
+  status: ideaStatusSchema,
+});
+export type UpdateIdeaStatusInput = z.infer<typeof updateIdeaStatusSchema>;
+
 // ─── Contact (public contact form) ──────────────────────────────────────────
 
 export const contactCategorySchema = z.enum([

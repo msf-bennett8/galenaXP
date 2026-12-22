@@ -30,6 +30,9 @@ import { TeamsModule } from './modules/teams/teams.module';
 import { ChecklistsModule } from './modules/checklists/checklists.module';
 import { LoungeModule } from './modules/lounge/lounge.module';
 import { ContactModule } from './modules/contact/contact.module';
+import { IdeasModule } from './modules/ideas/ideas.module';
+import { JobsModule } from './modules/jobs/jobs.module';
+import { ErrorsModule } from './modules/errors/errors.module';
 import { EventsModule } from './shared/events/events.module';
 import { SearchModule } from './shared/search/search.module';
 import { GlobalHttpExceptionFilter } from './shared/filters/http-exception.filter';
@@ -69,6 +72,9 @@ import { LoginThrottleGuard } from './shared/guards/login-throttle.guard';
     ChecklistsModule,
     LoungeModule,
     ContactModule,
+    IdeasModule,
+    JobsModule,
+    ErrorsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalHttpExceptionFilter },
