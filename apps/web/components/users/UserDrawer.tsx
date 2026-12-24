@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   X, ShieldAlert, KeyRound, UserCog, Trash2, RotateCcw,
-  History, Copy, ExternalLink, Lock,
+  History, Copy, UserRound, Lock, Check, Share2,
 } from 'lucide-react';
 import { Badge, Button } from '@galena-xp/ui';
 import { UserStatusBadge } from './UserStatusBadge';
 import { UserActionModal } from './UserActionModal';
-import { playerKind, userCapabilities, type UserRole } from '@/lib/users-helpers';
+import { playerKind, statusLabel, userCapabilities, type UserRole } from '@/lib/users-helpers';
 import type { PlayerStatus } from '@galena-xp/shared';
 
 export interface UserDetail {
@@ -37,6 +37,94 @@ export interface AuditRow {
   action: string;
   reason: string | null;
   createdAt: string;
+}
+
+/** Verb form for a status-change button (action performed). */
+const STATUS_ACTION: Record<PlayerStatus, string> = {
+  ACTIVE: 'Activate',
+  SUSPENDED: 'Suspend',
+  BANNED: 'Ban',
+  DEACTIVATED: 'Deactivate',
+};
+
+/** Visual tone for the *current* status button (green when active). */
+const CURRENT_STATUS_TONE: Record<PlayerStatus, string> = {
+  ACTIVE: 'border-[hsl(var(--pos-variance-positive))]/60 text-[hsl(var(--pos-variance-positive))]',
+  SUSPENDED: 'border-warning/60 text-warning',
+  BANNED: 'border-destructive/60 text-destructive',
+  DEACTIVATED: 'border-destructive/60 text-destructive',
+};
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* fall through */
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Small icon control with a hover/focus tooltip ("toast word") below it. */
+function IconWithTip({
+  label,
+  onClick,
+  href,
+  external,
+  children,
+}: {
+  label: string;
+  onClick?: () => void;
+  href?: string;
+  external?: boolean;
+  children: ReactNode;
+}) {
+  const cls =
+    'group relative inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  const tip = (
+    <span
+      role="tooltip"
+      className="pointer-events-none absolute left-1/2 top-full z-50 mt-1 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-background px-2 py-1 text-[10px] font-medium text-foreground opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+    >
+      {label}
+    </span>
+  );
+  if (href) {
+    return (
+      <a
+        href={href}
+        target={external ? '_blank' : undefined}
+        rel={external ? 'noopener noreferrer' : undefined}
+        aria-label={label}
+        title={label}
+        className={cls}
+      >
+        {children}
+        {tip}
+      </a>
+    );
+  }
+  return (
+    <button type="button" onClick={onClick} aria-label={label} title={label} className={cls}>
+      {children}
+      {tip}
+    </button>
+  );
 }
 
 export function UserDrawer({
@@ -68,6 +156,8 @@ export function UserDrawer({
   const caps = userCapabilities(role);
   const [action, setAction] = useState<'status' | 'pin' | null>(null);
   const [pendingStatus, setPendingStatus] = useState<PlayerStatus | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
+  const [shared, setShared] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -80,6 +170,33 @@ export function UserDrawer({
   if (!user) return null;
 
   const profileUrl = `/discovery?q=${encodeURIComponent(user.username)}`;
+
+  async function handleCopyId() {
+    const ok = await copyText(user!.id);
+    if (!ok) return;
+    setCopiedId(true);
+    window.setTimeout(() => setCopiedId(false), 1500);
+  }
+
+  async function handleShare() {
+    const url = `${window.location.origin}${profileUrl}`;
+    const title = `${user!.username} — Galena XP`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, url });
+        setShared(true);
+        window.setTimeout(() => setShared(false), 1500);
+        return;
+      }
+    } catch {
+      /* user cancelled or share unavailable — fall through to copy */
+    }
+    const ok = await copyText(url);
+    if (ok) {
+      setShared(true);
+      window.setTimeout(() => setShared(false), 1500);
+    }
+  }
 
   return (
     <div
@@ -104,33 +221,22 @@ export function UserDrawer({
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <a
-              href={profileUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`View ${user.username}'s profile`}
-              title="View profile"
-              className="rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden />
-            </a>
-            <button
-              type="button"
-              onClick={() => onCopy(user)}
-              aria-label="Copy user info"
-              title="Copy user info"
-              className="rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
+            <IconWithTip label="View profile" href={profileUrl} external>
+              <UserRound className="h-4 w-4" aria-hidden />
+            </IconWithTip>
+            <IconWithTip label={shared ? 'Link copied!' : 'Share profile'} onClick={() => void handleShare()}>
+              {shared ? (
+                <Check className="h-4 w-4 text-[hsl(var(--pos-variance-positive))]" aria-hidden />
+              ) : (
+                <Share2 className="h-4 w-4" aria-hidden />
+              )}
+            </IconWithTip>
+            <IconWithTip label="Copy user info" onClick={() => onCopy(user)}>
               <Copy className="h-4 w-4" aria-hidden />
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close user details"
-              className="rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
+            </IconWithTip>
+            <IconWithTip label="Close" onClick={onClose}>
               <X className="h-4 w-4" aria-hidden />
-            </button>
+            </IconWithTip>
           </div>
         </header>
 
@@ -167,7 +273,33 @@ export function UserDrawer({
               </div>
               <div className="col-span-2">
                 <dt className="text-fluid-xs text-muted-foreground">User ID</dt>
-                <dd className="mt-0.5 break-all font-mono text-fluid-xs text-foreground">{user.id}</dd>
+                <dd className="mt-0.5 flex items-center gap-2">
+                  <span className="break-all font-mono text-fluid-xs text-foreground">{user.id}</span>
+                  <span className="group relative inline-flex">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyId()}
+                      aria-label={copiedId ? 'User ID copied' : 'Copy user ID'}
+                      title={copiedId ? 'Copied!' : 'Copy user ID'}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {copiedId ? (
+                        <Check className="h-3.5 w-3.5 text-[hsl(var(--pos-variance-positive))]" aria-hidden />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" aria-hidden />
+                      )}
+                    </button>
+                    <span
+                      role="tooltip"
+                      className="pointer-events-none absolute left-1/2 top-full z-50 mt-1 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-background px-2 py-1 text-[10px] font-medium text-foreground opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                    >
+                      {copiedId ? 'Copied!' : 'Copy user ID'}
+                    </span>
+                  </span>
+                  <span aria-live="polite" className="text-fluid-xs text-[hsl(var(--pos-variance-positive))]">
+                    {copiedId ? 'Copied!' : ''}
+                  </span>
+                </dd>
               </div>
             </dl>
           </section>
@@ -234,7 +366,7 @@ export function UserDrawer({
           ) : null}
         </div>
 
-        <footer className="border-t border-border p-4 space-y-2">
+        <footer className="border-t border-border p-4 space-y-3">
           {caps.canResetPin && user.isManaged ? (
             <Button
               variant="outline"
@@ -258,20 +390,41 @@ export function UserDrawer({
           ) : null}
 
           {caps.canChangeStatus ? (
-            <div className="grid grid-cols-2 gap-2">
-              {(['ACTIVE', 'SUSPENDED', 'BANNED', 'DEACTIVATED'] as PlayerStatus[])
-                .filter((s) => s !== user.status)
-                .map((s) => (
-                  <Button
-                    key={s}
-                    variant={s === 'BANNED' || s === 'DEACTIVATED' ? 'destructive' : 'outline'}
-                    size="sm"
-                    className="min-h-[44px]"
-                    onClick={() => { setPendingStatus(s); setAction('status'); }}
-                  >
-                    <ShieldAlert className="h-4 w-4" aria-hidden /> {s}
-                  </Button>
-                ))}
+            <div className="space-y-2">
+              <h3 className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">Status</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {(['ACTIVE', 'SUSPENDED', 'BANNED', 'DEACTIVATED'] as PlayerStatus[]).map((s) => {
+                  const isCurrent = s === user.status;
+                  if (isCurrent) {
+                    return (
+                      <Button
+                        key={s}
+                        variant="outline"
+                        size="sm"
+                        disabled
+                        className={[
+                          'min-h-[44px] w-full justify-between disabled:opacity-100 disabled:cursor-default',
+                          CURRENT_STATUS_TONE[s],
+                        ].join(' ')}
+                      >
+                        <span>{statusLabel(s)}</span>
+                        <Check className="h-4 w-4" aria-hidden />
+                      </Button>
+                    );
+                  }
+                  return (
+                    <Button
+                      key={s}
+                      variant={s === 'BANNED' || s === 'DEACTIVATED' ? 'destructive' : 'outline'}
+                      size="sm"
+                      className="min-h-[44px]"
+                      onClick={() => { setPendingStatus(s); setAction('status'); }}
+                    >
+                      <ShieldAlert className="h-4 w-4" aria-hidden /> {STATUS_ACTION[s]}
+                    </Button>
+                  );
+                })}
+              </div>
             </div>
           ) : null}
 
@@ -282,7 +435,7 @@ export function UserDrawer({
               className="w-full min-h-[44px]"
               onClick={() => onDelete(user)}
             >
-              <Trash2 className="h-4 w-4" aria-hidden /> Deactivate (soft-delete)
+              <Trash2 className="h-4 w-4" aria-hidden /> Soft-delete user
             </Button>
           ) : null}
 

@@ -1943,7 +1943,7 @@ function PlayerSignInClerk() {
       path="/player/login"
       routing="path"
       signUpUrl="/player/register"
-      fallbackRedirectUrl="/leaderboard"
+      fallbackRedirectUrl="/dashboard"
       initialValues={
         identifier
           ? isEmail
