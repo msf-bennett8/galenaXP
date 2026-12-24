@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { SignIn } from '@clerk/nextjs';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Input } from '@galena-xp/ui';
 import { PLAYER_PIN_LENGTH } from '@galena-xp/shared';
+import { roleHome } from '@/lib/roleHome';
 
 const emptySubscribe = () => () => {};
 
@@ -53,7 +54,7 @@ function PlayerPinLogin() {
         setError('Invalid username or PIN.');
         return;
       }
-      router.push('/leaderboard');
+      router.push(roleHome.player);
       router.refresh();
     } catch {
       setError('Network error. Check your connection.');

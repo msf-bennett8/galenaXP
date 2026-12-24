@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { GalenaXPLogo } from '@galena-xp/ui';
 import Link from 'next/link';
+import { AuthErrorBoundary } from '@/components/AuthErrorBoundary';
 
 const FEATURES = [
   { 
@@ -111,7 +112,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </div>
 
         <div className="w-full max-w-[400px]">
-          {children}
+          <AuthErrorBoundary>{children}</AuthErrorBoundary>
         </div>
       </div>
 

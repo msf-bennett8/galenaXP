@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter, Button, Input } from '@galena-xp/ui';
+import { roleHome } from '@/lib/roleHome';
 
 export default function AttendantPinPage() {
   const router = useRouter();
@@ -26,7 +27,7 @@ export default function AttendantPinPage() {
         setError('Invalid attendant ID or PIN.');
         return;
       }
-      router.push('/ledger');
+      router.push(roleHome.attendant);
       router.refresh();
     } catch {
       setError('Network error.');
