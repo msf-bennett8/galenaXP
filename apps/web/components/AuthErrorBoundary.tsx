@@ -8,7 +8,7 @@ interface Props {
 }
 
 interface State {
-  error: Error | null;
+  error: (Error & { digest?: string }) | null;
 }
 
 /**
@@ -21,7 +21,7 @@ interface State {
 export class AuthErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
 
-  static getDerivedStateFromError(error: Error): State {
+  static getDerivedStateFromError(error: Error & { digest?: string }): State {
     return { error };
   }
 
