@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Trophy,
@@ -11,6 +11,8 @@ import {
   Medal,
   Crown,
   Search,
+  X,
+  Check,
 } from 'lucide-react';
 import { Badge, Button } from '@galena-xp/ui';
 import { PageShell } from '@/components/marketing/PageShell';
@@ -31,6 +33,8 @@ interface LeaderboardEntry {
 interface PlayerSearchRow {
   id: string;
   username: string;
+  isManaged?: boolean;
+  isMinor?: boolean;
 }
 
 type MatchResult = 'p1win' | 'p2win' | 'draw';
@@ -344,8 +348,6 @@ function RecordMatchModal({
   onClose: () => void;
   onRecorded: () => Promise<void> | void;
 }) {
-  const [query, setQuery] = useState('');
-  const [players, setPlayers] = useState<PlayerSearchRow[]>([]);
   const [p1, setP1] = useState<PlayerSearchRow | null>(null);
   const [p2, setP2] = useState<PlayerSearchRow | null>(null);
   const [stationId, setStationId] = useState(STATIONS[0]!.id);
@@ -354,21 +356,12 @@ function RecordMatchModal({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    const t = setTimeout(async () => {
-      try {
-        const client = createApiClient();
-        const { data } = await client.GET('/api/v1/players/search', { params: { query: { q: query } } });
-        if (!cancelled && data) setPlayers(data as PlayerSearchRow[]);
-      } catch {
-        /* ignore */
-      }
-    }, 200);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
     };
-  }, [query]);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   async function submit() {
     if (!p1 || !p2) {
@@ -396,6 +389,8 @@ function RecordMatchModal({
     }
   }
 
+  const canSubmit = !!p1 && !!p2 && p1.id !== p2.id;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
@@ -412,62 +407,27 @@ function RecordMatchModal({
             className="rounded-md p-1.5 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Close"
           >
-            ✕
+            <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
 
-        <div className="space-y-2">
-          <label className="block text-fluid-xs uppercase tracking-wider text-muted-foreground">
-            Search players
-          </label>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="username…"
-            className="w-full min-h-[44px] rounded-md border border-input bg-background px-3 py-2 text-fluid-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <PlayerPicker
+            label="Player 1"
+            value={p1}
+            onChange={setP1}
+            excludeId={p2?.id}
+          />
+          <PlayerPicker
+            label="Player 2"
+            value={p2}
+            onChange={setP2}
+            excludeId={p1?.id}
           />
         </div>
 
-        <div className="grid max-h-40 grid-cols-1 gap-2 overflow-y-auto">
-          {players.map((pl) => (
-            <div
-              key={pl.id}
-              className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2"
-            >
-              <span className="text-fluid-sm text-foreground">{pl.username}</span>
-              <div className="flex gap-1">
-                <Button size="sm" variant={p1?.id === pl.id ? 'primary' : 'outline'} onClick={() => setP1(pl)}>
-                  P1
-                </Button>
-                <Button size="sm" variant={p2?.id === pl.id ? 'primary' : 'outline'} onClick={() => setP2(pl)}>
-                  P2
-                </Button>
-              </div>
-            </div>
-          ))}
-          {players.length === 0 && (
-            <p className="text-fluid-xs italic text-muted-foreground">No players match.</p>
-          )}
-        </div>
-
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <div>
-            <div className="mb-1 text-fluid-xs uppercase text-muted-foreground">Player 1</div>
-            <div className="rounded-md border border-border px-3 py-2 text-fluid-sm text-foreground">
-              {p1?.username ?? '—'}
-            </div>
-          </div>
-          <div>
-            <div className="mb-1 text-fluid-xs uppercase text-muted-foreground">Player 2</div>
-            <div className="rounded-md border border-border px-3 py-2 text-fluid-sm text-foreground">
-              {p2?.username ?? '—'}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <label className="flex flex-col gap-1 text-fluid-xs uppercase text-muted-foreground">
+          <label className="flex flex-col gap-1 text-fluid-xs uppercase tracking-wider text-muted-foreground">
             Station
             <select
               value={stationId}
@@ -479,7 +439,7 @@ function RecordMatchModal({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-fluid-xs uppercase text-muted-foreground">
+          <label className="flex flex-col gap-1 text-fluid-xs uppercase tracking-wider text-muted-foreground">
             Result
             <select
               value={result}
@@ -501,9 +461,200 @@ function RecordMatchModal({
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button variant="primary" onClick={() => void submit()} loading={busy}>Save match</Button>
+          <Button
+            variant="primary"
+            onClick={() => void submit()}
+            loading={busy}
+            disabled={!canSubmit}
+          >
+            Save match
+          </Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function PlayerPicker({
+  label,
+  value,
+  onChange,
+  excludeId,
+}: {
+  label: string;
+  value: PlayerSearchRow | null;
+  onChange: (p: PlayerSearchRow | null) => void;
+  excludeId?: string;
+}) {
+  const [query, setQuery] = useState('');
+  const [players, setPlayers] = useState<PlayerSearchRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listboxId = useId();
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  // Debounced search; only fetch when the dropdown is open and no chip is selected.
+  useEffect(() => {
+    if (value) return;
+    if (!open) return;
+    setLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const client = createApiClient();
+        const { data } = await client.GET('/api/v1/players/search', {
+          params: { query: { q: query } },
+        });
+        const rows = ((data as PlayerSearchRow[]) ?? []).filter((r) => r.id !== excludeId);
+        setPlayers(rows);
+        setActiveIndex(rows.length > 0 ? 0 : -1);
+      } catch {
+        setPlayers([]);
+      } finally {
+        setLoading(false);
+      }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [query, open, value, excludeId]);
+
+  // Close on outside click.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open]);
+
+  function select(p: PlayerSearchRow) {
+    onChange(p);
+    setOpen(false);
+    setQuery('');
+    setPlayers([]);
+    setActiveIndex(-1);
+  }
+
+  function clear() {
+    onChange(null);
+    queueMicrotask(() => inputRef.current?.focus());
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setOpen(true);
+      setActiveIndex((i) => (i + 1) % Math.max(1, players.length));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((i) => (i - 1 + players.length) % Math.max(1, players.length));
+    } else if (e.key === 'Enter') {
+      if (open && activeIndex >= 0 && players[activeIndex]) {
+        e.preventDefault();
+        select(players[activeIndex]!);
+      }
+    } else if (e.key === 'Escape') {
+      if (open) {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    }
+  }
+
+  const activeId = activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined;
+
+  return (
+    <div ref={wrapperRef} className="relative">
+      <label className="mb-1 block text-fluid-xs uppercase tracking-wider text-muted-foreground">
+        {label}
+      </label>
+
+      {value ? (
+        <div className="flex min-h-[44px] items-center justify-between gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Check className="h-4 w-4 shrink-0 text-[hsl(var(--pos-variance-positive))]" aria-hidden />
+            <span className="truncate text-fluid-sm font-semibold text-foreground">{value.username}</span>
+            {value.isManaged ? (
+              <Badge variant="default">Managed</Badge>
+            ) : (
+              <Badge variant="muted">Clerk</Badge>
+            )}
+            {value.isMinor ? <Badge variant="warning">Minor</Badge> : null}
+          </div>
+          <button
+            type="button"
+            onClick={clear}
+            aria-label={`Remove ${value.username}`}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+      ) : (
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <input
+            ref={inputRef}
+            type="text"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listboxId}
+            aria-autocomplete="list"
+            aria-activedescendant={activeId}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onKeyDown={onKeyDown}
+            placeholder="Search username…"
+            className="w-full min-h-[44px] rounded-md border border-input bg-background pl-9 pr-3 py-2 text-fluid-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          {open ? (
+            <ul
+              id={listboxId}
+              role="listbox"
+              className="absolute start-0 end-0 top-full z-40 mt-1 max-h-56 overflow-y-auto rounded-md border border-border bg-background py-1 shadow-xl"
+            >
+              {loading ? (
+                <li className="px-3 py-2 text-fluid-xs text-muted-foreground">Searching…</li>
+              ) : players.length === 0 ? (
+                <li className="px-3 py-2 text-fluid-xs italic text-muted-foreground">
+                  No players match.
+                </li>
+              ) : (
+                players.map((pl, i) => (
+                  <li key={pl.id} id={`${listboxId}-opt-${i}`} role="option" aria-selected={i === activeIndex}>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => select(pl)}
+                      onMouseEnter={() => setActiveIndex(i)}
+                      className={[
+                        'flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-fluid-sm transition-colors',
+                        i === activeIndex ? 'bg-secondary text-foreground' : 'text-foreground hover:bg-secondary',
+                      ].join(' ')}
+                    >
+                      <span className="truncate">{pl.username}</span>
+                      <span className="flex items-center gap-1">
+                        {pl.isManaged ? <Badge variant="default">Managed</Badge> : null}
+                        {pl.isMinor ? <Badge variant="warning">Minor</Badge> : null}
+                      </span>
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
