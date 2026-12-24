@@ -1,7 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { Badge } from '@galena-xp/ui';
+import { MoreVertical, MoreHorizontal } from 'lucide-react';
 import { UserStatusBadge } from './UserStatusBadge';
 import { playerKind } from '@/lib/users-helpers';
 
@@ -31,12 +31,10 @@ export function UsersTable({
   rows,
   loading,
   onOpen,
-  renderRowActions,
 }: {
   rows: UserRow[];
   loading: boolean;
   onOpen: (row: UserRow) => void;
-  renderRowActions?: (row: UserRow) => ReactNode;
 }) {
   if (loading) {
     return (
@@ -111,7 +109,15 @@ export function UsersTable({
                   {new Date(r.createdAt).toLocaleDateString()}
                 </td>
                 <td className="px-4 py-3">
-                  {renderRowActions ? renderRowActions(r) : null}
+                  <button
+                    type="button"
+                    onClick={() => onOpen(r)}
+                    aria-label={`Open ${r.username}`}
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <MoreVertical className="h-4 w-4 md:hidden" aria-hidden />
+                    <MoreHorizontal className="hidden h-4 w-4 md:block" aria-hidden />
+                  </button>
                 </td>
               </tr>
             ))}
@@ -147,9 +153,14 @@ export function UsersTable({
                   </span>
                 </span>
               </button>
-              {renderRowActions ? (
-                <div className="shrink-0">{renderRowActions(r)}</div>
-              ) : null}
+              <button
+                type="button"
+                onClick={() => onOpen(r)}
+                aria-label={`Open ${r.username}`}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <MoreVertical className="h-4 w-4" aria-hidden />
+              </button>
             </div>
           </li>
         ))}

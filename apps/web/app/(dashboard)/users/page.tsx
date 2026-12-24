@@ -23,7 +23,6 @@ import {
 import { UsersTable, type UserRow } from '@/components/users/UsersTable';
 import { UserFilters } from '@/components/users/UserFilters';
 import { UserDrawer, type UserDetail, type AuditRow } from '@/components/users/UserDrawer';
-import { UserRowActions } from '@/components/users/UserRowActions';
 import { CopyUserInfoModal } from '@/components/users/CopyUserInfoModal';
 import { CreateManagedPlayerModal } from '@/components/users/CreateManagedPlayerModal';
 
@@ -172,10 +171,6 @@ export default function UsersPage() {
     await load();
   }
 
-  function viewProfile(row: UserRow) {
-    window.open(`/discovery?q=${encodeURIComponent(row.username)}`, '_blank', 'noopener,noreferrer');
-  }
-
   async function compromisePassword(row: UserRow) {
     if (!caps.canChangeStatus) return;
     if (!window.confirm(`Mark ${row.username}'s password as compromised and suspend the account? They will not be able to sign in until reset.`)) return;
@@ -309,25 +304,7 @@ export default function UsersPage() {
         </div>
 
         <div id="users">
-          <UsersTable
-            rows={rows}
-            loading={loading}
-            onOpen={openUser}
-            renderRowActions={(row) => (
-              <UserRowActions
-                row={row}
-                role={user.role}
-                onView={openUser}
-                onResetPin={(r) => { const d = r as UserDetail; setSelected(d); void loadAudit(d.id); }}
-                onChangeStatus={(r) => { const d = r as UserDetail; setSelected(d); void loadAudit(d.id); }}
-                onDelete={(r) => void deactivate(r as UserDetail)}
-                onRestore={(r) => void restore(r as UserDetail)}
-                onCopy={(r) => setCopyUser(r as UserDetail)}
-                onViewProfile={viewProfile}
-                onCompromisePassword={compromisePassword}
-              />
-            )}
-          />
+          <UsersTable rows={rows} loading={loading} onOpen={openUser} />
         </div>
 
         {total > 0 ? (
