@@ -398,7 +398,8 @@ function RecordMatchModal({
       aria-modal="true"
       aria-label="Record match"
     >
-      <div className="w-full max-w-md space-y-4 rounded-xl border border-border bg-card p-5">
+      {/* Sized to match the reference modal (max-w-lg) */}
+      <div className="w-full max-w-lg space-y-4 rounded-xl border border-border bg-card p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-fluid-lg font-semibold text-foreground">Record match</h2>
           <button
@@ -411,7 +412,8 @@ function RecordMatchModal({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {/* Stacked pickers */}
+        <div className="space-y-3">
           <PlayerPicker
             label="Player 1"
             value={p1}
@@ -424,6 +426,58 @@ function RecordMatchModal({
             onChange={setP2}
             excludeId={p1?.id}
           />
+        </div>
+
+        {/* Shared listing / selection area */}
+        <div className="rounded-lg border border-border/70 bg-background/40 p-3">
+          <div className="flex items-center justify-between gap-2 text-fluid-xs uppercase tracking-wider text-muted-foreground">
+            <span>Match participants</span>
+            <span className="font-mono text-[10px]">
+              {[p1, p2].filter(Boolean).length}/2 selected
+            </span>
+          </div>
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {p1 || p2 ? (
+              <>
+                {[p1, p2].map((p, idx) => (
+                  <div
+                    key={idx}
+                    className={[
+                      'flex min-h-[44px] items-center justify-between gap-2 rounded-md border px-3 py-2',
+                      p
+                        ? 'border-primary/50 bg-primary/10'
+                        : 'border-dashed border-border/70 bg-background/40',
+                    ].join(' ')}
+                  >
+                    {p ? (
+                      <>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Check className="h-4 w-4 shrink-0 text-[hsl(var(--pos-variance-positive))]" aria-hidden />
+                          <span className="truncate text-fluid-sm font-semibold text-foreground">
+                            {p.username}
+                          </span>
+                          {p.isManaged ? (
+                            <Badge variant="default">Managed</Badge>
+                          ) : (
+                            <Badge variant="muted">Clerk</Badge>
+                          )}
+                          {p.isMinor ? <Badge variant="warning">Minor</Badge> : null}
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-fluid-xs italic text-muted-foreground">
+                        Player {idx + 1} —
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </>
+            ) : (
+              <div className="col-span-2 rounded-md border border-dashed border-border/70 bg-background/30 px-3 py-4 text-center text-fluid-xs italic text-muted-foreground">
+                Search above to select Player 1 and Player 2.
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -495,16 +549,22 @@ function PlayerPicker({
   const listboxId = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  // Debounced search; only fetch when the dropdown is open and no chip is selected.
   useEffect(() => {
     if (value) return;
     if (!open) return;
+    const q = query.trim();
+    if (q.length === 0) {
+      setPlayers([]);
+      setLoading(false);
+      setActiveIndex(-1);
+      return;
+    }
     setLoading(true);
     const t = setTimeout(async () => {
       try {
         const client = createApiClient();
         const { data } = await client.GET('/api/v1/players/search', {
-          params: { query: { q: query } },
+          params: { query: { q } },
         });
         const rows = ((data as PlayerSearchRow[]) ?? []).filter((r) => r.id !== excludeId);
         setPlayers(rows);
@@ -518,7 +578,6 @@ function PlayerPicker({
     return () => clearTimeout(t);
   }, [query, open, value, excludeId]);
 
-  // Close on outside click.
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -625,6 +684,10 @@ function PlayerPicker({
             >
               {loading ? (
                 <li className="px-3 py-2 text-fluid-xs text-muted-foreground">Searching…</li>
+              ) : query.trim().length === 0 ? (
+                <li className="px-3 py-2 text-fluid-xs italic text-muted-foreground">
+                  Type a username to search.
+                </li>
               ) : players.length === 0 ? (
                 <li className="px-3 py-2 text-fluid-xs italic text-muted-foreground">
                   No players match.
