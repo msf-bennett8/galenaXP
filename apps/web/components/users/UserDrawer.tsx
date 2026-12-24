@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { X, ShieldAlert, KeyRound, UserCog, Trash2, RotateCcw, History } from 'lucide-react';
+import { X, ShieldAlert, KeyRound, UserCog, Trash2, RotateCcw, History, Copy, ExternalLink } from 'lucide-react';
 import { Badge, Button } from '@galena-xp/ui';
 import { UserStatusBadge } from './UserStatusBadge';
 import { UserActionModal } from './UserActionModal';
@@ -46,6 +46,8 @@ export function UserDrawer({
   onChangeStatus,
   onDelete,
   onRestore,
+  onCopy,
+  onCompromisePassword,
 }: {
   user: UserDetail | null;
   role: UserRole | null;
@@ -56,6 +58,8 @@ export function UserDrawer({
   onChangeStatus: (u: UserDetail, status: PlayerStatus, reason: string) => void | Promise<void>;
   onDelete: (u: UserDetail) => void;
   onRestore: (u: UserDetail) => void;
+  onCopy: (u: UserDetail) => void;
+  onCompromisePassword: (u: UserDetail) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const caps = userCapabilities(role);
@@ -88,14 +92,25 @@ export function UserDrawer({
               {user.deletedAt ? <Badge variant="danger">Deleted</Badge> : null}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close user details"
-            className="rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="h-4 w-4" aria-hidden />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onCopy(user)}
+              aria-label="Copy user info"
+              title="Copy user info"
+              className="rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Copy className="h-4 w-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close user details"
+              className="rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
         </header>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
@@ -111,7 +126,20 @@ export function UserDrawer({
           <section>
             <h3 className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">Profile</h3>
             <dl className="mt-2 grid grid-cols-2 gap-3 text-fluid-sm">
-              <div><dt className="text-fluid-xs text-muted-foreground">Username</dt><dd className="mt-0.5 truncate text-foreground">{user.username}</dd></div>
+              <div className="col-span-2 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <dt className="text-fluid-xs text-muted-foreground">Username</dt>
+                  <dd className="mt-0.5 truncate text-foreground">{user.username}</dd>
+                </div>
+                <a
+                  href={`/discovery?q=${encodeURIComponent(user.username)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden /> View profile
+                </a>
+              </div>
               <div><dt className="text-fluid-xs text-muted-foreground">Instagram</dt><dd className="mt-0.5 truncate text-foreground">{user.instagramHandle ?? '—'}</dd></div>
               <div><dt className="text-fluid-xs text-muted-foreground">Created</dt><dd className="mt-0.5 text-foreground">{new Date(user.createdAt).toLocaleString()}</dd></div>
               <div><dt className="text-fluid-xs text-muted-foreground">Clerk linked</dt><dd className="mt-0.5 text-foreground">{user.clerkUserId ? 'Yes' : 'No'}</dd></div>
@@ -179,6 +207,12 @@ export function UserDrawer({
                 </Button>
               ))}
             </div>
+          ) : null}
+
+          {caps.canChangeStatus && !user.deletedAt ? (
+            <Button variant="outline" size="sm" className="w-full min-h-[44px]" onClick={() => onCompromisePassword(user)}>
+              <ShieldAlert className="h-4 w-4" aria-hidden /> Mark password compromised
+            </Button>
           ) : null}
 
           {caps.canDelete && !user.deletedAt ? (

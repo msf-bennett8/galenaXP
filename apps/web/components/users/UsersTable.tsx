@@ -1,6 +1,7 @@
 'use client';
 
-import { Badge, Button } from '@galena-xp/ui';
+import type { ReactNode } from 'react';
+import { Badge } from '@galena-xp/ui';
 import { UserStatusBadge } from './UserStatusBadge';
 import { playerKind } from '@/lib/users-helpers';
 
@@ -30,10 +31,12 @@ export function UsersTable({
   rows,
   loading,
   onOpen,
+  renderRowActions,
 }: {
   rows: UserRow[];
   loading: boolean;
   onOpen: (row: UserRow) => void;
+  renderRowActions?: (row: UserRow) => ReactNode;
 }) {
   if (loading) {
     return (
@@ -108,9 +111,7 @@ export function UsersTable({
                   {new Date(r.createdAt).toLocaleDateString()}
                 </td>
                 <td className="px-4 py-3">
-                  <Button variant="outline" size="sm" onClick={() => onOpen(r)} className="min-h-[44px]">
-                    View
-                  </Button>
+                  {renderRowActions ? renderRowActions(r) : null}
                 </td>
               </tr>
             ))}
@@ -122,29 +123,34 @@ export function UsersTable({
       <ul className="space-y-2 md:hidden">
         {rows.map((r) => (
           <li key={r.id}>
-            <button
-              type="button"
-              onClick={() => onOpen(r)}
-              className="flex w-full items-start gap-3 rounded-xl border border-border/60 bg-background/50 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-fluid-xs font-semibold text-primary">
-                {initials(r.username)}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="truncate text-fluid-sm font-semibold text-foreground">{r.username}</span>
-                  <UserStatusBadge status={r.status} />
+            <div className="flex w-full items-start gap-2 rounded-xl border border-border/60 bg-background/50 p-3">
+              <button
+                type="button"
+                onClick={() => onOpen(r)}
+                className="flex min-w-0 flex-1 items-start gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+              >
+                <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-fluid-xs font-semibold text-primary">
+                  {initials(r.username)}
                 </span>
-                <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                  <Badge variant={r.isManaged ? 'default' : 'muted'}>{playerKind(r.isManaged)}</Badge>
-                  {r.isMinor ? <Badge variant="warning">Minor</Badge> : null}
-                  {r.deletedAt ? <Badge variant="danger">Deleted</Badge> : null}
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate text-fluid-sm font-semibold text-foreground">{r.username}</span>
+                    <UserStatusBadge status={r.status} />
+                  </span>
+                  <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <Badge variant={r.isManaged ? 'default' : 'muted'}>{playerKind(r.isManaged)}</Badge>
+                    {r.isMinor ? <Badge variant="warning">Minor</Badge> : null}
+                    {r.deletedAt ? <Badge variant="danger">Deleted</Badge> : null}
+                  </span>
+                  <span className="mt-1 block truncate text-fluid-xs text-muted-foreground">
+                    {r.email ?? r.guardianName ?? '—'}
+                  </span>
                 </span>
-                <span className="mt-1 block truncate text-fluid-xs text-muted-foreground">
-                  {r.email ?? r.guardianName ?? '—'}
-                </span>
-              </span>
-            </button>
+              </button>
+              {renderRowActions ? (
+                <div className="shrink-0">{renderRowActions(r)}</div>
+              ) : null}
+            </div>
           </li>
         ))}
       </ul>

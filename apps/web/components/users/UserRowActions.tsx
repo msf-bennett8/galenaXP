@@ -1,6 +1,6 @@
 'use client';
 
-import { MoreVertical, Eye, KeyRound, ShieldAlert, Trash2, RotateCcw } from 'lucide-react';
+import { MoreVertical, MoreHorizontal, Eye, KeyRound, ShieldAlert, Trash2, RotateCcw, Copy, ExternalLink, Lock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { userCapabilities, type UserRole } from '@/lib/users-helpers';
 import type { UserRow } from './UsersTable';
@@ -14,6 +14,9 @@ export function UserRowActions({
   onChangeStatus,
   onDelete,
   onRestore,
+  onCopy,
+  onViewProfile,
+  onCompromisePassword,
 }: {
   row: UserRow;
   role: UserRole | null;
@@ -22,6 +25,9 @@ export function UserRowActions({
   onChangeStatus: (r: UserRow) => void;
   onDelete: (r: UserRow) => void;
   onRestore: (r: UserRow) => void;
+  onCopy: (r: UserRow) => void;
+  onViewProfile: (r: UserRow) => void;
+  onCompromisePassword: (r: UserRow) => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -48,11 +54,21 @@ export function UserRowActions({
         aria-label={`Actions for ${row.username}`}
         className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <MoreVertical className="h-4 w-4" aria-hidden />
+        <MoreVertical className="h-4 w-4 md:hidden" aria-hidden />
+        <MoreHorizontal className="hidden h-4 w-4 md:block" aria-hidden />
       </button>
       {open ? (
         <div role="menu" className="absolute end-0 top-full z-30 mt-1 w-52 rounded-lg border border-border bg-background py-1 shadow-xl">
           <Item icon={Eye} label="View details" onClick={() => { setOpen(false); onView(row); }} />
+          <Item icon={ExternalLink} label="View profile" onClick={() => { setOpen(false); onViewProfile(row); }} />
+          <Item icon={Copy} label="Copy user info" onClick={() => { setOpen(false); onCopy(row); }} />
+          {caps.canChangeStatus && !row.deletedAt ? (
+            <Item
+              icon={Lock}
+              label="Mark password compromised"
+              onClick={() => { setOpen(false); onCompromisePassword(row); }}
+            />
+          ) : null}
           {caps.canResetPin && row.isManaged ? (
             <Item icon={KeyRound} label="Reset PIN" onClick={() => { setOpen(false); onResetPin(row); }} />
           ) : null}

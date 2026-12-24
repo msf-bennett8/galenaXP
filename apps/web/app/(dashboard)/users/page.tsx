@@ -23,6 +23,8 @@ import {
 import { UsersTable, type UserRow } from '@/components/users/UsersTable';
 import { UserFilters } from '@/components/users/UserFilters';
 import { UserDrawer, type UserDetail, type AuditRow } from '@/components/users/UserDrawer';
+import { UserRowActions } from '@/components/users/UserRowActions';
+import { CopyUserInfoModal } from '@/components/users/CopyUserInfoModal';
 import { CreateManagedPlayerModal } from '@/components/users/CreateManagedPlayerModal';
 
 interface ListResponse {
@@ -64,6 +66,7 @@ export default function UsersPage() {
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [copyUser, setCopyUser] = useState<UserDetail | null>(null);
 
   const applyFilters = useCallback(
     (patch: Partial<UsersFilterState>) => {
@@ -167,6 +170,25 @@ export default function UsersPage() {
     if (err) { setError('Failed to restore user.'); return; }
     setSelected({ ...u, deletedAt: null });
     await load();
+  }
+
+  function viewProfile(row: UserRow) {
+    window.open(`/discovery?q=${encodeURIComponent(row.username)}`, '_blank', 'noopener,noreferrer');
+  }
+
+  async function compromisePassword(row: UserRow) {
+    if (!caps.canChangeStatus) return;
+    if (!window.confirm(`Mark ${row.username}'s password as compromised and suspend the account? They will not be able to sign in until reset.`)) return;
+    const client = createApiClient();
+    const { error: err } = await client.PATCH('/api/v1/players/{id}/status', {
+      params: { path: { id: row.id } },
+      body: { status: 'SUSPENDED', reason: 'Password compromised — password reset required' },
+    });
+    if (err) { setError('Failed to mark password compromised.'); return; }
+    await load();
+    if (selected?.id === row.id) {
+      setSelected({ ...selected, status: 'SUSPENDED', statusReason: 'Password compromised — password reset required' });
+    }
   }
 
   if (status === 'loading') {
@@ -287,7 +309,25 @@ export default function UsersPage() {
         </div>
 
         <div id="users">
-          <UsersTable rows={rows} loading={loading} onOpen={openUser} />
+          <UsersTable
+            rows={rows}
+            loading={loading}
+            onOpen={openUser}
+            renderRowActions={(row) => (
+              <UserRowActions
+                row={row}
+                role={user.role}
+                onView={openUser}
+                onResetPin={(r) => { const d = r as UserDetail; setSelected(d); void loadAudit(d.id); }}
+                onChangeStatus={(r) => { const d = r as UserDetail; setSelected(d); void loadAudit(d.id); }}
+                onDelete={(r) => void deactivate(r as UserDetail)}
+                onRestore={(r) => void restore(r as UserDetail)}
+                onCopy={(r) => setCopyUser(r as UserDetail)}
+                onViewProfile={viewProfile}
+                onCompromisePassword={compromisePassword}
+              />
+            )}
+          />
         </div>
 
         {total > 0 ? (
@@ -315,6 +355,8 @@ export default function UsersPage() {
           onChangeStatus={changeStatus}
           onDelete={(u) => void deactivate(u)}
           onRestore={(u) => void restore(u)}
+          onCopy={(u) => setCopyUser(u)}
+          onCompromisePassword={(u) => void compromisePassword(u)}
         />
 
         <CreateManagedPlayerModal
@@ -326,6 +368,12 @@ export default function UsersPage() {
             setError(null);
             router.replace(`/users?q=${encodeURIComponent(username)}`);
           }}
+        />
+
+        <CopyUserInfoModal
+          user={copyUser}
+          open={!!copyUser}
+          onClose={() => setCopyUser(null)}
         />
       </PageShell>
     </TenantLayout>
