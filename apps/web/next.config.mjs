@@ -25,6 +25,7 @@ const connectSrc = [
   'https://api.clerk.com',
   'https://credible-gopher-8043.clerk.accounts.dev',
   'wss://credible-gopher-8043.clerk.accounts.dev',
+  'https://*.client.protect.clerk.com',
   'https://clerk-telemetry.com',
 ]
   .filter(Boolean)

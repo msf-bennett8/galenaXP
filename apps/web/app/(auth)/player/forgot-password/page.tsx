@@ -24,7 +24,7 @@ export default function PlayerForgotPasswordPage() {
         path="/player/forgot-password"
         routing="path"
         signUpUrl="/player/register"
-        fallbackRedirectUrl="/leaderboard"
+        fallbackRedirectUrl="/dashboard"
       />
     </div>
   );

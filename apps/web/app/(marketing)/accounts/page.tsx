@@ -63,7 +63,7 @@ export default function AccountsPage() {
         actions={
           <>
             <Link
-              href="/register"
+              href="/player/register"
               className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-5 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <UserPlus className="h-4 w-4" aria-hidden />
@@ -131,7 +131,7 @@ export default function AccountsPage() {
         relatedHeading="More from Company"
         ctaTitle="Ready to play?"
         ctaBody="Create an account to book sessions, enter tournaments and track your match history — or sign in if you already have one."
-        ctaHref="/register"
+        ctaHref="/player/register"
         ctaLabel="Create account"
       >
         {/* Create an account */}
@@ -155,7 +155,7 @@ export default function AccountsPage() {
                 history.
               </p>
               <Link
-                href="/register"
+                href="/player/register"
                 className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-4 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Create account

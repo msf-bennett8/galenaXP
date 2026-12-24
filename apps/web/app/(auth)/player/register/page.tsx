@@ -24,7 +24,7 @@ export default function PlayerRegisterPage() {
         path="/player/register"
         routing="path"
         signInUrl="/player/login"
-        fallbackRedirectUrl="/leaderboard"
+        fallbackRedirectUrl="/dashboard"
       />
     </div>
   );
