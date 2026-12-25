@@ -208,6 +208,9 @@ export default function TournamentsPage() {
                       <Link href="/tournaments/register" className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         Register <ChevronRight className="h-3 w-3" aria-hidden />
                       </Link>
+                      <Link href={`/tournaments/${t.id}/bracket`} className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        View bracket <ChevronRight className="h-3 w-3" aria-hidden />
+                      </Link>
                     </div>
                   </article>
                 </li>
