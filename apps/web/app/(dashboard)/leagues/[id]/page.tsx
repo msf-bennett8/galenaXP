@@ -143,7 +143,7 @@ export default function LeagueDetailPage() {
 
   const [editFixture, setEditFixture] = useState<FixtureRow | null>(null);
   const [editDate, setEditDate] = useState('');
-  const [editStatus, setEditStatus] = useState('scheduled');
+  const [editStatus, setEditStatus] = useState<'scheduled' | 'postponed' | 'cancelled'>('scheduled');
   const [editSwap, setEditSwap] = useState(false);
 
   const [attachTeamId, setAttachTeamId] = useState('');
@@ -808,7 +808,7 @@ export default function LeagueDetailPage() {
                 <select
                   id="edit-status"
                   value={editStatus}
-                  onChange={(e) => setEditStatus(e.target.value)}
+                  onChange={(e) => setEditStatus(e.target.value as 'scheduled' | 'postponed' | 'cancelled')}
                   className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-fluid-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="scheduled">Scheduled</option>
