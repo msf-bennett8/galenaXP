@@ -24,6 +24,8 @@ describe('Teams + Leagues lifecycle (integration, test branch)', () => {
   let teams: TeamsService;
   let leagues: LeaguesService;
   let leagueId: string | null = null;
+  let firstLeagueTeamId: string | null = null;   // teamIds[0] after it's promoted
+  let secondLeagueTeamId: string | null = null;  // the second LEAGUE team, created via Prisma
   const teamIds: string[] = [];
   const playerIds: string[] = [];
   let tournamentId: string | null = null;
@@ -138,6 +140,7 @@ describe('Teams + Leagues lifecycle (integration, test branch)', () => {
 
   it('promotes an approved TOURNAMENT team to LEAGUE (one-way) and clears expiry', async () => {
     const id = teamIds[0]!;
+    firstLeagueTeamId = id;
     const saved = await teams.save(playerA, id, {});
     expect((saved as { kind: string }).kind).toBe('LEAGUE');
     expect((saved as { expiresAt: string | null }).expiresAt).toBeNull();
@@ -153,27 +156,48 @@ describe('Teams + Leagues lifecycle (integration, test branch)', () => {
     await expect(teams.save(playerA, id, {})).rejects.toBeTruthy();
   });
 
-  it('creates a second LEAGUE team (admin-created → auto-APPROVED) with 2 members', async () => {
-    const t = await teams.create(admin, { name: `League2 ${TAG}`, tag: 'L2', kind: 'LEAGUE' });
-    const id = (t as { id: string }).id;
+  it('creates a second LEAGUE team directly (2 members, APPROVED)', async () => {
+    // TeamsService.create requires an active Player creator — a synthetic
+    // admin actor can't create a team. Build the second LEAGUE team via
+    // Prisma, matching what a real captain flow produces after approval.
+    const t = await prisma.team.create({
+      data: {
+        tenantId: TENANT_ID,
+        name: `League2 ${TAG}`,
+        tag: 'L2',
+        creatorId: playerIds[1]!,
+        kind: 'LEAGUE',
+        approvalStatus: 'APPROVED',
+        approvedAt: new Date(),
+        approvedBy: admin.userId,
+        maxMembers: 12,
+      },
+    });
+    const id = t.id;
+    secondLeagueTeamId = id;
     teamIds.push(id);
 
-    // The admin is not a player so the creator row would fail — instead we
-    // build the team via direct Prisma in this integration test.
-    // (Simulates what a captain would do in the app.)
-    await prisma.team.update({ where: { id }, data: { creatorId: playerIds[1]! } }).catch(() => {});
     await prisma.teamMember.create({ data: { tenantId: TENANT_ID, teamId: id, playerId: playerIds[1]!, role: 'CAPTAIN' } });
     await prisma.teamMember.create({ data: { tenantId: TENANT_ID, teamId: id, playerId: playerIds[2]!, role: 'MEMBER' } });
+
     const row = await prisma.team.findUnique({ where: { id } });
     expect(row?.kind).toBe('LEAGUE');
     expect(row?.approvalStatus).toBe('APPROVED');
   });
 
   it('one LEAGUE team per player: rejects a second LEAGUE membership', async () => {
-    // playerA is already on teamIds[0] (LEAGUE). Adding playerA to teamIds[1]
-    // (also LEAGUE) must fail with 409/Conflict.
-    const second = teamIds[1]!;
-    await expect(teams.addMember(admin, second, { playerId: playerIds[0]! })).rejects.toBeTruthy();
+    const first = firstLeagueTeamId!;
+    const second = secondLeagueTeamId!;
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+
+    // playerA is on the first LEAGUE team; adding them to the second LEAGUE team must fail.
+    await expect(teams.addMember(admin, second, { playerId: playerIds[0]! })).rejects.toThrow(
+      /already on a league team/i,
+    );
+    // Sanity: playerA is still on the first, not the second.
+    const onSecond = await prisma.teamMember.findFirst({ where: { teamId: second, playerId: playerIds[0]! } });
+    expect(onSecond).toBeNull();
   });
 
   it('creates a league, attaches two LEAGUE teams, and generates fixtures', async () => {
@@ -189,8 +213,8 @@ describe('Teams + Leagues lifecycle (integration, test branch)', () => {
     });
     leagueId = (league as { id: string }).id;
 
-    await leagues.attachTeam(admin, leagueId, { teamId: teamIds[0]! });
-    await leagues.attachTeam(admin, leagueId, { teamId: teamIds[1]! });
+    await leagues.attachTeam(admin, leagueId, { teamId: firstLeagueTeamId! });
+    await leagues.attachTeam(admin, leagueId, { teamId: secondLeagueTeamId! });
 
     const gen = await leagues.generateFixtures(admin, leagueId, { confirm: true, keepPlayed: true });
     expect((gen as { created: number }).created).toBeGreaterThan(0);
