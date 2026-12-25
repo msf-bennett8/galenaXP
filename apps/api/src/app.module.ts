@@ -27,6 +27,7 @@ import { StatusModule } from './modules/status/status.module';
 import { HelpdeskModule } from './modules/helpdesk/helpdesk.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { TeamsModule } from './modules/teams/teams.module';
+import { LeaguesModule } from './modules/leagues/leagues.module';
 import { ChecklistsModule } from './modules/checklists/checklists.module';
 import { LoungeModule } from './modules/lounge/lounge.module';
 import { ContactModule } from './modules/contact/contact.module';
@@ -69,6 +70,7 @@ import { LoginThrottleGuard } from './shared/guards/login-throttle.guard';
     HelpdeskModule,
     WebhooksModule,
     TeamsModule,
+    LeaguesModule,
     ChecklistsModule,
     LoungeModule,
     ContactModule,
