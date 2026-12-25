@@ -15,6 +15,11 @@ enum Role {
   superadmin
 }
 
+enum TeamKind {
+  TOURNAMENT
+  LEAGUE
+}
+
 enum PlayerStatus {
   ACTIVE
   SUSPENDED
@@ -81,6 +86,10 @@ model Tenant {
   teamMembers    TeamMember[]
   teamJoinRequests TeamJoinRequest[]
   tournamentTeamEntries TournamentTeamEntry[]
+  teamApprovalLogs TeamApprovalLog[]
+  leagues        League[]
+  fixtures       Fixture[]
+  tournamentBracketMatches TournamentBracketMatch[]
   loungeStatus   LoungeStatus?
   contactMessages ContactMessage[]
   ideas          Idea[]
@@ -374,6 +383,7 @@ model Tournament {
   tenant  Tenant            @relation(fields: [tenantId], references: [id])
   entries TournamentEntry[]
   teamEntries TournamentTeamEntry[]
+  bracketMatches TournamentBracketMatch[]
 
   @@index([tenantId, date])
   @@index([tenantId, status])
@@ -637,6 +647,22 @@ model Team {
   description String?
   creatorId   String
   status      String    @default("ACTIVE")
+
+  // Phase A (Teams enhancement) — additive, defaulted/nullable (expand-only)
+  kind            TeamKind  @default(TOURNAMENT)
+  approvalStatus  String    @default("PENDING")
+  approvedAt      DateTime?
+  approvedBy      String?
+  rejectionReason String?
+  expiresAt       DateTime?
+  savedAt         DateTime?
+  leagueId        String?
+  primaryColor    String?
+  secondaryColor  String?
+  crestUrl        String?
+  maxMembers      Int       @default(7)
+  homeStationId   String?
+
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
@@ -646,10 +672,17 @@ model Team {
   members      TeamMember[]
   joinRequests TeamJoinRequest[]
   tournamentEntries TournamentTeamEntry[]
+  approvalLogs TeamApprovalLog[]
+  league       League?             @relation(fields: [leagueId], references: [id])
+  homeFixtures Fixture[]           @relation("FixtureHomeTeam")
+  awayFixtures Fixture[]           @relation("FixtureAwayTeam")
 
   @@unique([tenantId, name])
   @@index([tenantId, status])
   @@index([tenantId, creatorId])
+  @@index([tenantId, kind])
+  @@index([tenantId, approvalStatus])
+  @@index([tenantId, leagueId])
   @@map("teams")
 }
 
@@ -707,6 +740,122 @@ model TournamentTeamEntry {
   @@unique([tournamentId, teamId])
   @@index([tenantId, tournamentId])
   @@map("tournament_team_entries")
+}
+
+// ─── Team approval audit (admin approve/reject, save-team promotion) ────────
+
+model TeamApprovalLog {
+  id         String   @id @default(uuid())
+  tenantId   String   @default("galena-xp-pilot")
+  teamId     String
+  actorId    String
+  actorRole  String
+  action     String
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, teamId, createdAt])
+  @@map("team_approval_logs")
+}
+
+// ─── Leagues (persistent team competition) ──────────────────────────────────
+
+model League {
+  id           String   @id @default(uuid())
+  tenantId     String   @default("galena-xp-pilot")
+  name         String
+  season       String?
+  /// ISO weekday numbers: 1=Mon … 7=Sun. Default Mon/Wed/Fri/Sat/Sun.
+  matchDays    Int[]    @default([1, 3, 5, 6, 7])
+  startDate    DateTime
+  endDate      DateTime
+  pointsWin    Int      @default(3)
+  pointsDraw   Int      @default(1)
+  pointsLoss   Int      @default(0)
+  /// Tie-breaker order, e.g. ["GD","GF","H2H","NAME"].
+  tieBreakers  String[] @default(["GD", "GF", "H2H", "NAME"])
+  status       String   @default("draft")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  teams    Team[]
+  fixtures Fixture[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, status])
+  @@map("leagues")
+}
+
+// ─── Fixtures (league matches) ──────────────────────────────────────────────
+
+model Fixture {
+  id           String    @id @default(uuid())
+  tenantId     String    @default("galena-xp-pilot")
+  leagueId     String
+  homeTeamId   String
+  awayTeamId   String
+  scheduledAt  DateTime
+  /// scheduled | played | postponed | cancelled
+  status       String    @default("scheduled")
+  homeScore    Int?
+  awayScore    Int?
+  playedAt     DateTime?
+  recordedBy   String?
+  idempotencyKey String? @unique
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  league   League @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  homeTeam Team   @relation("FixtureHomeTeam", fields: [homeTeamId], references: [id])
+  awayTeam Team   @relation("FixtureAwayTeam", fields: [awayTeamId], references: [id])
+
+  @@unique([leagueId, homeTeamId, awayTeamId, scheduledAt])
+  @@index([tenantId, leagueId, status])
+  @@index([tenantId, scheduledAt])
+  @@map("fixtures")
+}
+
+// ─── Tournament bracket (normalized, admin-adjustable, room for predictions) ─
+
+model TournamentBracketMatch {
+  id           String    @id @default(uuid())
+  tenantId     String    @default("galena-xp-pilot")
+  tournamentId String
+  roundIndex   Int
+  slotIndex    Int
+  /// "Round of 16", "Quarter-final", "Semi-final", "Final", "Third place".
+  roundLabel   String?
+  /// Editable room / table label (e.g. "Station 1", "Table A").
+  roomLabel    String?
+  /// Entrant type: "player" | "team" | null (TBD).
+  entrant1Type String?
+  entrant1Id   String?
+  entrant2Type String?
+  entrant2Id   String?
+  /// Admin prediction — entrant id (player or team) predicted to win.
+  predictedWinnerId String?
+  /// Actual winner id once played.
+  winnerId     String?
+  /// pending | ready | played | bye | cancelled
+  status       String    @default("pending")
+  scheduledAt  DateTime?
+  playedAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, roundIndex, slotIndex])
+  @@index([tenantId, tournamentId, roundIndex])
+  @@index([tenantId, status])
+  @@map("tournament_bracket_matches")
 }
 
 // ─── Lounge status ──────────────────────────────────────────────────────────

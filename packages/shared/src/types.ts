@@ -71,3 +71,72 @@ export type ProfileTournament = {
   entryFee: number;
   paidEntryFee: boolean;
 };
+
+// ─── Teams enhancement / Leagues / Fixtures / Bracket ───────────────────────
+
+export type TeamKind = 'TOURNAMENT' | 'LEAGUE';
+export type TeamApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface LeagueSummary {
+  id: string;
+  name: string;
+  season: string | null;
+  matchDays: number[];
+  startDate: string;
+  endDate: string;
+  pointsWin: number;
+  pointsDraw: number;
+  pointsLoss: number;
+  tieBreakers: string[];
+  status: string;
+}
+
+export interface FixtureRow {
+  id: string;
+  leagueId: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  homeTeam?: { id: string; name: string; tag: string; primaryColor?: string | null; secondaryColor?: string | null } | null;
+  awayTeam?: { id: string; name: string; tag: string; primaryColor?: string | null; secondaryColor?: string | null } | null;
+  scheduledAt: string;
+  status: 'scheduled' | 'played' | 'postponed' | 'cancelled' | string;
+  homeScore: number | null;
+  awayScore: number | null;
+  playedAt: string | null;
+  recordedBy: string | null;
+}
+
+export interface TeamStandingRow {
+  teamId: string;
+  name: string;
+  tag: string;
+  primaryColor: string | null;
+  secondaryColor: string | null;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDifference: number;
+  points: number;
+  form: Array<'W' | 'D' | 'L'>;
+}
+
+export interface BracketMatchRow {
+  id: string;
+  tournamentId: string;
+  roundIndex: number;
+  slotIndex: number;
+  roundLabel: string | null;
+  roomLabel: string | null;
+  entrant1Type: 'player' | 'team' | null;
+  entrant1Id: string | null;
+  entrant2Type: 'player' | 'team' | null;
+  entrant2Id: string | null;
+  predictedWinnerId: string | null;
+  winnerId: string | null;
+  status: 'pending' | 'ready' | 'played' | 'bye' | 'cancelled' | string;
+  scheduledAt: string | null;
+  playedAt: string | null;
+}

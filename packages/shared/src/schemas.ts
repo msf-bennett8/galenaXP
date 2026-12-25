@@ -132,13 +132,24 @@ export type ListPlayersQuery = z.infer<typeof listPlayersQuerySchema>;
 
 // ─── Teams ──────────────────────────────────────────────────────────────────
 
-export const teamRoleSchema = z.enum(['CAPTAIN', 'MEMBER']);
+export const teamRoleSchema = z.enum(['CAPTAIN', 'VICE_CAPTAIN', 'MEMBER']);
 export type TeamRole = z.infer<typeof teamRoleSchema>;
+
+export const teamKindSchema = z.enum(['TOURNAMENT', 'LEAGUE']);
+export type TeamKindInput = z.infer<typeof teamKindSchema>;
+
+export const teamApprovalStatusSchema = z.enum(['PENDING', 'APPROVED', 'REJECTED']);
+export type TeamApprovalStatusInput = z.infer<typeof teamApprovalStatusSchema>;
+
+export const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
+export const hexColorSchema = z.string().regex(HEX_COLOR_REGEX, 'Must be a hex colour like #1A2B3C');
 
 export const createTeamSchema = z.object({
   name: z.string().min(2).max(60),
   tag: z.string().min(1).max(4),
   description: z.string().max(300).optional(),
+  /** Defaults to TOURNAMENT — backward compatible with existing callers. */
+  kind: teamKindSchema.optional().default('TOURNAMENT'),
 });
 export type CreateTeamInput = z.infer<typeof createTeamSchema>;
 
@@ -146,6 +157,12 @@ export const updateTeamSchema = z.object({
   name: z.string().min(2).max(60).optional(),
   tag: z.string().min(1).max(4).optional(),
   description: z.string().max(300).optional(),
+  primaryColor: hexColorSchema.optional(),
+  secondaryColor: hexColorSchema.optional(),
+  crestUrl: z.string().url().max(500).optional(),
+  /** Team settings: 2–12, but capped by kind in the service (TOURNAMENT max 7). */
+  maxMembers: z.number().int().min(2).max(12).optional(),
+  homeStationId: z.string().uuid().optional(),
 });
 export type UpdateTeamInput = z.infer<typeof updateTeamSchema>;
 
@@ -165,6 +182,125 @@ export const enterTournamentTeamSchema = z.object({
   paidEntryFee: z.boolean().default(false),
 });
 export type EnterTournamentTeamInput = z.infer<typeof enterTournamentTeamSchema>;
+
+export const rejectTeamSchema = z.object({
+  reason: z.string().min(2).max(300),
+});
+export type RejectTeamInput = z.infer<typeof rejectTeamSchema>;
+
+export const transferCaptainSchema = z.object({
+  playerId: z.string().uuid(),
+});
+export type TransferCaptainInput = z.infer<typeof transferCaptainSchema>;
+
+export const listTeamsQuerySchema = z.object({
+  kind: teamKindSchema.optional(),
+  approvalStatus: teamApprovalStatusSchema.optional(),
+  leagueId: z.string().uuid().optional(),
+  mine: z.coerce.boolean().optional().default(false),
+});
+export type ListTeamsQuery = z.infer<typeof listTeamsQuerySchema>;
+
+/** Promote a TOURNAMENT team to a LEAGUE team (one-way). */
+export const saveTeamSchema = z.object({
+  /** Optional league to attach to immediately. */
+  leagueId: z.string().uuid().optional(),
+});
+export type SaveTeamInput = z.infer<typeof saveTeamSchema>;
+
+// ─── Leagues ────────────────────────────────────────────────────────────────
+
+export const leagueStatusSchema = z.enum(['draft', 'active', 'completed', 'archived']);
+export type LeagueStatus = z.infer<typeof leagueStatusSchema>;
+
+export const tieBreakerSchema = z.enum(['GD', 'GF', 'H2H', 'NAME', 'WINS']);
+export type TieBreaker = z.infer<typeof tieBreakerSchema>;
+
+export const createLeagueSchema = z.object({
+  name: z.string().min(2).max(80),
+  season: z.string().max(40).optional(),
+  matchDays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
+  startDate: z.coerce.date(),
+  endDate: z.coerce.date(),
+  pointsWin: z.number().int().min(0).max(10).optional().default(3),
+  pointsDraw: z.number().int().min(0).max(10).optional().default(1),
+  pointsLoss: z.number().int().min(0).max(10).optional().default(0),
+  tieBreakers: z.array(tieBreakerSchema).min(1).max(5).optional().default(['GD', 'GF', 'H2H', 'NAME']),
+});
+export type CreateLeagueInput = z.infer<typeof createLeagueSchema>;
+
+export const updateLeagueSchema = z.object({
+  name: z.string().min(2).max(80).optional(),
+  season: z.string().max(40).optional(),
+  matchDays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
+  startDate: z.coerce.date().optional(),
+  endDate: z.coerce.date().optional(),
+  pointsWin: z.number().int().min(0).max(10).optional(),
+  pointsDraw: z.number().int().min(0).max(10).optional(),
+  pointsLoss: z.number().int().min(0).max(10).optional(),
+  tieBreakers: z.array(tieBreakerSchema).min(1).max(5).optional(),
+  status: leagueStatusSchema.optional(),
+});
+export type UpdateLeagueInput = z.infer<typeof updateLeagueSchema>;
+
+export const attachLeagueTeamSchema = z.object({
+  teamId: z.string().uuid(),
+});
+export type AttachLeagueTeamInput = z.infer<typeof attachLeagueTeamSchema>;
+
+export const generateFixturesSchema = z.object({
+  /** Keep played fixtures, cancel unplayed, regenerate unplayed. Default true. */
+  keepPlayed: z.boolean().optional().default(true),
+  /** Explicit confirmation for destructive regeneration. */
+  confirm: z.literal(true),
+});
+export type GenerateFixturesInput = z.infer<typeof generateFixturesSchema>;
+
+export const updateFixtureSchema = z.object({
+  scheduledAt: z.coerce.date().optional(),
+  status: z.enum(['scheduled', 'postponed', 'cancelled']).optional(),
+  /** Swap home and away teams. */
+  swapHomeAway: z.boolean().optional(),
+});
+export type UpdateFixtureInput = z.infer<typeof updateFixtureSchema>;
+
+export const recordFixtureResultSchema = z.object({
+  homeScore: z.number().int().min(0).max(99),
+  awayScore: z.number().int().min(0).max(99),
+  idempotencyKey: z.string().uuid(),
+});
+export type RecordFixtureResultInput = z.infer<typeof recordFixtureResultSchema>;
+
+// ─── Tournament bracket ─────────────────────────────────────────────────────
+
+export const bracketEntrantTypeSchema = z.enum(['player', 'team']);
+export type BracketEntrantType = z.infer<typeof bracketEntrantTypeSchema>;
+
+export const bracketMatchStatusSchema = z.enum(['pending', 'ready', 'played', 'bye', 'cancelled']);
+export type BracketMatchStatus = z.infer<typeof bracketMatchStatusSchema>;
+
+export const generateBracketSchema = z.object({
+  /** "player" or "team" — defaults to the tournament's entry mode. */
+  entrantType: bracketEntrantTypeSchema.optional(),
+  /** Optional seeding order of entrant ids; if omitted, registration order is used. */
+  seedOrder: z.array(z.string().uuid()).optional(),
+  /** Explicit confirmation (regeneration cancels unplayed bracket matches). */
+  confirm: z.literal(true).optional(),
+});
+export type GenerateBracketInput = z.infer<typeof generateBracketSchema>;
+
+export const updateBracketMatchSchema = z.object({
+  roomLabel: z.string().max(60).nullable().optional(),
+  scheduledAt: z.coerce.date().nullable().optional(),
+  entrant1Type: bracketEntrantTypeSchema.nullable().optional(),
+  entrant1Id: z.string().uuid().nullable().optional(),
+  entrant2Type: bracketEntrantTypeSchema.nullable().optional(),
+  entrant2Id: z.string().uuid().nullable().optional(),
+  predictedWinnerId: z.string().uuid().nullable().optional(),
+  winnerId: z.string().uuid().nullable().optional(),
+  status: bracketMatchStatusSchema.optional(),
+});
+export type UpdateBracketMatchInput = z.infer<typeof updateBracketMatchSchema>;
 
 // ─── Lounge status ──────────────────────────────────────────────────────────
 
