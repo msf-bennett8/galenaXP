@@ -87,6 +87,9 @@ export default function LeaderboardPage() {
     if (id && uname) {
       setSeedPlayer({ id, username: uname });
       setRecordOpen(true);
+    } else if (id === '1') {
+      // "Record match" from the profile menu — no seed, just open the modal.
+      setRecordOpen(true);
     }
   }, []);
 

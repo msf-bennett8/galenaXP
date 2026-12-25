@@ -421,7 +421,8 @@ import {
   HelpCircle, Activity, Bell, Search, FileText, Users,
   Shield, Swords, QrCode, Gift, BookOpen, AlertTriangle,
   Briefcase, MessageSquare, PlusCircle, CheckCircle, Wallet,
-  Ellipsis, ChevronDown,
+  Ellipsis, ChevronDown, UserRound, Settings as SettingsIcon,
+  UserPlus, Swords as SwordsIcon, LogOut, MessageCircle,
 } from 'lucide-react';
 import { Button } from '../button';
 import { GalenaXPLogo } from '../logo';
@@ -464,6 +465,7 @@ const PLAYER_ACTIONS: PanelLink[] = [
 
 const WORKSPACE: PanelLink[] = [
   { href: '/dashboard', label: 'Dashboard', icon: Activity, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/profile', label: 'Profile', icon: UserRound, roles: ['player'] },
   { href: '/notes', label: 'Notes', icon: FileText, roles: ['attendant', 'admin', 'superadmin'] },
   { href: '/inbox', label: 'Inbox', icon: MessageSquare, roles: ['player', 'attendant', 'admin', 'superadmin'] },
   { href: '/messages', label: 'Messages', icon: MessageSquare, roles: ['player', 'attendant', 'admin', 'superadmin'] },
@@ -737,11 +739,15 @@ export function TenantNavbar() {
               <Bell className="h-5 w-5" />
             </button>
 
-            <Link href="/settings" className="hidden sm:flex items-center gap-2 p-1 rounded-full hover:bg-[hsl(var(--secondary))]" aria-label="Settings">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[hsl(var(--primary))]/20 text-[hsl(var(--primary))]">
-                <Users className="h-4 w-4" />
-              </div>
-            </Link>
+            <ProfileMenu
+              role={role}
+              username={usernameDisplay}
+              email={email}
+              isAuthenticated={isAuthenticated}
+              onOpenAccount={() => setAccountOpen(true)}
+              accountTriggerRef={accountTriggerRef}
+              onSignOut={handleSignOut}
+            />
 
             {role === 'player' && (
               <Link href="/bookings" className="hidden sm:block">

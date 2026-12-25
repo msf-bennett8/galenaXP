@@ -65,6 +65,11 @@ export default function UsersPage() {
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('new') === '1') setCreateOpen(true);
+  }, []);
   const [copyUser, setCopyUser] = useState<UserDetail | null>(null);
 
   const applyFilters = useCallback(

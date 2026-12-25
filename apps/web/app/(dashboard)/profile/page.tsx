@@ -36,10 +36,25 @@ export default function ProfilePage() {
     })();
   }, [user]);
 
-  if (status === 'loading' || !profile) {
+  if (status === 'loading') {
     return (
       <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
         <div className="p-8 text-center text-fluid-sm text-muted-foreground">Loading profile…</div>
+      </TenantLayout>
+    );
+  }
+
+  if (error || !profile) {
+    return (
+      <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
+        <div className="mx-auto max-w-xl space-y-4 p-8 text-center">
+          <p role="alert" className="text-fluid-sm text-destructive">
+            {error ?? 'No player profile is linked to this account.'}
+          </p>
+          <p className="text-fluid-xs text-muted-foreground">
+            Staff accounts do not have a player profile. Use <Link href="/users" className="text-primary hover:underline">Users</Link> to manage players, or <Link href="/settings" className="text-primary hover:underline">Settings</Link> for account options.
+          </p>
+        </div>
       </TenantLayout>
     );
   }

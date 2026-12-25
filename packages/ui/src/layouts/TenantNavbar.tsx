@@ -10,7 +10,8 @@ import {
   HelpCircle, Activity, Bell, Search, FileText, Users,
   Shield, Swords, QrCode, Gift, BookOpen, AlertTriangle,
   Briefcase, MessageSquare, PlusCircle, CheckCircle, Wallet,
-  Ellipsis, ChevronDown,
+  Ellipsis, ChevronDown, UserRound, Settings as SettingsIcon,
+  UserPlus, Swords as SwordsIcon, LogOut, MessageCircle,
 } from 'lucide-react';
 import { Button } from '../button';
 import { GalenaXPLogo } from '../logo';
@@ -53,6 +54,7 @@ const PLAYER_ACTIONS: PanelLink[] = [
 
 const WORKSPACE: PanelLink[] = [
   { href: '/dashboard', label: 'Dashboard', icon: Activity, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/profile', label: 'Profile', icon: UserRound, roles: ['player'] },
   { href: '/notes', label: 'Notes', icon: FileText, roles: ['attendant', 'admin', 'superadmin'] },
   { href: '/inbox', label: 'Inbox', icon: MessageSquare, roles: ['player', 'attendant', 'admin', 'superadmin'] },
   { href: '/messages', label: 'Messages', icon: MessageSquare, roles: ['player', 'attendant', 'admin', 'superadmin'] },
@@ -195,6 +197,129 @@ export function TenantNavbar() {
     };
   }, [isMobileMenuOpen]);
 
+  function ProfileMenu({
+  role,
+  username,
+  email,
+  isAuthenticated,
+  onOpenAccount,
+  accountTriggerRef,
+  onSignOut,
+}: {
+  role: Role | null;
+  username: string;
+  email: string;
+  isAuthenticated: boolean;
+  onOpenAccount: () => void;
+  accountTriggerRef: React.RefObject<HTMLButtonElement>;
+  onSignOut: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const isStaff = role === 'attendant' || role === 'admin' || role === 'superadmin';
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+
+  if (!isAuthenticated) return null;
+
+  const initial = (username || 'G').charAt(0).toUpperCase();
+
+  return (
+    <div ref={wrapRef} className="relative hidden sm:block">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Open profile menu"
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-[hsl(var(--primary))]/20 text-[hsl(var(--primary))] hover:bg-[hsl(var(--primary))]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+      >
+        <span className="text-fluid-sm font-bold">{initial}</span>
+      </button>
+
+      {open ? (
+        <div
+          role="menu"
+          className="absolute end-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl"
+        >
+          <div className="border-b border-[hsl(var(--border))] p-3">
+            <div className="truncate text-fluid-sm font-semibold text-[hsl(var(--foreground))]">{username}</div>
+            <div className="truncate text-fluid-xs text-[hsl(var(--muted-foreground))]">{email || '—'}</div>
+            {role ? (
+              <span className="mt-2 inline-flex items-center rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--secondary))] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+                {ROLE_LABEL[role]}
+              </span>
+            ) : null}
+          </div>
+
+          <MenuLink href="/profile" icon={UserRound} label="Profile" onClose={() => setOpen(false)} />
+          <MenuLink href="/settings" icon={SettingsIcon} label="Settings" onClose={() => setOpen(false)} />
+          <MenuLink href="/messages" icon={MessageCircle} label="Messages" onClose={() => setOpen(false)} />
+
+          {isStaff ? (
+            <>
+              <div className="my-1 border-t border-[hsl(var(--border))]/60" />
+              <MenuLink href="/users?new=1" icon={UserPlus} label="New user" onClose={() => setOpen(false)} />
+              <MenuLink href="/leaderboard?record=1" icon={SwordsIcon} label="Record match" onClose={() => setOpen(false)} />
+            </>
+          ) : null}
+
+          <div className="my-1 border-t border-[hsl(var(--border))]/60" />
+          <button
+            ref={accountTriggerRef}
+            type="button"
+            onClick={() => { setOpen(false); onOpenAccount(); }}
+            role="menuitem"
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-fluid-sm text-[hsl(var(--foreground))] hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))]"
+          >
+            <Ellipsis className="h-4 w-4" aria-hidden /> Account menu
+          </button>
+          <button
+            type="button"
+            onClick={() => { setOpen(false); onSignOut(); }}
+            role="menuitem"
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-fluid-sm text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))]"
+          >
+            <LogOut className="h-4 w-4" aria-hidden /> Sign out
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function MenuLink({
+  href,
+  icon: Icon,
+  label,
+  onClose,
+}: {
+  href: string;
+  icon: React.ElementType;
+  label: string;
+  onClose: () => void;
+}) {
+  return (
+    <Link
+      href={href}
+      role="menuitem"
+      onClick={onClose}
+      className="flex w-full items-center gap-2 px-3 py-2 text-left text-fluid-sm text-[hsl(var(--foreground))] hover:bg-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))]"
+    >
+      <Icon className="h-4 w-4" aria-hidden /> {label}
+    </Link>
+  );
+}
+
   const handleSignOut = async () => {
     try {
       if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
@@ -332,11 +457,15 @@ export function TenantNavbar() {
               <Bell className="h-5 w-5" />
             </button>
 
-            <Link href="/settings" className="hidden sm:flex items-center gap-2 p-1 rounded-full hover:bg-[hsl(var(--secondary))]" aria-label="Settings">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[hsl(var(--primary))]/20 text-[hsl(var(--primary))]">
-                <Users className="h-4 w-4" />
-              </div>
-            </Link>
+            <ProfileMenu
+              role={role}
+              username={usernameDisplay}
+              email={email}
+              isAuthenticated={isAuthenticated}
+              onOpenAccount={() => setAccountOpen(true)}
+              accountTriggerRef={accountTriggerRef}
+              onSignOut={handleSignOut}
+            />
 
             {role === 'player' && (
               <Link href="/bookings" className="hidden sm:block">
