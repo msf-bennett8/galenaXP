@@ -103,10 +103,10 @@ describe('league + fixture schemas', () => {
   });
 
   it('createLeagueSchema validates matchDays 1–7 and rejects empty', () => {
-    expect(createLeagueSchema.safeParse({ name: 'L', startDate: '2027-01-01', endDate: '2027-02-01', matchDays: [1, 3, 5, 6, 7] }).success).toBe(true);
-    expect(createLeagueSchema.safeParse({ name: 'L', startDate: '2027-01-01', endDate: '2027-02-01', matchDays: [] }).success).toBe(false);
-    expect(createLeagueSchema.safeParse({ name: 'L', startDate: '2027-01-01', endDate: '2027-02-01', matchDays: [0] }).success).toBe(false);
-    expect(createLeagueSchema.safeParse({ name: 'L', startDate: '2027-01-01', endDate: '2027-02-01', matchDays: [8] }).success).toBe(false);
+    expect(createLeagueSchema.safeParse({ name: 'League', startDate: '2027-01-01', endDate: '2027-02-01', matchDays: [1, 3, 5, 6, 7] }).success).toBe(true);
+    expect(createLeagueSchema.safeParse({ name: 'League', startDate: '2027-01-01', endDate: '2027-02-01', matchDays: [] }).success).toBe(false);
+    expect(createLeagueSchema.safeParse({ name: 'League', startDate: '2027-01-01', endDate: '2027-02-01', matchDays: [0] }).success).toBe(false);
+    expect(createLeagueSchema.safeParse({ name: 'League', startDate: '2027-01-01', endDate: '2027-02-01', matchDays: [8] }).success).toBe(false);
   });
 
   it('updateLeagueSchema allows changing matchDays + points + status', () => {
