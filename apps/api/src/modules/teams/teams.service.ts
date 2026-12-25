@@ -143,17 +143,34 @@ export class TeamsService {
   // ─── Create ───────────────────────────────────────────────────────────────
 
   async create(actor: Actor, input: CreateTeamInput) {
-    // Creating an account-level team requires an active Player row. Staff
-    // accounts that are not linked to a Player row cannot be captains of a
-    // player team (a Player row is the gaming identity; staff may manage
-    // teams via admin+. If staff need to create a team, they need a Player
-    // row — same rule as before this change).
-    const creator = await prisma.player.findFirst({
-      where: { tenantId: PILOT_TENANT_ID, id: actor.userId, deletedAt: null },
+    // Resolve the captain. Players create their own team (captain = self, and
+    // they must be an active Player). Staff (attendant/admin/superadmin) must
+    // supply `captainPlayerId` — a real active Player — because StaffUser rows
+    // are not Player rows. This lets an attendant set up a team at the counter
+    // for a walk-in while keeping the Player FK honest.
+    const isPlayerActor = actor.role === 'player';
+
+    let captainId: string;
+    if (isPlayerActor) {
+      if (input.captainPlayerId && input.captainPlayerId !== actor.userId) {
+        throw new ForbiddenException('Players may only create a team with themselves as captain');
+      }
+      captainId = actor.userId;
+    } else {
+      if (!input.captainPlayerId) {
+        throw new BadRequestException(
+          'Staff creating a team must supply captainPlayerId (a real, active player)',
+        );
+      }
+      captainId = input.captainPlayerId;
+    }
+
+    const captain = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: captainId, deletedAt: null },
       select: { id: true, status: true },
     });
-    if (!creator || creator.status !== 'ACTIVE') {
-      throw new ForbiddenException('Only an active player account can create a team');
+    if (!captain || captain.status !== 'ACTIVE') {
+      throw new ForbiddenException('Captain must be an active player account');
     }
 
     const kind = input.kind ?? 'TOURNAMENT';
@@ -179,7 +196,7 @@ export class TeamsService {
         name: input.name,
         tag: input.tag.toUpperCase(),
         description: input.description ?? null,
-        creatorId: actor.userId,
+        creatorId: captainId,
         status: 'ACTIVE',
         kind,
         approvalStatus: autoApproved ? 'APPROVED' : 'PENDING',
@@ -188,7 +205,7 @@ export class TeamsService {
         expiresAt,
         maxMembers: this.maxMembersForKind(kind),
         members: {
-          create: [{ tenantId: PILOT_TENANT_ID, playerId: actor.userId, role: 'CAPTAIN' }],
+          create: [{ tenantId: PILOT_TENANT_ID, playerId: captainId, role: 'CAPTAIN' }],
         },
       },
       include: {

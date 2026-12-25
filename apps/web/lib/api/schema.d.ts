@@ -2526,6 +2526,11 @@ export interface components {
              * @enum {string}
              */
             kind: "TOURNAMENT" | "LEAGUE";
+            /**
+             * Format: uuid
+             * @description Captain Player id. Required for staff actors (attendant/admin/superadmin); players omit it (they are the captain).
+             */
+            captainPlayerId?: string;
         };
         TeamLeagueRefResponse: {
             id: string;

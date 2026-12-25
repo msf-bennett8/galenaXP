@@ -167,6 +167,13 @@ export default function TeamsPage() {
   const [newName, setNewName] = useState('');
   const [newTag, setNewTag] = useState('');
   const [newDesc, setNewDesc] = useState('');
+  // Staff create-team flow: staff (attendant/admin/superadmin) must pick a
+  // captain because StaffUser rows are not Player rows. Players create their
+  // own team and never see this picker.
+  const [captainQuery, setCaptainQuery] = useState('');
+  const [captainMatches, setCaptainMatches] = useState<Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>>([]);
+  const [captainPlayerId, setCaptainPlayerId] = useState<string | null>(null);
+  const [captainSearching, setCaptainSearching] = useState(false);
 
   // Join request modal
   const [joinMessage, setJoinMessage] = useState('');
@@ -198,6 +205,30 @@ export default function TeamsPage() {
   const isAuthed = !!user;
   const isStaff = !!user && (user.role === 'attendant' || isAdminRole(user.role));
   const isAdmin = isAdminRole(user?.role);
+  // Staff must supply a captain when creating a team. Debounced player search.
+  const needsCaptainPicker = isStaff;
+  useEffect(() => {
+    if (!createOpen || !needsCaptainPicker) return;
+    const q = captainQuery.trim();
+    if (q.length === 0) {
+      setCaptainMatches([]);
+      setCaptainSearching(false);
+      return;
+    }
+    setCaptainSearching(true);
+    const t = setTimeout(async () => {
+      try {
+        const client = createApiClient();
+        const res = await client.GET('/api/v1/players/search', { params: { query: { q } } });
+        setCaptainMatches((res.data as unknown as Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>) ?? []);
+      } catch {
+        setCaptainMatches([]);
+      } finally {
+        setCaptainSearching(false);
+      }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [captainQuery, createOpen, needsCaptainPicker]);
 
   const tabs = isStaff ? TABS_FOR_STAFF : TABS_FOR_PLAYER;
 
@@ -292,6 +323,13 @@ export default function TeamsPage() {
   async function createTeam(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
+
+    // Staff must pick a captain before creating.
+    if (needsCaptainPicker && !captainPlayerId) {
+      setError('Pick a captain player before creating the team.');
+      return;
+    }
+
     setBusy(true);
     setError(null);
     try {
@@ -302,10 +340,23 @@ export default function TeamsPage() {
           tag: newTag.trim().toUpperCase(),
           description: newDesc.trim() || undefined,
           kind: newKind,
+          // Only sent for staff; players create their own team (captain = self).
+          ...(needsCaptainPicker ? { captainPlayerId: captainPlayerId ?? undefined } : {}),
         },
       });
       if (res.error || !res.data) {
-        setError('Failed to create team — name may be taken.');
+        // Surface the real reason from the API (ForbiddenException /
+        // BadRequestException / ConflictException messages come back as
+        // `error.message`). Fall back to a generic hint only when the body
+        // has no readable message.
+        const apiErr = res.error as { message?: string | string[] } | undefined;
+        const raw =
+          apiErr && typeof apiErr === 'object' && 'message' in apiErr
+            ? Array.isArray((apiErr as { message?: string | string[] }).message)
+              ? (apiErr as { message: string[] }).message.join(', ')
+              : (apiErr as { message?: string }).message
+            : undefined;
+        setError(raw ? String(raw) : 'Failed to create team — name may be taken.');
         return;
       }
       setCreateOpen(false);
@@ -313,12 +364,19 @@ export default function TeamsPage() {
       setNewTag('');
       setNewDesc('');
       setNewKind('TOURNAMENT');
+      setCaptainPlayerId(null);
+      setCaptainQuery('');
+      setCaptainMatches([]);
       const created = res.data as unknown as { id: string };
       // Reset to ALL so the newly created team is visible regardless of filter.
       setTab('ALL');
       setSelectedId(created.id);
       await loadTeams();
-      flash(newKind === 'LEAGUE' ? 'League team created — pending admin approval.' : 'Tournament team created — pending admin approval.');
+      flash(
+        newKind === 'LEAGUE'
+          ? 'League team created — pending admin approval.'
+          : 'Tournament team created — pending admin approval.',
+      );
     } catch {
       setError('Failed to create team.');
     } finally {
@@ -1268,6 +1326,66 @@ export default function TeamsPage() {
               <label htmlFor="team-desc" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Description (optional)</label>
               <Input id="team-desc" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Friday knockout crew" className="mt-1 min-h-[44px]" />
             </div>
+            {needsCaptainPicker ? (
+              <div>
+                <label htmlFor="team-captain" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Captain player (required for staff)
+                </label>
+                {captainPlayerId ? (
+                  <div className="mt-1 flex items-center justify-between gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-2 text-fluid-sm">
+                    <span className="truncate font-semibold text-foreground">
+                      {captainMatches.find((m) => m.id === captainPlayerId)?.username ?? captainPlayerId}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCaptainPlayerId(null);
+                        setCaptainQuery('');
+                        setCaptainMatches([]);
+                      }}
+                      className="rounded-md px-2 py-1 text-fluid-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Change
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <Input
+                      id="team-captain"
+                      value={captainQuery}
+                      onChange={(e) => setCaptainQuery(e.target.value)}
+                      placeholder="Search username…"
+                      className="mt-1 min-h-[44px]"
+                    />
+                    {captainQuery.trim().length > 0 ? (
+                      <ul className="mt-1 max-h-40 overflow-y-auto rounded-md border border-border bg-background py-1 text-fluid-sm">
+                        {captainSearching ? (
+                          <li className="px-3 py-2 text-fluid-xs text-muted-foreground">Searching…</li>
+                        ) : captainMatches.length === 0 ? (
+                          <li className="px-3 py-2 text-fluid-xs italic text-muted-foreground">No players match.</li>
+                        ) : (
+                          captainMatches.map((m) => (
+                            <li key={m.id}>
+                              <button
+                                type="button"
+                                onClick={() => setCaptainPlayerId(m.id)}
+                                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                <span className="truncate">{m.username}</span>
+                                {m.isMinor ? <span className="text-fluid-xs text-muted-foreground">minor</span> : null}
+                              </button>
+                            </li>
+                          ))
+                        )}
+                      </ul>
+                    ) : null}
+                  </>
+                )}
+                <p className="mt-1 text-fluid-xs text-muted-foreground">
+                  Staff accounts are not Player rows — pick the player who will be the team captain.
+                </p>
+              </div>
+            ) : null}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => setCreateOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
               <Button type="submit" variant="primary" size="sm" loading={busy} className="min-h-[44px]">Create team</Button>

@@ -6,6 +6,12 @@ export class CreateTeamBody {
   @ApiPropertyOptional({ example: 'Friday knockout crew' }) description?: string;
   @ApiPropertyOptional({ enum: ['TOURNAMENT', 'LEAGUE'], default: 'TOURNAMENT' })
   kind?: 'TOURNAMENT' | 'LEAGUE';
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Captain Player id. Required for staff actors (attendant/admin/superadmin); players omit it (they are the captain).',
+  })
+  captainPlayerId?: string;
 }
 
 export class UpdateTeamBody {

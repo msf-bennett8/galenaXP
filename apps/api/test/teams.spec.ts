@@ -30,6 +30,18 @@ describe('team schemas', () => {
     expect(parsed.kind).toBe('TOURNAMENT');
   });
 
+  it('createTeamSchema accepts optional captainPlayerId (uuid) for staff flows', () => {
+    const parsed = createTeamSchema.parse({
+      name: 'Estate XI',
+      tag: 'EX',
+      captainPlayerId: '11111111-1111-4111-8111-111111111111',
+    });
+    expect(parsed.captainPlayerId).toBe('11111111-1111-4111-8111-111111111111');
+    expect(
+      createTeamSchema.safeParse({ name: 'Estate XI', tag: 'EX', captainPlayerId: 'not-a-uuid' }).success,
+    ).toBe(false);
+  });
+
   it('createTeamSchema accepts LEAGUE kind and rejects unknown kind', () => {
     expect(createTeamSchema.safeParse({ name: 'League FC', tag: 'LFC', kind: 'LEAGUE' }).success).toBe(true);
     expect(createTeamSchema.safeParse({ name: 'Bad FC', tag: 'BFC', kind: 'OTHER' }).success).toBe(false);

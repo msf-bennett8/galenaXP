@@ -1,0 +1,96 @@
+jest.mock('@galena-xp/database', () => ({
+  prisma: {
+    player: { findFirst: jest.fn() },
+    team: { findFirst: jest.fn(), create: jest.fn() },
+    teamApprovalLog: { create: jest.fn() },
+    teamMember: { count: jest.fn() },
+    $transaction: jest.fn(),
+  },
+}));
+
+import { prisma } from '@galena-xp/database';
+import { TeamsService } from '../src/modules/teams/teams.service';
+
+const PLAYER = { userId: 'p1', role: 'player' };
+const STAFF = { userId: 'staff1', role: 'admin' };
+
+describe('TeamsService.create — captain resolution', () => {
+  const svc = new TeamsService();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (prisma.player.findFirst as jest.Mock).mockResolvedValue({ id: 'p1', status: 'ACTIVE' });
+    (prisma.team.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.team.create as jest.Mock).mockResolvedValue({
+      id: 't1',
+      name: 'Estate XI',
+      tag: 'EX',
+      description: null,
+      creatorId: 'p1',
+      status: 'ACTIVE',
+      kind: 'TOURNAMENT',
+      approvalStatus: 'PENDING',
+      approvedAt: null,
+      approvedBy: null,
+      rejectionReason: null,
+      expiresAt: null,
+      savedAt: null,
+      leagueId: null,
+      primaryColor: null,
+      secondaryColor: null,
+      crestUrl: null,
+      maxMembers: 7,
+      homeStationId: null,
+      createdAt: new Date(),
+      creator: { username: 'alice' },
+      league: null,
+      _count: { members: 1 },
+    });
+  });
+
+  it('player creates own team as captain (captainPlayerId omitted)', async () => {
+    await svc.create(PLAYER, { name: 'Estate XI', tag: 'EX', kind: 'TOURNAMENT' });
+    const args = (prisma.team.create as jest.Mock).mock.calls[0][0];
+    expect(args.data.creatorId).toBe('p1');
+    expect(args.data.members.create[0].playerId).toBe('p1');
+    expect(args.data.members.create[0].role).toBe('CAPTAIN');
+  });
+
+  it('player cannot set a different captain', async () => {
+    await expect(
+      svc.create(PLAYER, {
+        name: 'Estate XI',
+        tag: 'EX',
+        kind: 'TOURNAMENT',
+        captainPlayerId: 'someone-else-uuid',
+      }),
+    ).rejects.toThrow(/themselves as captain/i);
+  });
+
+  it('staff must supply captainPlayerId', async () => {
+    await expect(
+      svc.create(STAFF, { name: 'Estate XI', tag: 'EX', kind: 'TOURNAMENT' }),
+    ).rejects.toThrow(/captainPlayerId/i);
+  });
+
+  it('staff with captainPlayerId creates team with that player as captain', async () => {
+    await svc.create(STAFF, {
+      name: 'Estate XI',
+      tag: 'EX',
+      kind: 'TOURNAMENT',
+      captainPlayerId: 'p1',
+    });
+    const args = (prisma.team.create as jest.Mock).mock.calls[0][0];
+    expect(args.data.creatorId).toBe('p1');
+    expect(args.data.members.create[0].playerId).toBe('p1');
+    expect(args.data.approvalStatus).toBe('APPROVED'); // admin+ auto-approves
+    expect(args.data.approvedBy).toBe('staff1');
+  });
+
+  it('rejects when the captain player is not active', async () => {
+    (prisma.player.findFirst as jest.Mock).mockResolvedValue({ id: 'p1', status: 'SUSPENDED' });
+    await expect(
+      svc.create(STAFF, { name: 'Estate XI', tag: 'EX', kind: 'TOURNAMENT', captainPlayerId: 'p1' }),
+    ).rejects.toThrow(/active player/i);
+  });
+});

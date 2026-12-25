@@ -6656,6 +6656,11 @@
               "LEAGUE"
             ],
             "default": "TOURNAMENT"
+          },
+          "captainPlayerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Captain Player id. Required for staff actors (attendant/admin/superadmin); players omit it (they are the captain)."
           }
         },
         "required": [

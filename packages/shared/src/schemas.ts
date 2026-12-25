@@ -150,6 +150,12 @@ export const createTeamSchema = z.object({
   description: z.string().max(300).optional(),
   /** Defaults to TOURNAMENT — backward compatible with existing callers. */
   kind: teamKindSchema.optional().default('TOURNAMENT'),
+  /**
+   * Captain Player id. Required when a staff actor (attendant/admin/superadmin)
+   * creates the team — StaffUser rows are not Player rows, so the captain must
+   * be provided explicitly. Players omit it (they are the captain).
+   */
+  captainPlayerId: z.string().uuid().optional(),
 });
 export type CreateTeamInput = z.infer<typeof createTeamSchema>;
 
