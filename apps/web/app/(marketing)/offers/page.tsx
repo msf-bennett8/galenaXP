@@ -9,6 +9,10 @@ import {
   Plus,
   Trash2,
   ShieldCheck,
+  Pencil,
+  Power,
+  PowerOff,
+  Star,
 } from 'lucide-react';
 import { Button, Input, Badge } from '@galena-xp/ui';
 import { PageShell } from '@/components/marketing/PageShell';
@@ -18,6 +22,7 @@ import { FaqSection } from '@/components/marketing/FaqSection';
 import { JsonLd } from '@/components/marketing/JsonLd';
 import { createApiClient } from '@/lib/api/client';
 import { mutate } from '@/lib/offline/mutate';
+import { ConfirmModal } from '@/components/ConfirmModal';
 
 interface Preset {
   id: string;
@@ -26,6 +31,7 @@ interface Preset {
   price: number;
   description: string | null;
   active: boolean;
+  popular: boolean;
 }
 type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
 
@@ -45,6 +51,10 @@ export default function OffersPage() {
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Preset | null>(null);
+  const [editForm, setEditForm] = useState({ duration: '', price: '', description: '' });
+  const [confirmDelete, setConfirmDelete] = useState<Preset | null>(null);
 
   const canEdit = role === 'admin' || role === 'superadmin';
   const page = operationsPage('offers');
@@ -67,6 +77,11 @@ export default function OffersPage() {
   const formValid = useMemo(
     () => form.name.trim().length > 0 && Number(form.duration) > 0 && Number(form.price) >= 0,
     [form],
+  );
+
+  const editValid = useMemo(
+    () => Number(editForm.duration) > 0 && Number(editForm.price) >= 0,
+    [editForm],
   );
 
   async function create() {
@@ -94,20 +109,90 @@ export default function OffersPage() {
     }
   }
 
-  async function deactivate(name: string) {
+  async function toggleActive(p: Preset) {
     setError(null);
-    setBusy(true);
+    setBusyId(p.id);
     try {
+      const action = p.active ? 'deactivate' : 'activate';
       const res = await mutate<Preset>(
-        `/api/v1/offers/presets/${encodeURIComponent(name)}/deactivate`,
+        `/api/v1/offers/presets/${encodeURIComponent(p.name)}/${action}`,
         'POST',
         {},
       );
       if (!res.ok && 'error' in res) setError(res.error);
       await load();
     } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function deletePreset(p: Preset) {
+    setError(null);
+    setBusyId(p.id);
+    try {
+      const client = createApiClient();
+      const { error: err } = await client.DELETE('/api/v1/offers/presets/{name}', {
+        params: { path: { name: p.name } },
+      });
+      if (err) {
+        setError('Failed to delete preset.');
+        return;
+      }
+      setConfirmDelete(null);
+      await load();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function saveEdit() {
+    if (!editing) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const client = createApiClient();
+      const { error: err } = await client.PATCH('/api/v1/offers/presets/{name}', {
+        params: { path: { name: editing.name } },
+        body: {
+          durationMinutes: Math.round(Number(editForm.duration)),
+          price: Math.round(Number(editForm.price) * 100),
+          description: editForm.description.trim(),
+        },
+      });
+      if (err) {
+        setError('Failed to update preset.');
+        return;
+      }
+      setEditing(null);
+      await load();
+    } finally {
       setBusy(false);
     }
+  }
+
+  async function togglePopular(p: Preset) {
+    setError(null);
+    setBusyId(p.id);
+    try {
+      const res = await mutate<Preset>(
+        `/api/v1/offers/presets/${encodeURIComponent(p.name)}/popular`,
+        'PATCH',
+        { popular: !p.popular },
+      );
+      if (!res.ok && 'error' in res) setError(res.error);
+      await load();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function openEdit(p: Preset) {
+    setEditing(p);
+    setEditForm({
+      duration: String(p.durationMinutes),
+      price: String(p.price / 100),
+      description: p.description ?? '',
+    });
   }
 
   const related = otherOperationsPages('offers').map((p) => ({
@@ -160,7 +245,7 @@ export default function OffersPage() {
                 Active presets
               </dt>
               <dd className="mt-0.5 font-display text-fluid-xl font-bold text-foreground">
-                {presets.length || '—'}
+                {presets.filter((p) => p.active).length || '—'}
               </dd>
             </div>
             <div className="rounded-xl border border-border/60 bg-card/50 px-4 py-3">
@@ -194,13 +279,12 @@ export default function OffersPage() {
         ctaHref="/book"
         ctaLabel="Book a session"
       >
-        {/* Active presets — public price card */}
         <SectionCard
           id="presets"
           eyebrow="Price card"
-          title="Active presets"
+          title={canEdit ? 'Presets' : 'Active presets'}
           icon={<Tag className="h-5 w-5" aria-hidden />}
-          description="Live from the offers API — this is the public price card shown to players at the shop and in the app."
+          description="Live from the offers API — this is the public price card shown to players at the shop and in the app. Admin can edit, activate, deactivate, delete, and mark a preset as most popular."
         >
           {error && (
             <div role="alert" className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">
@@ -209,18 +293,36 @@ export default function OffersPage() {
           )}
           {presets.length === 0 && (
             <div className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-10 text-center text-fluid-sm italic text-muted-foreground">
-              No active presets yet.
+              No presets yet.
             </div>
           )}
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {presets.map((p) => (
               <li key={p.id}>
-                <article className="flex h-full flex-col rounded-xl border border-border/60 bg-background/50 p-5">
+                <article
+                  className={[
+                    'flex h-full flex-col rounded-xl border p-5',
+                    p.active
+                      ? 'border-border/60 bg-background/50'
+                      : 'border-dashed border-border/60 bg-background/30 opacity-70',
+                  ].join(' ')}
+                >
                   <header className="flex items-start justify-between gap-3">
                     <h3 className="text-fluid-lg font-semibold uppercase tracking-wider text-foreground">
                       {p.name}
                     </h3>
-                    <Badge variant="success">Active</Badge>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {p.popular ? (
+                        <Badge variant="success">
+                          <span className="inline-flex items-center gap-1">
+                            <Star className="h-3 w-3" aria-hidden /> Popular
+                          </span>
+                        </Badge>
+                      ) : null}
+                      <Badge variant={p.active ? 'success' : 'muted'}>
+                        {p.active ? 'Active' : 'Inactive'}
+                      </Badge>
+                    </div>
                   </header>
                   <dl className="mt-3 space-y-1.5 text-fluid-sm">
                     <div className="flex justify-between">
@@ -238,17 +340,52 @@ export default function OffersPage() {
                     </p>
                   )}
                   {canEdit && (
-                    <div className="mt-4">
-                      <Button
-                        variant="destructive"
-                        size="md"
-                        onClick={() => deactivate(p.name)}
-                        disabled={busy}
-                        className="w-full"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden />
-                        Deactivate
-                      </Button>
+                    <div className="mt-4 space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEdit(p)}
+                          disabled={busyId === p.id}
+                          className="min-h-[44px]"
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden /> Edit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void togglePopular(p)}
+                          disabled={busyId === p.id}
+                          className="min-h-[44px]"
+                        >
+                          <Star className="h-4 w-4" aria-hidden />
+                          {p.popular ? 'Unmark' : 'Most popular'}
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void toggleActive(p)}
+                          loading={busyId === p.id}
+                          className="min-h-[44px]"
+                        >
+                          {p.active ? (
+                            <><PowerOff className="h-4 w-4" aria-hidden /> Deactivate</>
+                          ) : (
+                            <><Power className="h-4 w-4" aria-hidden /> Activate</>
+                          )}
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => setConfirmDelete(p)}
+                          disabled={busyId === p.id}
+                          className="min-h-[44px]"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden /> Delete
+                        </Button>
+                      </div>
                     </div>
                   )}
                 </article>
@@ -257,7 +394,6 @@ export default function OffersPage() {
           </ul>
         </SectionCard>
 
-        {/* Promotion */}
         <SectionCard
           id="promo"
           eyebrow="Promotion"
@@ -306,7 +442,6 @@ export default function OffersPage() {
           </div>
         </SectionCard>
 
-        {/* How offers work */}
         <SectionCard
           id="how-offers-work"
           eyebrow="How offers work"
@@ -322,12 +457,11 @@ export default function OffersPage() {
           </ul>
         </SectionCard>
 
-        {/* Manage presets — admin/superadmin only */}
         {canEdit && (
           <SectionCard
             id="manage"
             eyebrow="Manage presets"
-            title="Create or deactivate a preset"
+            title="Create a preset"
             icon={<Plus className="h-5 w-5" aria-hidden />}
             description="Admin / Superadmin only. Changes are live immediately — the price card updates for everyone."
           >
@@ -410,6 +544,81 @@ export default function OffersPage() {
 
         <FaqSection faqs={page.faqs} />
       </PageShell>
+
+      {editing ? (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Edit preset"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-xl border border-border bg-card p-5 shadow-2xl">
+            <h2 className="text-fluid-lg font-semibold text-foreground">
+              Edit {editing.name}
+            </h2>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="edit-dur" className="block text-fluid-xs uppercase tracking-wider text-muted-foreground">
+                  Minutes
+                </label>
+                <Input
+                  id="edit-dur"
+                  type="number"
+                  min="1"
+                  value={editForm.duration}
+                  onChange={(e) => setEditForm({ ...editForm, duration: e.target.value })}
+                  disabled={busy}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="edit-price" className="block text-fluid-xs uppercase tracking-wider text-muted-foreground">
+                  Price (KSh)
+                </label>
+                <Input
+                  id="edit-price"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={editForm.price}
+                  onChange={(e) => setEditForm({ ...editForm, price: e.target.value })}
+                  disabled={busy}
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="edit-desc" className="block text-fluid-xs uppercase tracking-wider text-muted-foreground">
+                Description
+              </label>
+              <Input
+                id="edit-desc"
+                value={editForm.description}
+                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                maxLength={200}
+                disabled={busy}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setEditing(null)} disabled={busy}>
+                Cancel
+              </Button>
+              <Button variant="primary" onClick={() => void saveEdit()} loading={busy} disabled={!editValid}>
+                Save changes
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <ConfirmModal
+        open={!!confirmDelete}
+        title={confirmDelete ? `Delete ${confirmDelete.name}?` : 'Delete preset?'}
+        description="This removes the preset permanently. Deactivated presets remain visible to admins; deleting removes the record entirely."
+        confirmLabel="Delete"
+        destructive
+        busy={!!busyId}
+        onConfirm={() => { if (confirmDelete) void deletePreset(confirmDelete); }}
+        onClose={() => setConfirmDelete(null)}
+      />
     </>
   );
 }

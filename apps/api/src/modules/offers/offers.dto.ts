@@ -7,6 +7,13 @@ export class CreatePresetBody {
   @ApiPropertyOptional() description?: string;
 }
 
+export class UpdatePresetBody {
+  @ApiPropertyOptional({ example: 12 }) durationMinutes?: number;
+  @ApiPropertyOptional({ example: 4000 }) price?: number;
+  @ApiPropertyOptional({ example: 'Includes 1 round', nullable: true, type: String })
+  description?: string | null;
+}
+
 export class PresetResponse {
   @ApiProperty() id!: string;
   @ApiProperty() tenantId!: string;
@@ -15,6 +22,12 @@ export class PresetResponse {
   @ApiProperty() price!: number;
   @ApiProperty({ nullable: true, type: String }) description!: string | null;
   @ApiProperty() active!: boolean;
+  @ApiProperty() popular!: boolean;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
 }
+
+export class SetPopularBody {
+  @ApiProperty({ example: true }) popular!: boolean;
+}
+

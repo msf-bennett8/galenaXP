@@ -572,6 +572,7 @@ model PricingPreset {
   price           Int
   description     String?
   active          Boolean  @default(true)
+  popular         Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

@@ -1,14 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
 
 const PILOT_TENANT_ID = 'galena-xp-pilot';
 
 @Injectable()
 export class OffersService {
-  async listPresets() {
+  async listPresets(includeInactive = false) {
     return prisma.pricingPreset.findMany({
-      where: { tenantId: PILOT_TENANT_ID, active: true },
-      orderBy: { price: 'asc' },
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        ...(includeInactive ? {} : { active: true }),
+      },
+      orderBy: [{ popular: 'desc' }, { price: 'asc' }],
     });
   }
 
@@ -20,10 +23,47 @@ export class OffersService {
     });
   }
 
+  async updatePreset(name: string, input: { durationMinutes?: number; price?: number; description?: string | null }) {
+    const preset = await prisma.pricingPreset.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, name },
+    });
+    if (!preset) throw new NotFoundException('Preset not found');
+    return prisma.pricingPreset.update({
+      where: { id: preset.id },
+      data: {
+        durationMinutes: input.durationMinutes ?? preset.durationMinutes,
+        price: input.price ?? preset.price,
+        description: input.description === undefined ? preset.description : input.description,
+      },
+    });
+  }
+
+  async activate(name: string) {
+    return prisma.pricingPreset.update({
+      where: { tenantId_name: { tenantId: PILOT_TENANT_ID, name } },
+      data: { active: true },
+    });
+  }
+
   async deactivate(name: string) {
     return prisma.pricingPreset.update({
       where: { tenantId_name: { tenantId: PILOT_TENANT_ID, name } },
       data: { active: false },
+    });
+  }
+
+  async deletePreset(name: string) {
+    const preset = await prisma.pricingPreset.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, name },
+    });
+    if (!preset) throw new NotFoundException('Preset not found');
+    return prisma.pricingPreset.delete({ where: { id: preset.id } });
+  }
+
+  async setPopular(name: string, popular: boolean) {
+    return prisma.pricingPreset.update({
+      where: { tenantId_name: { tenantId: PILOT_TENANT_ID, name } },
+      data: { popular },
     });
   }
 }

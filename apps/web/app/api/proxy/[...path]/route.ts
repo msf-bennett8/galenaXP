@@ -43,7 +43,12 @@ async function handler(
   { params }: { params: Promise<{ path: string[] }> },
 ) {
   const { path } = await params;
-  const upstreamPath = path.join('/');
+  // Normalize: callers may pass a versioned path (`api/v1/offers/presets`)
+  // or an unversioned one (`offers/presets`). The proxy always prepends
+  // API_PREFIX (`/api/v1`), so strip a leading `api/v1/` if present to
+  // avoid `/api/v1/api/v1/...` double-prefix 404s.
+  const joined = path.join('/');
+  const upstreamPath = joined.replace(/^api\/v1\//, '');
 
   const isPublic = isPublicGet(request.method, upstreamPath);
 

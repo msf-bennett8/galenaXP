@@ -1108,6 +1108,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/offers/presets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["OffersController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["OffersController_update"];
+        trace?: never;
+    };
+    "/api/v1/offers/presets/{name}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OffersController_activate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/offers/presets/{name}/deactivate": {
         parameters: {
             query?: never;
@@ -1122,6 +1154,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offers/presets/{name}/popular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["OffersController_setPopular"];
         trace?: never;
     };
     "/api/v1/status/issues": {
@@ -1836,6 +1884,7 @@ export interface components {
             price: number;
             description: string | null;
             active: boolean;
+            popular: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -1849,6 +1898,18 @@ export interface components {
             /** @example 4000 */
             price: number;
             description?: string;
+        };
+        UpdatePresetBody: {
+            /** @example 12 */
+            durationMinutes?: number;
+            /** @example 4000 */
+            price?: number;
+            /** @example Includes 1 round */
+            description?: string | null;
+        };
+        SetPopularBody: {
+            /** @example true */
+            popular: boolean;
         };
         StatusIssueResponse: {
             id: string;
@@ -3728,6 +3789,73 @@ export interface operations {
             };
         };
     };
+    OffersController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetResponse"];
+                };
+            };
+        };
+    };
+    OffersController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePresetBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetResponse"];
+                };
+            };
+        };
+    };
+    OffersController_activate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetResponse"];
+                };
+            };
+        };
+    };
     OffersController_deactivate: {
         parameters: {
             query?: never;
@@ -3740,6 +3868,31 @@ export interface operations {
         requestBody?: never;
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetResponse"];
+                };
+            };
+        };
+    };
+    OffersController_setPopular: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPopularBody"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
