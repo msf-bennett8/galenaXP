@@ -622,6 +622,12 @@ export class TeamsService {
   // ─── Join requests ────────────────────────────────────────────────────────
 
   async requestJoin(actor: Actor, teamId: string, input: CreateTeamJoinRequestInput) {
+    // Only players can request to join a team. Staff accounts are not Player
+    // rows — a TeamJoinRequest.playerId FK to Player would fail with a 500.
+    if (actor.role !== 'player') {
+      throw new ForbiddenException('Only players can request to join a team');
+    }
+
     const team = await prisma.team.findFirst({
       where: { tenantId: PILOT_TENANT_ID, id: teamId, status: 'ACTIVE', deletedAt: null },
       select: { id: true, kind: true, approvalStatus: true, maxMembers: true },
@@ -646,14 +652,29 @@ export class TeamsService {
       await this.assertOneLeagueTeamPerPlayer(actor.userId, teamId);
     }
 
-    return prisma.teamJoinRequest.create({
-      data: {
-        tenantId: PILOT_TENANT_ID,
-        teamId,
-        playerId: actor.userId,
-        message: input.message ?? null,
-      },
-    });
+    try {
+      return await prisma.teamJoinRequest.create({
+        data: {
+          tenantId: PILOT_TENANT_ID,
+          teamId,
+          playerId: actor.userId,
+          message: input.message ?? null,
+        },
+      });
+    } catch (err: unknown) {
+      // Race: two concurrent requests both passed the pending check and one
+      // hit the unique constraint. Map Prisma P2002 to a clean 409 instead of
+      // letting it bubble as a 500.
+      if (
+        err &&
+        typeof err === 'object' &&
+        'code' in err &&
+        (err as { code?: string }).code === 'P2002'
+      ) {
+        throw new ConflictException('A join request is already pending');
+      }
+      throw err;
+    }
   }
 
   async listJoinRequests(actor: Actor, teamId: string) {

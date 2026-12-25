@@ -1021,7 +1021,7 @@ export default function TeamsPage() {
                         <UserPlus className="h-3.5 w-3.5" aria-hidden /> Add player
                       </Button>
                     ) : null}
-                    {!isMember ? (
+                    {!isMember && user?.role === 'player' ? (
                       <Button size="sm" className="min-h-[44px] font-semibold" onClick={() => setJoinOpen(true)}>
                         <Users className="h-3.5 w-3.5" aria-hidden /> Request to join
                       </Button>
