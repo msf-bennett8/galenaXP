@@ -28,6 +28,7 @@ import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { JsonLd } from '@/components/marketing/JsonLd';
+import { StandingsTable } from '@/components/competition/StandingsTable';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { createApiClient } from '@/lib/api/client';
 import {
@@ -35,8 +36,6 @@ import {
   fixtureStatusLabel,
   fixtureStatusVariant,
   scoreLabel,
-  gdLabel,
-  formVariant,
   leagueStatusVariant,
   fixtureEditable,
   canRecordResult,
@@ -528,94 +527,10 @@ export default function LeagueDetailPage() {
             icon={<Trophy className="h-5 w-5" aria-hidden />}
             description="Computed from played fixtures. Tie-breakers: GD → GF → H2H → NAME."
           >
-            {standings.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-10 text-center text-fluid-sm text-muted-foreground">
-                No standings yet. Attach at least two approved teams and generate fixtures.
-              </div>
-            ) : (
-              <>
-                <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full text-fluid-sm">
-                    <thead>
-                      <tr className="border-b border-border/60 text-fluid-xs uppercase tracking-wider text-muted-foreground">
-                        <th scope="col" className="px-3 py-2 text-left w-12">#</th>
-                        <th scope="col" className="px-3 py-2 text-left">Team</th>
-                        <th scope="col" className="px-2 py-2 text-right">MP</th>
-                        <th scope="col" className="px-2 py-2 text-right">W</th>
-                        <th scope="col" className="px-2 py-2 text-right">D</th>
-                        <th scope="col" className="px-2 py-2 text-right">L</th>
-                        <th scope="col" className="px-2 py-2 text-right">GF</th>
-                        <th scope="col" className="px-2 py-2 text-right">GA</th>
-                        <th scope="col" className="px-2 py-2 text-right">GD</th>
-                        <th scope="col" className="px-2 py-2 text-right font-bold">Pts</th>
-                        <th scope="col" className="px-3 py-2 text-left">Form</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {standings.map((r) => (
-                        <tr key={r.teamId} className="border-b border-border/40 last:border-b-0">
-                          <td className="px-3 py-2 font-mono text-muted-foreground">{r.position}</td>
-                          <td className="px-3 py-2">
-                            <span className="flex items-center gap-2">
-                              <TeamSwatch
-                                tag={r.tag}
-                                primaryColor={r.primaryColor}
-                                secondaryColor={r.secondaryColor}
-                              />
-                              <span className="truncate font-semibold text-foreground">{r.name}</span>
-                            </span>
-                          </td>
-                          <td className="px-2 py-2 text-right font-mono">{r.played}</td>
-                          <td className="px-2 py-2 text-right font-mono">{r.won}</td>
-                          <td className="px-2 py-2 text-right font-mono">{r.drawn}</td>
-                          <td className="px-2 py-2 text-right font-mono">{r.lost}</td>
-                          <td className="px-2 py-2 text-right font-mono">{r.goalsFor}</td>
-                          <td className="px-2 py-2 text-right font-mono">{r.goalsAgainst}</td>
-                          <td className="px-2 py-2 text-right font-mono">{gdLabel(r.goalDifference)}</td>
-                          <td className="px-2 py-2 text-right font-mono font-bold text-foreground">{r.points}</td>
-                          <td className="px-3 py-2">
-                            <span className="flex items-center gap-1">
-                              {r.form.length === 0 ? <span className="text-fluid-xs text-muted-foreground">—</span> : r.form.map((res, i) => (
-                                <Badge key={i} variant={formVariant(res)}>{res}</Badge>
-                              ))}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 md:hidden">
-                  {standings.map((r) => (
-                    <div key={r.teamId} className="rounded-xl border border-border/60 bg-background/50 p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span className="font-mono text-fluid-xs text-muted-foreground">#{r.position}</span>
-                          <TeamSwatch tag={r.tag} primaryColor={r.primaryColor} secondaryColor={r.secondaryColor} />
-                          <span className="truncate text-fluid-base font-semibold text-foreground">{r.name}</span>
-                        </span>
-                        <span className="font-mono text-fluid-base font-bold text-foreground">{r.points} pts</span>
-                      </div>
-                      <dl className="mt-3 grid grid-cols-4 gap-2 text-center text-fluid-xs">
-                        <div><dt className="text-muted-foreground">MP</dt><dd className="font-mono font-bold text-foreground">{r.played}</dd></div>
-                        <div><dt className="text-muted-foreground">W</dt><dd className="font-mono font-bold text-foreground">{r.won}</dd></div>
-                        <div><dt className="text-muted-foreground">D</dt><dd className="font-mono font-bold text-foreground">{r.drawn}</dd></div>
-                        <div><dt className="text-muted-foreground">L</dt><dd className="font-mono font-bold text-foreground">{r.lost}</dd></div>
-                        <div><dt className="text-muted-foreground">GF</dt><dd className="font-mono text-foreground">{r.goalsFor}</dd></div>
-                        <div><dt className="text-muted-foreground">GA</dt><dd className="font-mono text-foreground">{r.goalsAgainst}</dd></div>
-                        <div><dt className="text-muted-foreground">GD</dt><dd className="font-mono text-foreground">{gdLabel(r.goalDifference)}</dd></div>
-                        <div><dt className="text-muted-foreground">Form</dt>
-                          <dd className="flex flex-wrap items-center justify-center gap-0.5">
-                            {r.form.slice(-5).map((res, i) => <Badge key={i} variant={formVariant(res)}>{res}</Badge>)}
-                          </dd>
-                        </div>
-                      </dl>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
+            <StandingsTable
+              rows={standings}
+              emptyMessage="No standings yet. Attach at least two approved teams and generate fixtures."
+            />
           </SectionCard>
         ) : null}
 

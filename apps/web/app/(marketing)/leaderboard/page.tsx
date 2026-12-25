@@ -17,6 +17,8 @@ import {
 import { Badge, Button } from '@galena-xp/ui';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
+import { StandingsTable, type StandingsRow } from '@/components/competition/StandingsTable';
+import { LeagueSwitcher, type LeagueOption } from '@/components/competition/LeagueSwitcher';
 import { otherPlayersPages } from '@/lib/players-pages';
 import { createApiClient } from '@/lib/api/client';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
@@ -59,6 +61,14 @@ export default function LeaderboardPage() {
   const [recordOpen, setRecordOpen] = useState(false);
   const [seedPlayer, setSeedPlayer] = useState<{ id: string; username: string } | null>(null);
 
+  // League Teams tab state
+  const [boardTab, setBoardTab] = useState<'players' | 'teams'>('players');
+  const [leagues, setLeagues] = useState<LeagueOption[]>([]);
+  const [leagueId, setLeagueId] = useState<string | null>(null);
+  const [teamStandings, setTeamStandings] = useState<StandingsRow[]>([]);
+  const [teamsLoading, setTeamsLoading] = useState(false);
+  const [teamsError, setTeamsError] = useState<string | null>(null);
+
   const isStaff = !!user && (STAFF_ROLES as readonly string[]).includes(user.role);
   const isSignedIn = !!user;
 
@@ -76,6 +86,53 @@ export default function LeaderboardPage() {
   useEffect(() => {
     queueMicrotask(() => void load());
   }, [load]);
+
+  // ─── League Teams tab: load leagues once, then standings for the selected one ──
+  const loadLeagues = useCallback(async () => {
+    try {
+      const client = createApiClient();
+      const res = await client.GET('/api/v1/leagues');
+      if (res.error) return;
+      const list = ((res.data as unknown as LeagueOption[]) ?? []).slice();
+      setLeagues(list);
+      setLeagueId((prev) => prev ?? list[0]?.id ?? null);
+    } catch {
+      setLeagues([]);
+    }
+  }, []);
+
+  const loadTeamStandings = useCallback(async (id: string | null) => {
+    if (!id) {
+      setTeamStandings([]);
+      return;
+    }
+    setTeamsLoading(true);
+    setTeamsError(null);
+    try {
+      const client = createApiClient();
+      const res = await client.GET('/api/v1/leagues/{id}/standings', { params: { path: { id } } });
+      if (res.error) {
+        setTeamsError('Failed to load team standings.');
+        return;
+      }
+      setTeamStandings((res.data as unknown as StandingsRow[]) ?? []);
+    } catch {
+      setTeamsError('Failed to load team standings.');
+    } finally {
+      setTeamsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (boardTab === 'teams' && leagues.length === 0) {
+      queueMicrotask(() => void loadLeagues());
+    }
+  }, [boardTab, leagues.length, loadLeagues]);
+
+  useEffect(() => {
+    if (boardTab !== 'teams') return;
+    queueMicrotask(() => void loadTeamStandings(leagueId));
+  }, [boardTab, leagueId, loadTeamStandings]);
 
   // Deep-link: /leaderboard?record=<playerId>&username=<username> opens the
   // Record-match modal pre-seeded with that player in P1.
@@ -174,10 +231,75 @@ export default function LeaderboardPage() {
         <SectionCard
           id="standings"
           eyebrow="Standings"
-          title="Top players"
+          title={boardTab === 'players' ? 'Top players' : 'League teams'}
           icon={<Trophy className="h-5 w-5" aria-hidden />}
-          description="Ranked by match wins across the pilot lounge. Display name only — no personal data is shown."
+          description={
+            boardTab === 'players'
+              ? 'Ranked by match wins across the pilot lounge. Display name only — no personal data is shown.'
+              : 'Team standings computed from played league fixtures. Position, form and points update as results are recorded.'
+          }
+          action={
+            <div role="tablist" aria-label="Standings board" className="inline-flex rounded-xl border border-border p-1">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={boardTab === 'players'}
+                onClick={() => setBoardTab('players')}
+                className={[
+                  'min-h-[44px] rounded-lg px-4 text-fluid-xs font-semibold uppercase tracking-wider transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  boardTab === 'players' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                ].join(' ')}
+              >
+                Players
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={boardTab === 'teams'}
+                onClick={() => setBoardTab('teams')}
+                className={[
+                  'min-h-[44px] rounded-lg px-4 text-fluid-xs font-semibold uppercase tracking-wider transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  boardTab === 'teams' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                ].join(' ')}
+              >
+                League Teams
+              </button>
+            </div>
+          }
         >
+          {boardTab === 'teams' ? (
+            <>
+              {teamsError ? (
+                <div role="alert" className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">
+                  {teamsError}
+                </div>
+              ) : null}
+              {leagues.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-10 text-center text-fluid-sm text-muted-foreground">
+                  No leagues yet. Ask an admin to create one and generate fixtures.
+                </div>
+              ) : (
+                <>
+                  <LeagueSwitcher
+                    leagues={leagues}
+                    selectedId={leagueId}
+                    onSelect={(id) => setLeagueId(id)}
+                  />
+                  {teamsLoading ? (
+                    <p className="text-fluid-sm text-muted-foreground">Loading standings…</p>
+                  ) : (
+                    <StandingsTable
+                      rows={teamStandings}
+                      emptyMessage="No team standings yet. Attendants record league results and the table updates automatically."
+                    />
+                  )}
+                </>
+              )}
+            </>
+          ) : (
+          <>
           {error && (
             <div role="alert" className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">
               {error}
@@ -286,6 +408,8 @@ export default function LeaderboardPage() {
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
             </div>
+          )}
+          </>
           )}
         </SectionCard>
 
