@@ -11,6 +11,8 @@ export interface SectionCardProps {
   icon?: ReactNode;
   /** Optional short intro shown under the heading. */
   description?: ReactNode;
+  /** Optional action control aligned to the right of the heading block. */
+  action?: ReactNode;
   children: ReactNode;
 }
 
@@ -25,6 +27,7 @@ export function SectionCard({
   title,
   icon,
   description,
+  action,
   children,
 }: SectionCardProps) {
   return (
@@ -42,7 +45,7 @@ export function SectionCard({
             {icon}
           </span>
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           {eyebrow && (
             <p className="text-fluid-xs font-semibold uppercase tracking-[0.2em] text-primary">
               {eyebrow}
@@ -60,6 +63,7 @@ export function SectionCard({
             </p>
           )}
         </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
       </header>
       <div className="min-w-0">{children}</div>
     </section>

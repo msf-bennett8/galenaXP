@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Tag,
@@ -55,6 +55,7 @@ export default function OffersPage() {
   const [editing, setEditing] = useState<Preset | null>(null);
   const [editForm, setEditForm] = useState({ name: '', duration: '', price: '', description: '' });
   const [confirmDelete, setConfirmDelete] = useState<Preset | null>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   const canEdit = role === 'admin' || role === 'superadmin';
   const page = operationsPage('offers');
@@ -190,6 +191,15 @@ export default function OffersPage() {
     }
   }
 
+  function goToAddPreset() {
+    const el = document.getElementById('manage');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Wait one frame so scrollIntoView starts before focus (focus() also scrolls).
+    requestAnimationFrame(() => {
+      nameInputRef.current?.focus({ preventScroll: true });
+    });
+  }
+
   function openEdit(p: Preset) {
     setEditing(p);
     setEditForm({
@@ -290,6 +300,18 @@ export default function OffersPage() {
           title={canEdit ? 'Presets' : 'Active presets'}
           icon={<Tag className="h-5 w-5" aria-hidden />}
           description="Live from the offers API — this is the public price card shown to players at the shop and in the app. Admin can edit, activate, deactivate, delete, and mark a preset as most popular."
+          action={
+            canEdit ? (
+              <Button
+                variant="primary"
+                size="md"
+                onClick={goToAddPreset}
+                className="min-h-[44px]"
+              >
+                <Plus className="h-4 w-4" aria-hidden /> Add preset
+              </Button>
+            ) : null
+          }
         >
           {error && (
             <div role="alert" className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">
@@ -482,6 +504,7 @@ export default function OffersPage() {
                 </label>
                 <Input
                   id="p-name"
+                  ref={nameInputRef}
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="EA FC Match"
