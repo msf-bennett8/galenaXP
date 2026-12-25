@@ -85,7 +85,7 @@ describe('team-helpers: badges + labels', () => {
   it('maps approval statuses to badge variants', () => {
     expect(approvalBadgeVariant('APPROVED')).toBe('success');
     expect(approvalBadgeVariant('PENDING')).toBe('warning');
-    expect(approvalBadgeVariant('REJECTED')).toBe('destructive');
+    expect(approvalBadgeVariant('REJECTED')).toBe('danger');
     expect(approvalBadgeVariant('OTHER')).toBe('muted');
   });
 

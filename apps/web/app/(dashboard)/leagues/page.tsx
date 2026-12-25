@@ -6,7 +6,6 @@ import {
   Trophy,
   Plus,
   RefreshCw,
-  CalendarDays,
   ChevronRight,
   Info,
   X,

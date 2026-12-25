@@ -384,7 +384,7 @@ export default function OperatorPage() {
     try {
       const client = createApiClient();
       const res = await client.POST('/api/v1/teams', {
-        body: { name: teamName.trim(), tag: teamTag.trim().toUpperCase(), description: teamDesc.trim() || undefined },
+        body: { name: teamName.trim(), tag: teamTag.trim().toUpperCase(), description: teamDesc.trim() || undefined, kind: 'TOURNAMENT' },
       });
       if (res.error) { setError('Failed to create team — name may be taken.'); return; }
       setCreateTeamOpen(false); setTeamName(''); setTeamTag(''); setTeamDesc('');

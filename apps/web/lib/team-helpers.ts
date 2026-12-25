@@ -3,6 +3,15 @@
  * Extracted so the page component stays focused on data/state, and so the
  * rules (kind caps, expiry labels, badge variants) are pinned by tests.
  */
+import type { ComponentProps } from 'react';
+import type { Badge } from '@galena-xp/ui';
+
+/**
+ * The exact variant union the UI Badge primitive accepts. Derived from the
+ * component itself (type-only — erased at compile time, no runtime coupling)
+ * so this helper can never drift from the primitive again.
+ */
+export type TeamBadgeVariant = NonNullable<ComponentProps<typeof Badge>['variant']>;
 
 export type TeamKind = 'TOURNAMENT' | 'LEAGUE';
 export type TeamApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -95,25 +104,23 @@ export function isValidOptionalHttpUrl(v: string): boolean {
 }
 
 /**
- * Badge variant for approval status — mirrors the UI Badge primitive's
- * accepted variants.
+ * Badge variant for approval status. Returns the primitive's own variant union;
+ * REJECTED maps to 'danger' (the primitive's error variant).
  */
-export type BadgeVariant = 'default' | 'success' | 'warning' | 'destructive' | 'muted';
-
-export function approvalBadgeVariant(status: string): BadgeVariant {
+export function approvalBadgeVariant(status: string): TeamBadgeVariant {
   switch (status) {
     case 'APPROVED':
       return 'success';
     case 'PENDING':
       return 'warning';
     case 'REJECTED':
-      return 'destructive';
+      return 'danger';
     default:
       return 'muted';
   }
 }
 
-export function kindBadgeVariant(kind: string): BadgeVariant {
+export function kindBadgeVariant(kind: string): TeamBadgeVariant {
   return kind === 'LEAGUE' ? 'success' : 'default';
 }
 
