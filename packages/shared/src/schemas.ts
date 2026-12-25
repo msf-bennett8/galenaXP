@@ -156,6 +156,12 @@ export const createTeamSchema = z.object({
    * be provided explicitly. Players omit it (they are the captain).
    */
   captainPlayerId: z.string().uuid().optional(),
+  /**
+   * Optional additional roster: player ids to add as MEMBERs at creation time.
+   * Deduped against the captain; every id must be an active Player.
+   * Capped by the team kind (7 for TOURNAMENT, 12 for LEAGUE) on the server.
+   */
+  initialMemberIds: z.array(z.string().uuid()).max(20).optional(),
 });
 export type CreateTeamInput = z.infer<typeof createTeamSchema>;
 

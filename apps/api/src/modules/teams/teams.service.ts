@@ -186,6 +186,32 @@ export class TeamsService {
       ? new Date(now.getTime() + TOURNAMENT_TTL_DAYS * 24 * 60 * 60 * 1000)
       : null;
 
+    // Extra roster at create time: dedupe against the captain, validate every
+    // id is an active Player, and enforce the kind's max-members cap before
+    // writing anything.
+    const extraIds = Array.from(new Set(input.initialMemberIds ?? [])).filter(
+      (id) => id !== captainId,
+    );
+    const maxMembers = this.maxMembersForKind(kind);
+    if (1 + extraIds.length > maxMembers) {
+      throw new BadRequestException(
+        `Team would have ${1 + extraIds.length} members, above the ${kind} cap of ${maxMembers}`,
+      );
+    }
+    if (extraIds.length > 0) {
+      const found = await prisma.player.findMany({
+        where: { tenantId: PILOT_TENANT_ID, id: { in: extraIds }, deletedAt: null, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      const foundSet = new Set(found.map((p) => p.id));
+      const missing = extraIds.filter((id) => !foundSet.has(id));
+      if (missing.length > 0) {
+        throw new BadRequestException(
+          `Some initial members are not active players: ${missing.join(', ')}`,
+        );
+      }
+    }
+
     // Admin-created LEAGUE teams are auto-approved (admin is the approver).
     // Everything else starts PENDING and must be approved by an admin+.
     const autoApproved = kind === 'LEAGUE' && this.isAdmin(actor);
@@ -203,9 +229,12 @@ export class TeamsService {
         approvedAt: autoApproved ? now : null,
         approvedBy: autoApproved ? actor.userId : null,
         expiresAt,
-        maxMembers: this.maxMembersForKind(kind),
+        maxMembers,
         members: {
-          create: [{ tenantId: PILOT_TENANT_ID, playerId: captainId, role: 'CAPTAIN' }],
+          create: [
+            { tenantId: PILOT_TENANT_ID, playerId: captainId, role: 'CAPTAIN' },
+            ...extraIds.map((id) => ({ tenantId: PILOT_TENANT_ID, playerId: id, role: 'MEMBER' as const })),
+          ],
         },
       },
       include: {

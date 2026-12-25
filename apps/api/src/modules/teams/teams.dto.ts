@@ -12,6 +12,13 @@ export class CreateTeamBody {
       'Captain Player id. Required for staff actors (attendant/admin/superadmin); players omit it (they are the captain).',
   })
   captainPlayerId?: string;
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Additional roster at creation time. Deduped against the captain; every id must be an active Player; capped by the team kind (7 TOURNAMENT / 12 LEAGUE).',
+  })
+  initialMemberIds?: string[];
 }
 
 export class UpdateTeamBody {

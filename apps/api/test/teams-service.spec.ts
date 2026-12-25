@@ -1,6 +1,6 @@
 jest.mock('@galena-xp/database', () => ({
   prisma: {
-    player: { findFirst: jest.fn() },
+    player: { findFirst: jest.fn(), findMany: jest.fn() },
     team: { findFirst: jest.fn(), create: jest.fn() },
     teamApprovalLog: { create: jest.fn() },
     teamMember: { count: jest.fn() },
@@ -20,6 +20,7 @@ describe('TeamsService.create — captain resolution', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (prisma.player.findFirst as jest.Mock).mockResolvedValue({ id: 'p1', status: 'ACTIVE' });
+    (prisma.player.findMany as jest.Mock).mockResolvedValue([]);
     (prisma.team.findFirst as jest.Mock).mockResolvedValue(null);
     (prisma.team.create as jest.Mock).mockResolvedValue({
       id: 't1',
@@ -104,5 +105,66 @@ describe('TeamsService.create — captain resolution', () => {
     await expect(
       svc.create(STAFF, { name: 'Estate XI', tag: 'EX', kind: 'TOURNAMENT', captainPlayerId: 'p1' }),
     ).rejects.toThrow(/active player/i);
+  });
+
+  it('attaches initialMemberIds as MEMBERs, deduped against the captain', async () => {
+    // All lookups return active players.
+    (prisma.player.findFirst as jest.Mock).mockResolvedValue({ id: 'p1', status: 'ACTIVE' });
+    (prisma.player.findMany as jest.Mock).mockResolvedValue([
+      { id: 'p1' },
+      { id: 'p2' },
+      { id: 'p3' },
+    ]);
+
+    await svc.create(STAFF, {
+      name: 'Estate XI',
+      tag: 'EX',
+      kind: 'TOURNAMENT',
+      captainPlayerId: 'p1',
+      initialMemberIds: ['p1', 'p2', 'p3', 'p2'], // dupes + captain should be deduped
+    });
+
+    const args = (prisma.team.create as jest.Mock).mock.calls[0][0];
+    const memberCreates = args.data.members.create as Array<{ playerId: string; role: string }>;
+    // Captain once, plus p2 and p3 — p1 deduped, p2 deduped.
+    expect(memberCreates.map((m) => `${m.playerId}:${m.role}`).sort()).toEqual([
+      'p1:CAPTAIN',
+      'p2:MEMBER',
+      'p3:MEMBER',
+    ]);
+  });
+
+  it('rejects when the total members would exceed the kind cap', async () => {
+    (prisma.player.findFirst as jest.Mock).mockResolvedValue({ id: 'p1', status: 'ACTIVE' });
+
+    await expect(
+      svc.create(STAFF, {
+        name: 'Estate XI',
+        tag: 'EX',
+        kind: 'TOURNAMENT',
+        captainPlayerId: 'p1',
+        // captain (1) + 7 extras = 8 > TOURNAMENT cap of 7
+        initialMemberIds: ['p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'],
+      }),
+    ).rejects.toThrow(/above the .* cap/i);
+  });
+
+  it('rejects when any initialMemberId is not an active player', async () => {
+    (prisma.player.findFirst as jest.Mock).mockResolvedValue({ id: 'p1', status: 'ACTIVE' });
+    // findMany returns fewer than requested → p3 is missing/inactive.
+    (prisma.player.findMany as jest.Mock).mockResolvedValue([
+      { id: 'p1' },
+      { id: 'p2' },
+    ]);
+
+    await expect(
+      svc.create(STAFF, {
+        name: 'Estate XI',
+        tag: 'EX',
+        kind: 'TOURNAMENT',
+        captainPlayerId: 'p1',
+        initialMemberIds: ['p2', 'p3'],
+      }),
+    ).rejects.toThrow(/not active players/i);
   });
 });
