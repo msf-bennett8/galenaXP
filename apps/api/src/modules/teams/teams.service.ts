@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -9,28 +10,144 @@ import type {
   AddTeamMemberInput,
   CreateTeamInput,
   CreateTeamJoinRequestInput,
+  SaveTeamInput,
+  TransferCaptainInput,
   UpdateTeamInput,
 } from '@galena-xp/shared';
 
 const PILOT_TENANT_ID = 'galena-xp-pilot';
 
+/** Days a TOURNAMENT team lives before it expires unless saved/promoted. */
+const TOURNAMENT_TTL_DAYS = 10;
+
+/** Hard caps per team kind — enforced on create/update/add/join-decide. */
+const MAX_MEMBERS_TOURNAMENT = 7;
+const MAX_MEMBERS_LEAGUE = 12;
+
 type Actor = { userId: string; role: string };
+
+type MembershipRole = 'CAPTAIN' | 'VICE_CAPTAIN' | 'MEMBER';
 
 @Injectable()
 export class TeamsService {
+  // ─── Role helpers ─────────────────────────────────────────────────────────
+
   private isAdmin(actor: Actor): boolean {
     return actor.role === 'admin' || actor.role === 'superadmin';
   }
 
-  private async isCaptain(teamId: string, playerId: string): Promise<boolean> {
-    const m = await prisma.teamMember.findFirst({
-      where: { tenantId: PILOT_TENANT_ID, teamId, playerId, role: 'CAPTAIN' },
-      select: { id: true },
-    });
-    return !!m;
+  private isStaff(actor: Actor): boolean {
+    return actor.role === 'attendant' || actor.role === 'admin' || actor.role === 'superadmin';
   }
 
+  private async memberRole(teamId: string, playerId: string): Promise<MembershipRole | null> {
+    const m = await prisma.teamMember.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, teamId, playerId },
+      select: { role: true },
+    });
+    return (m?.role as MembershipRole | undefined) ?? null;
+  }
+
+  private async isCaptain(teamId: string, playerId: string): Promise<boolean> {
+    return (await this.memberRole(teamId, playerId)) === 'CAPTAIN';
+  }
+
+  private async isCaptainOrVice(teamId: string, playerId: string): Promise<boolean> {
+    const r = await this.memberRole(teamId, playerId);
+    return r === 'CAPTAIN' || r === 'VICE_CAPTAIN';
+  }
+
+  // ─── Permission assertions ────────────────────────────────────────────────
+
+  /** Captain, vice-captain, or admin+ — can manage roster + settings (not disband/transfer). */
+  private async assertCanManage(actor: Actor, teamId: string) {
+    const team = await this.requireTeam(teamId);
+    if (this.isAdmin(actor)) return team;
+    const r = await this.memberRole(teamId, actor.userId);
+    if (r !== 'CAPTAIN' && r !== 'VICE_CAPTAIN') {
+      throw new ForbiddenException('Only the team captain, vice-captain, or an admin can do this');
+    }
+    return team;
+  }
+
+  /** Captain or admin+ — can disband, transfer captaincy, save/promote. */
+  private async assertCaptainOrAdmin(actor: Actor, teamId: string) {
+    const team = await this.requireTeam(teamId);
+    if (this.isAdmin(actor)) return team;
+    if (!(await this.isCaptain(teamId, actor.userId))) {
+      throw new ForbiddenException('Only the team captain or an admin can do this');
+    }
+    return team;
+  }
+
+  private async assertAdmin(actor: Actor) {
+    if (!this.isAdmin(actor)) {
+      throw new ForbiddenException('Only an admin or superadmin can do this');
+    }
+  }
+
+  private async requireTeam(teamId: string) {
+    const team = await prisma.team.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: teamId, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        kind: true,
+        status: true,
+        approvalStatus: true,
+        maxMembers: true,
+        leagueId: true,
+        expiresAt: true,
+        creatorId: true,
+      },
+    });
+    if (!team) throw new NotFoundException('Team not found');
+    return team;
+  }
+
+  private maxMembersForKind(kind: string, override?: number | null): number {
+    const cap = kind === 'LEAGUE' ? MAX_MEMBERS_LEAGUE : MAX_MEMBERS_TOURNAMENT;
+    if (override == null) return cap;
+    return Math.min(override, cap);
+  }
+
+  private async memberCount(teamId: string): Promise<number> {
+    return prisma.teamMember.count({ where: { tenantId: PILOT_TENANT_ID, teamId } });
+  }
+
+  private async assertHasCapacity(teamId: string, kind: string, maxMembers: number | null) {
+    const cap = this.maxMembersForKind(kind, maxMembers);
+    const count = await this.memberCount(teamId);
+    if (count >= cap) {
+      throw new ConflictException(`Team is full (max ${cap} members for ${kind} teams)`);
+    }
+  }
+
+  private async assertOneLeagueTeamPerPlayer(playerId: string, excludeTeamId?: string) {
+    const existing = await prisma.teamMember.findFirst({
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        playerId,
+        ...(excludeTeamId ? { teamId: { not: excludeTeamId } } : {}),
+        team: { kind: 'LEAGUE', deletedAt: null },
+      },
+      select: { team: { select: { id: true, name: true } } },
+    });
+    if (existing) {
+      throw new ConflictException(
+        `Player is already on a league team (${existing.team.name}). A player can be on only one league team at a time.`,
+      );
+    }
+  }
+
+  // ─── Create ───────────────────────────────────────────────────────────────
+
   async create(actor: Actor, input: CreateTeamInput) {
+    // Creating an account-level team requires an active Player row. Staff
+    // accounts that are not linked to a Player row cannot be captains of a
+    // player team (a Player row is the gaming identity; staff may manage
+    // teams via admin+. If staff need to create a team, they need a Player
+    // row — same rule as before this change).
     const creator = await prisma.player.findFirst({
       where: { tenantId: PILOT_TENANT_ID, id: actor.userId, deletedAt: null },
       select: { id: true, status: true },
@@ -39,13 +156,24 @@ export class TeamsService {
       throw new ForbiddenException('Only an active player account can create a team');
     }
 
+    const kind = input.kind ?? 'TOURNAMENT';
+
     const clash = await prisma.team.findFirst({
-      where: { tenantId: PILOT_TENANT_ID, name: input.name },
+      where: { tenantId: PILOT_TENANT_ID, name: input.name, deletedAt: null },
       select: { id: true },
     });
     if (clash) throw new ConflictException('Team name already taken');
 
-    return prisma.team.create({
+    const now = new Date();
+    const expiresAt = kind === 'TOURNAMENT'
+      ? new Date(now.getTime() + TOURNAMENT_TTL_DAYS * 24 * 60 * 60 * 1000)
+      : null;
+
+    // Admin-created LEAGUE teams are auto-approved (admin is the approver).
+    // Everything else starts PENDING and must be approved by an admin+.
+    const autoApproved = kind === 'LEAGUE' && this.isAdmin(actor);
+
+    const team = await prisma.team.create({
       data: {
         tenantId: PILOT_TENANT_ID,
         name: input.name,
@@ -53,39 +181,91 @@ export class TeamsService {
         description: input.description ?? null,
         creatorId: actor.userId,
         status: 'ACTIVE',
+        kind,
+        approvalStatus: autoApproved ? 'APPROVED' : 'PENDING',
+        approvedAt: autoApproved ? now : null,
+        approvedBy: autoApproved ? actor.userId : null,
+        expiresAt,
+        maxMembers: this.maxMembersForKind(kind),
         members: {
           create: [{ tenantId: PILOT_TENANT_ID, playerId: actor.userId, role: 'CAPTAIN' }],
         },
       },
       include: {
         creator: { select: { username: true } },
+        league: { select: { id: true, name: true } },
         _count: { select: { members: true } },
       },
     });
+
+    if (autoApproved) {
+      await prisma.teamApprovalLog.create({
+        data: {
+          tenantId: PILOT_TENANT_ID,
+          teamId: team.id,
+          actorId: actor.userId,
+          actorRole: actor.role,
+          action: 'AUTO_APPROVED_ON_CREATE',
+          reason: null,
+        },
+      });
+    }
+
+    return this.toPublic(team);
   }
 
-  async list(actor: Actor, mine = false) {
+  // ─── List ─────────────────────────────────────────────────────────────────
+
+  async list(
+    actor: Actor,
+    filters: {
+      mine?: boolean;
+      kind?: 'TOURNAMENT' | 'LEAGUE';
+      approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
+      leagueId?: string;
+    } = {},
+  ) {
+    const staff = this.isStaff(actor);
+
     const teams = await prisma.team.findMany({
       where: {
         tenantId: PILOT_TENANT_ID,
         deletedAt: null,
-        ...(mine ? { members: { some: { playerId: actor.userId } } } : {}),
+        ...(filters.mine ? { members: { some: { playerId: actor.userId } } } : {}),
+        ...(filters.kind ? { kind: filters.kind } : {}),
+        ...(filters.leagueId ? { leagueId: filters.leagueId } : {}),
+        // Players only see APPROVED teams, plus their own teams (any status),
+        // so they can see the pending state of their own creations. Staff see all.
+        ...(staff
+          ? filters.approvalStatus
+            ? { approvalStatus: filters.approvalStatus }
+            : {}
+          : {
+              OR: [
+                { approvalStatus: 'APPROVED' },
+                { members: { some: { playerId: actor.userId } } },
+              ],
+            }),
       },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: 200,
       include: {
         creator: { select: { username: true } },
+        league: { select: { id: true, name: true } },
         _count: { select: { members: true } },
       },
     });
     return teams.map((t) => this.toPublic(t));
   }
 
+  // ─── Detail ───────────────────────────────────────────────────────────────
+
   async get(actor: Actor, id: string) {
     const team = await prisma.team.findFirst({
       where: { tenantId: PILOT_TENANT_ID, id, deletedAt: null },
       include: {
         creator: { select: { username: true } },
+        league: { select: { id: true, name: true } },
         members: {
           include: { player: { select: { username: true } } },
           orderBy: { joinedAt: 'asc' },
@@ -95,13 +275,20 @@ export class TeamsService {
           include: { player: { select: { username: true } } },
           orderBy: { createdAt: 'desc' },
         },
+        approvalLogs: {
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+        },
         _count: { select: { members: true } },
       },
     });
     if (!team) throw new NotFoundException('Team not found');
 
-    const captain = await this.isCaptain(id, actor.userId);
-    const canSeeRequests = captain || this.isAdmin(actor);
+    const role = await this.memberRole(id, actor.userId);
+    const isCaptain = role === 'CAPTAIN';
+    const isViceCaptain = role === 'VICE_CAPTAIN';
+    const canManage = isCaptain || isViceCaptain || this.isAdmin(actor);
+    const canSeeRequests = canManage;
 
     return {
       ...this.toPublic(team),
@@ -122,38 +309,305 @@ export class TeamsService {
             createdAt: r.createdAt,
           }))
         : [],
+      approvalLogs: this.isAdmin(actor)
+        ? team.approvalLogs.map((l) => ({
+            id: l.id,
+            actorId: l.actorId,
+            actorRole: l.actorRole,
+            action: l.action,
+            reason: l.reason,
+            createdAt: l.createdAt,
+          }))
+        : [],
+      viewer: {
+        isMember: role != null,
+        isCaptain,
+        isViceCaptain,
+        canManage,
+        canApprove: this.isAdmin(actor),
+        canSave: isCaptain || this.isAdmin(actor),
+        canTransferCaptain: isCaptain || this.isAdmin(actor),
+        canDisband: isCaptain || this.isAdmin(actor),
+      },
     };
   }
 
+  // ─── Update (name, tag, description, team settings) ───────────────────────
+
   async update(actor: Actor, id: string, input: UpdateTeamInput) {
-    await this.assertCanManage(actor, id);
+    const team = await this.assertCanManage(actor, id);
+
     if (input.name) {
       const clash = await prisma.team.findFirst({
-        where: { tenantId: PILOT_TENANT_ID, name: input.name, id: { not: id } },
+        where: { tenantId: PILOT_TENANT_ID, name: input.name, id: { not: id }, deletedAt: null },
         select: { id: true },
       });
       if (clash) throw new ConflictException('Team name already taken');
     }
+
+    if (input.maxMembers !== undefined) {
+      const cap = this.maxMembersForKind(team.kind, input.maxMembers);
+      if (input.maxMembers > cap) {
+        throw new BadRequestException(
+          `maxMembers for ${team.kind} teams is capped at ${cap}`,
+        );
+      }
+      const count = await this.memberCount(id);
+      if (input.maxMembers < count) {
+        throw new BadRequestException(
+          `Cannot set maxMembers (${input.maxMembers}) below current member count (${count})`,
+        );
+      }
+    }
+
     return prisma.team.update({
       where: { id },
       data: {
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.tag !== undefined ? { tag: input.tag.toUpperCase() } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.primaryColor !== undefined ? { primaryColor: input.primaryColor } : {}),
+        ...(input.secondaryColor !== undefined ? { secondaryColor: input.secondaryColor } : {}),
+        ...(input.crestUrl !== undefined ? { crestUrl: input.crestUrl } : {}),
+        ...(input.maxMembers !== undefined ? { maxMembers: input.maxMembers } : {}),
+        ...(input.homeStationId !== undefined ? { homeStationId: input.homeStationId } : {}),
+      },
+      include: {
+        creator: { select: { username: true } },
+        league: { select: { id: true, name: true } },
+        _count: { select: { members: true } },
       },
     });
   }
 
+  // ─── Disband (soft delete) ────────────────────────────────────────────────
+
   async disband(actor: Actor, id: string) {
-    await this.assertCanManage(actor, id);
-    await prisma.team.update({ where: { id }, data: { status: 'DISBANDED', deletedAt: new Date() } });
+    await this.assertCaptainOrAdmin(actor, id);
+    await prisma.team.update({
+      where: { id },
+      data: { status: 'DISBANDED', deletedAt: new Date() },
+    });
     return { ok: true };
   }
+
+  // ─── Approval (admin+) ────────────────────────────────────────────────────
+
+  async approve(actor: Actor, id: string) {
+    await this.assertAdmin(actor);
+    const team = await this.requireTeam(id);
+    if (team.approvalStatus === 'APPROVED') {
+      return this.toPublic(await this.fetchPublic(id));
+    }
+    if (team.status !== 'ACTIVE') {
+      throw new BadRequestException('Cannot approve a non-active team');
+    }
+    await prisma.$transaction(async (tx) => {
+      await tx.team.update({
+        where: { id },
+        data: { approvalStatus: 'APPROVED', approvedAt: new Date(), approvedBy: actor.userId, rejectionReason: null },
+      });
+      await tx.teamApprovalLog.create({
+        data: {
+          tenantId: PILOT_TENANT_ID,
+          teamId: id,
+          actorId: actor.userId,
+          actorRole: actor.role,
+          action: 'APPROVED',
+          reason: null,
+        },
+      });
+    });
+    return this.toPublic(await this.fetchPublic(id));
+  }
+
+  async reject(actor: Actor, id: string, reason: string) {
+    await this.assertAdmin(actor);
+    const team = await this.requireTeam(id);
+    if (team.approvalStatus === 'REJECTED') {
+      return this.toPublic(await this.fetchPublic(id));
+    }
+    await prisma.$transaction(async (tx) => {
+      await tx.team.update({
+        where: { id },
+        data: { approvalStatus: 'REJECTED', rejectionReason: reason, approvedAt: null, approvedBy: null },
+      });
+      await tx.teamApprovalLog.create({
+        data: {
+          tenantId: PILOT_TENANT_ID,
+          teamId: id,
+          actorId: actor.userId,
+          actorRole: actor.role,
+          action: 'REJECTED',
+          reason,
+        },
+      });
+    });
+    return this.toPublic(await this.fetchPublic(id));
+  }
+
+  private async fetchPublic(id: string) {
+    const team = await prisma.team.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id, deletedAt: null },
+      include: {
+        creator: { select: { username: true } },
+        league: { select: { id: true, name: true } },
+        _count: { select: { members: true } },
+      },
+    });
+    if (!team) throw new NotFoundException('Team not found');
+    return team;
+  }
+
+  // ─── Save (promote TOURNAMENT → LEAGUE, one-way) ──────────────────────────
+
+  async save(actor: Actor, id: string, input: SaveTeamInput) {
+    const team = await this.assertCaptainOrAdmin(actor, id);
+
+    if (team.kind === 'LEAGUE') {
+      throw new BadRequestException('Team is already a league team');
+    }
+    if (team.approvalStatus !== 'APPROVED') {
+      throw new BadRequestException('Only an approved team can be saved as a league team');
+    }
+    if (team.status !== 'ACTIVE') {
+      throw new BadRequestException('Only an active team can be saved as a league team');
+    }
+    const count = await this.memberCount(id);
+    if (count < 2) {
+      throw new BadRequestException('A league team needs at least 2 members');
+    }
+    if (count > MAX_MEMBERS_LEAGUE) {
+      throw new BadRequestException(`A league team can have at most ${MAX_MEMBERS_LEAGUE} members`);
+    }
+
+    if (input.leagueId) {
+      const league = await prisma.league.findFirst({
+        where: { tenantId: PILOT_TENANT_ID, id: input.leagueId, deletedAt: null },
+        select: { id: true, status: true },
+      });
+      if (!league) throw new NotFoundException('League not found');
+      if (league.status !== 'draft') {
+        throw new BadRequestException('Teams can only be attached to a league in draft status');
+      }
+    }
+
+    // One-league-team-per-player: every current member must not already be on
+    // another LEAGUE team (excluding this one).
+    const members = await prisma.teamMember.findMany({
+      where: { tenantId: PILOT_TENANT_ID, teamId: id },
+      select: { playerId: true },
+    });
+    for (const m of members) {
+      await this.assertOneLeagueTeamPerPlayer(m.playerId, id);
+    }
+
+    const now = new Date();
+    await prisma.$transaction(async (tx) => {
+      await tx.team.update({
+        where: { id },
+        data: {
+          kind: 'LEAGUE',
+          expiresAt: null,
+          savedAt: now,
+          maxMembers: Math.max(team.maxMembers, this.maxMembersForKind('LEAGUE')),
+          ...(input.leagueId ? { leagueId: input.leagueId } : {}),
+        },
+      });
+      await tx.teamApprovalLog.create({
+        data: {
+          tenantId: PILOT_TENANT_ID,
+          teamId: id,
+          actorId: actor.userId,
+          actorRole: actor.role,
+          action: 'SAVED_AS_LEAGUE',
+          reason: null,
+        },
+      });
+    });
+
+    return this.toPublic(await this.fetchPublic(id));
+  }
+
+  // ─── Transfer captaincy (captain or admin+) ───────────────────────────────
+
+  async transferCaptain(actor: Actor, id: string, input: TransferCaptainInput) {
+    await this.assertCaptainOrAdmin(actor, id);
+    const target = await prisma.teamMember.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, teamId: id, playerId: input.playerId },
+      select: { id: true, role: true },
+    });
+    if (!target) throw new NotFoundException('Target player is not a member of this team');
+    if (target.role === 'CAPTAIN') return { ok: true };
+
+    const currentCaptain = await prisma.teamMember.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, teamId: id, role: 'CAPTAIN' },
+      select: { id: true, playerId: true },
+    });
+
+    await prisma.$transaction(async (tx) => {
+      if (currentCaptain) {
+        await tx.teamMember.update({
+          where: { id: currentCaptain.id },
+          data: { role: 'MEMBER' },
+        });
+      }
+      await tx.teamMember.update({
+        where: { id: target.id },
+        data: { role: 'CAPTAIN' },
+      });
+      await tx.team.update({
+        where: { id },
+        data: { creatorId: input.playerId },
+      });
+    });
+
+    return { ok: true };
+  }
+
+  // ─── Vice-captain assignment ──────────────────────────────────────────────
+
+  async setViceCaptain(actor: Actor, teamId: string, playerId: string) {
+    await this.assertCanManage(actor, teamId);
+    const target = await prisma.teamMember.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, teamId, playerId },
+      select: { id: true, role: true },
+    });
+    if (!target) throw new NotFoundException('Target player is not a member of this team');
+    if (target.role === 'CAPTAIN') throw new BadRequestException('The captain cannot be the vice-captain');
+
+    await prisma.$transaction(async (tx) => {
+      // Only one vice-captain per team: demote any existing one first.
+      await tx.teamMember.updateMany({
+        where: { tenantId: PILOT_TENANT_ID, teamId, role: 'VICE_CAPTAIN' },
+        data: { role: 'MEMBER' },
+      });
+      await tx.teamMember.update({
+        where: { id: target.id },
+        data: { role: 'VICE_CAPTAIN' },
+      });
+    });
+    return { ok: true };
+  }
+
+  async clearViceCaptain(actor: Actor, teamId: string, playerId: string) {
+    await this.assertCanManage(actor, teamId);
+    const target = await prisma.teamMember.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, teamId, playerId },
+      select: { id: true, role: true },
+    });
+    if (!target) throw new NotFoundException('Target player is not a member of this team');
+    if (target.role !== 'VICE_CAPTAIN') return { ok: true };
+    await prisma.teamMember.update({ where: { id: target.id }, data: { role: 'MEMBER' } });
+    return { ok: true };
+  }
+
+  // ─── Join requests ────────────────────────────────────────────────────────
 
   async requestJoin(actor: Actor, teamId: string, input: CreateTeamJoinRequestInput) {
     const team = await prisma.team.findFirst({
       where: { tenantId: PILOT_TENANT_ID, id: teamId, status: 'ACTIVE', deletedAt: null },
-      select: { id: true },
+      select: { id: true, kind: true, approvalStatus: true, maxMembers: true },
     });
     if (!team) throw new NotFoundException('Team not found');
 
@@ -168,6 +622,12 @@ export class TeamsService {
       select: { id: true },
     });
     if (pending) throw new ConflictException('A join request is already pending');
+
+    await this.assertHasCapacity(teamId, team.kind, team.maxMembers);
+
+    if (team.kind === 'LEAGUE') {
+      await this.assertOneLeagueTeamPerPlayer(actor.userId, teamId);
+    }
 
     return prisma.teamJoinRequest.create({
       data: {
@@ -196,6 +656,11 @@ export class TeamsService {
     if (!req) throw new NotFoundException('Join request not found');
 
     if (approve) {
+      const team = await this.requireTeam(teamId);
+      await this.assertHasCapacity(teamId, team.kind, team.maxMembers);
+      if (team.kind === 'LEAGUE') {
+        await this.assertOneLeagueTeamPerPlayer(req.playerId, teamId);
+      }
       await prisma.$transaction(async (tx) => {
         await tx.teamMember.upsert({
           where: { teamId_playerId: { teamId, playerId: req.playerId } },
@@ -216,13 +681,21 @@ export class TeamsService {
     return { ok: true };
   }
 
+  // ─── Direct member add/remove (captain/vice/admin) ────────────────────────
+
   async addMember(actor: Actor, teamId: string, input: AddTeamMemberInput) {
-    await this.assertCanManage(actor, teamId);
+    const team = await this.assertCanManage(actor, teamId);
+
     const player = await prisma.player.findFirst({
-      where: { tenantId: PILOT_TENANT_ID, id: input.playerId, deletedAt: null },
+      where: { tenantId: PILOT_TENANT_ID, id: input.playerId, deletedAt: null, status: 'ACTIVE' },
       select: { id: true },
     });
-    if (!player) throw new NotFoundException('Player not found');
+    if (!player) throw new NotFoundException('Active player not found');
+
+    await this.assertHasCapacity(teamId, team.kind, team.maxMembers);
+    if (team.kind === 'LEAGUE') {
+      await this.assertOneLeagueTeamPerPlayer(input.playerId, teamId);
+    }
 
     await prisma.teamMember.upsert({
       where: { teamId_playerId: { teamId, playerId: input.playerId } },
@@ -235,28 +708,40 @@ export class TeamsService {
   async removeMember(actor: Actor, teamId: string, playerId: string) {
     const self = actor.userId === playerId;
     if (!self) await this.assertCanManage(actor, teamId);
+
     const member = await prisma.teamMember.findFirst({
       where: { tenantId: PILOT_TENANT_ID, teamId, playerId },
       select: { id: true, role: true },
     });
     if (!member) throw new NotFoundException('Member not found');
+
     if (member.role === 'CAPTAIN' && !self) {
-      throw new ForbiddenException('Cannot remove the captain — disband the team instead');
+      throw new ForbiddenException('Cannot remove the captain — transfer captaincy or disband the team instead');
     }
+    if (member.role === 'CAPTAIN' && self) {
+      // Captain leaving: auto-transfer to the first remaining VICE_CAPTAIN, or
+      // the earliest-joined member; if none remain, disband is required.
+      const successor = await prisma.teamMember.findFirst({
+        where: { tenantId: PILOT_TENANT_ID, teamId, playerId: { not: playerId } },
+        orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],
+        select: { id: true, playerId: true },
+      });
+      if (!successor) {
+        throw new BadRequestException('The last member cannot leave — disband the team instead');
+      }
+      await prisma.$transaction(async (tx) => {
+        await tx.teamMember.delete({ where: { id: member.id } });
+        await tx.teamMember.update({ where: { id: successor.id }, data: { role: 'CAPTAIN' } });
+        await tx.team.update({ where: { id: teamId }, data: { creatorId: successor.playerId } });
+      });
+      return { ok: true };
+    }
+
     await prisma.teamMember.delete({ where: { id: member.id } });
     return { ok: true };
   }
 
-  private async assertCanManage(actor: Actor, teamId: string) {
-    const team = await prisma.team.findFirst({
-      where: { tenantId: PILOT_TENANT_ID, id: teamId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!team) throw new NotFoundException('Team not found');
-    if (this.isAdmin(actor)) return;
-    const captain = await this.isCaptain(teamId, actor.userId);
-    if (!captain) throw new ForbiddenException('Only the team captain or an admin can do this');
-  }
+  // ─── Public shape ─────────────────────────────────────────────────────────
 
   private toPublic(t: {
     id: string;
@@ -265,8 +750,22 @@ export class TeamsService {
     description: string | null;
     creatorId: string;
     status: string;
+    kind: string;
+    approvalStatus: string;
+    approvedAt: Date | null;
+    approvedBy: string | null;
+    rejectionReason: string | null;
+    expiresAt: Date | null;
+    savedAt: Date | null;
+    leagueId: string | null;
+    primaryColor: string | null;
+    secondaryColor: string | null;
+    crestUrl: string | null;
+    maxMembers: number;
+    homeStationId: string | null;
     createdAt: Date;
     creator?: { username: string } | null;
+    league?: { id: string; name: string } | null;
     _count?: { members: number };
   }) {
     return {
@@ -277,6 +776,20 @@ export class TeamsService {
       creatorId: t.creatorId,
       creatorUsername: t.creator?.username ?? null,
       status: t.status,
+      kind: t.kind,
+      approvalStatus: t.approvalStatus,
+      approvedAt: t.approvedAt,
+      approvedBy: t.approvedBy,
+      rejectionReason: t.rejectionReason,
+      expiresAt: t.expiresAt,
+      savedAt: t.savedAt,
+      leagueId: t.leagueId,
+      league: t.league ?? null,
+      primaryColor: t.primaryColor,
+      secondaryColor: t.secondaryColor,
+      crestUrl: t.crestUrl,
+      maxMembers: t.maxMembers,
+      homeStationId: t.homeStationId,
       memberCount: t._count?.members ?? 0,
       createdAt: t.createdAt,
     };
