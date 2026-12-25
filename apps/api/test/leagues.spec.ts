@@ -135,7 +135,9 @@ describe('standings: computeStandings', () => {
     expect(byId.b.points).toBe(1);
     expect(byId.c.points).toBe(1);
     expect(byId.a.position).toBe(1);
-    expect(rows.map((r) => r.teamId)).toEqual(['a', 'b', 'c']); // b/c tie broken by name (Bravo < Charlie)
+    // b and c are level on points (1 each); the configured tie-breakers are
+    // ['GD','GF','H2H','NAME'], so GD breaks the tie first: c (GD 0) above b (GD -1).
+    expect(rows.map((r) => r.teamId)).toEqual(['a', 'c', 'b']);
   });
 
   it('breaks ties by goal difference then goals for', () => {
