@@ -10,7 +10,6 @@ import {
   UserPlus,
   Check,
   LogOut,
-  Pencil,
   Trash2,
   Inbox,
   RefreshCw,
@@ -50,13 +49,6 @@ import {
   isValidOptionalHexColor,
   isValidOptionalHttpUrl,
 } from '@/lib/team-helpers';
-
-const ROLE_LABEL: Record<string, string> = {
-  player: 'Player',
-  attendant: 'Attendant',
-  admin: 'Admin',
-  superadmin: 'Superadmin',
-};
 
 type TeamKind = 'TOURNAMENT' | 'LEAGUE';
 
@@ -932,6 +924,11 @@ export default function TeamsPage() {
                         <Button size="sm" variant="outline" onClick={openEdit} className="min-h-[44px]">
                           <Settings2 className="h-3.5 w-3.5" aria-hidden /> Settings
                         </Button>
+                        {detail.viewer.canTransferCaptain && detail.members.length >= 2 ? (
+                          <Button size="sm" variant="outline" onClick={openTransfer} className="min-h-[44px]">
+                            <Crown className="h-3.5 w-3.5" aria-hidden /> Transfer captaincy
+                          </Button>
+                        ) : null}
                         {detail.viewer.canDisband ? (
                           <Button size="sm" variant="destructive" onClick={() => void disband()} loading={busy} className="min-h-[44px]">
                             <Trash2 className="h-3.5 w-3.5" aria-hidden /> Disband
@@ -1044,7 +1041,7 @@ export default function TeamsPage() {
                               {isVice ? <Badge variant="default">{MEMBER_ROLE_LABEL.VICE_CAPTAIN}</Badge> : null}
                             </span>
                             <span className="flex flex-wrap items-center gap-1">
-                              {canManage && !isCap && !isVice ? (
+                              {canSetVice ? (
                                 <Button
                                   variant="ghost"
                                   size="sm"
