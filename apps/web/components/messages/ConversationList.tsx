@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   CheckCheck,
@@ -457,6 +457,14 @@ export function ConversationList({
               className="rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {selected.size === filtered.length && filtered.length > 0 ? 'Deselect all' : 'Select all'}
+            </button>
+            <button
+              type="button"
+              onClick={bulkMarkRead}
+              disabled={selected.size === 0}
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground hover:bg-secondary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <CheckCheck className="h-3 w-3" aria-hidden /> Mark read
             </button>
             <button
               type="button"

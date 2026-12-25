@@ -94,13 +94,13 @@ export function NotFoundClient() {
     return sorted.slice(0, 8);
   }, [role]);
 
-  // Recently visited — sessionStorage trail. Seeded via initializer on first
-  // client render (sessionStorage isn't available during SSR); the effect below
-  // records the current pathname and refreshes on navigation.
-  const [recent, setRecent] = useState<string[]>(() => {
-    if (typeof window === 'undefined') return [];
-    return getRecentPaths().filter((p) => p !== pathname).slice(0, 5);
-  });
+  // Recently visited — sessionStorage trail. Derived at render (no state):
+  // recomputes when `pathname` changes; SSR-safe. The effect only records the
+  // current visit (side effect, not setState).
+  const recent = useMemo(
+    () => (typeof window === 'undefined' ? [] : getRecentPaths().filter((p) => p !== pathname).slice(0, 5)),
+    [pathname],
+  );
   useEffect(() => {
     if (!pathname) return;
     recordRecentPath(pathname);
