@@ -228,6 +228,313 @@
         ]
       }
     },
+    "/api/v1/players/me": {
+      "get": {
+        "operationId": "PlayersController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelfProfileResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "players"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "PlayersController_updateMe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "players"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/players/me/deletion": {
+      "post": {
+        "operationId": "PlayersController_requestDeletion",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "players"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "PlayersController_cancelDeletion",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "players"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/players/suggested": {
+      "get": {
+        "operationId": "PlayersController_suggested",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestedPlayerResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "players"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/players/{username}/profile": {
+      "get": {
+        "operationId": "PlayersController_publicProfile",
+        "parameters": [
+          {
+            "name": "username",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "players"
+        ]
+      }
+    },
+    "/api/v1/players/{username}/teams": {
+      "get": {
+        "operationId": "PlayersController_teams",
+        "parameters": [
+          {
+            "name": "username",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProfileTeamResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "players"
+        ]
+      }
+    },
+    "/api/v1/players/{username}/tournaments": {
+      "get": {
+        "operationId": "PlayersController_tournaments",
+        "parameters": [
+          {
+            "name": "username",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProfileTournamentResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "players"
+        ]
+      }
+    },
+    "/api/v1/players/{username}/follow": {
+      "post": {
+        "operationId": "PlayersController_follow",
+        "parameters": [
+          {
+            "name": "username",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "players"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "PlayersController_unfollow",
+        "parameters": [
+          {
+            "name": "username",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "players"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/players/{username}/followers": {
+      "get": {
+        "operationId": "PlayersController_followers",
+        "parameters": [
+          {
+            "name": "username",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "players"
+        ]
+      }
+    },
+    "/api/v1/players/{username}/following": {
+      "get": {
+        "operationId": "PlayersController_following",
+        "parameters": [
+          {
+            "name": "username",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "players"
+        ]
+      }
+    },
     "/api/v1/players/search": {
       "get": {
         "operationId": "PlayersController_search",
@@ -3670,6 +3977,199 @@
           "createdAt",
           "updatedAt",
           "deletedAt"
+        ]
+      },
+      "SelfProfileResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "bio": {
+            "type": "string",
+            "nullable": true
+          },
+          "instagramHandle": {
+            "type": "string",
+            "nullable": true
+          },
+          "isManaged": {
+            "type": "boolean"
+          },
+          "isMinor": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "guardianName": {
+            "type": "string",
+            "nullable": true
+          },
+          "guardianPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "consentGivenAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "consentMethod": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          },
+          "deletionRequestedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "displayName",
+          "avatarUrl",
+          "bio",
+          "instagramHandle",
+          "isManaged",
+          "isMinor",
+          "createdAt",
+          "email",
+          "phone",
+          "guardianName",
+          "guardianPhone",
+          "consentGivenAt",
+          "consentMethod",
+          "status",
+          "deletionRequestedAt"
+        ]
+      },
+      "UpdateMeBody": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "example": "Bennett"
+          },
+          "bio": {
+            "type": "string",
+            "example": "I main EA FC."
+          },
+          "instagramHandle": {
+            "type": "string",
+            "example": "@bennett"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "example": "https://…/avatar.png"
+          }
+        }
+      },
+      "SuggestedPlayerResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "displayName",
+          "avatarUrl"
+        ]
+      },
+      "ProfileTeamResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tag",
+          "role",
+          "joinedAt"
+        ]
+      },
+      "ProfileTournamentResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "entryFee": {
+            "type": "number"
+          },
+          "paidEntryFee": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "date",
+          "status",
+          "entryFee",
+          "paidEntryFee"
         ]
       },
       "PlayerSearchResponse": {

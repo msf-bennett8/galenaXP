@@ -84,6 +84,7 @@ model Tenant {
   loungeStatus   LoungeStatus?
   contactMessages ContactMessage[]
   ideas          Idea[]
+  follows          Follow[]
 
   @@map("tenants")
 }
@@ -121,6 +122,10 @@ model Player {
   phone           String?
   username        String
   instagramHandle String?
+  displayName      String?
+  bio              String?
+  avatarUrl        String?
+  deletionRequestedAt DateTime?
   isManaged       Boolean  @default(false)
   guardianName    String?
   guardianPhone   String?
@@ -150,6 +155,8 @@ model Player {
   teamsCreated       Team[]
   teamMemberships    TeamMember[]
   teamJoinRequests   TeamJoinRequest[]
+  following          Follow[] @relation("Follower")
+  followers          Follow[] @relation("Following")
 
   @@unique([tenantId, username])
   @@index([tenantId, email])
@@ -774,4 +781,21 @@ model Idea {
   @@index([tenantId, status, createdAt])
   @@index([tenantId, roleScope])
   @@map("ideas")
+}
+
+model Follow {
+  id          String   @id @default(uuid())
+  tenantId    String   @default("galena-xp-pilot")
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  follower  Player @relation("Follower", fields: [followerId], references: [id])
+  following Player @relation("Following", fields: [followingId], references: [id])
+
+  @@unique([followerId, followingId])
+  @@index([tenantId, followerId])
+  @@index([tenantId, followingId])
+  @@map("follows")
 }

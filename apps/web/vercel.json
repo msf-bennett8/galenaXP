@@ -13,5 +13,8 @@
         { "key": "Service-Worker-Allowed", "value": "/" }
       ]
     }
+  ],
+  "crons": [
+    { "path": "/api/cron/purge-deletions", "schedule": "0 3 * * *" }
   ]
 }

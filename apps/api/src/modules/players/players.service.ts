@@ -411,4 +411,315 @@ export class PlayersService {
       include: { player1: { select: { id: true, username: true } }, player2: { select: { id: true, username: true } } },
     });
   }
+
+    // ─── Profile (self / public / stats / social) ─────────────────────────────
+
+  async getMe(playerId: string) {
+    const p = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: playerId, deletedAt: null },
+    });
+    if (!p) throw new NotFoundException('Player not found');
+    return {
+      id: p.id,
+      username: p.username,
+      displayName: p.displayName ?? null,
+      avatarUrl: p.avatarUrl ?? null,
+      bio: p.bio ?? null,
+      instagramHandle: p.instagramHandle ?? null,
+      isManaged: p.isManaged,
+      isMinor: p.isMinor,
+      createdAt: p.createdAt.toISOString(),
+      email: p.email ?? null,
+      phone: p.phone ?? null,
+      guardianName: p.guardianName ?? null,
+      guardianPhone: p.guardianPhone ?? null,
+      consentGivenAt: p.consentGivenAt ? p.consentGivenAt.toISOString() : null,
+      consentMethod: p.consentMethod ?? null,
+      status: p.status,
+      deletionRequestedAt: p.deletionRequestedAt ? p.deletionRequestedAt.toISOString() : null,
+    };
+  }
+
+  async updateMe(playerId: string, input: {
+    displayName?: string;
+    bio?: string;
+    instagramHandle?: string;
+    avatarUrl?: string;
+  }) {
+    const p = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: playerId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!p) throw new NotFoundException('Player not found');
+    return prisma.player.update({
+      where: { id: playerId },
+      data: {
+        ...(input.displayName !== undefined ? { displayName: input.displayName || null } : {}),
+        ...(input.bio !== undefined ? { bio: input.bio || null } : {}),
+        ...(input.instagramHandle !== undefined ? { instagramHandle: input.instagramHandle || null } : {}),
+        ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl || null } : {}),
+      },
+    });
+  }
+
+  async getPublicProfile(username: string, viewer: { userId: string; role: string } | null) {
+    const p = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, username, deletedAt: null },
+    });
+    if (!p) throw new NotFoundException('Player not found');
+
+    const isSelf = viewer?.userId === p.id;
+    const isStaff = viewer?.role === 'attendant' || viewer?.role === 'admin' || viewer?.role === 'superadmin';
+    const isMinorHidden = p.isMinor && !isSelf && !isStaff;
+
+    const base = {
+      id: p.id,
+      username: p.username,
+      displayName: p.displayName ?? null,
+      avatarUrl: p.avatarUrl ?? null,
+      bio: p.bio ?? null,
+      instagramHandle: p.instagramHandle ?? null,
+      isManaged: p.isManaged,
+      isMinor: p.isMinor,
+      createdAt: p.createdAt.toISOString(),
+    };
+
+    if (isMinorHidden) {
+      // Minimal view — no bio/instagram/avatar for minors to non-staff.
+      return {
+        profile: {
+          ...base,
+          displayName: null,
+          avatarUrl: null,
+          bio: null,
+          instagramHandle: null,
+        },
+        restricted: true,
+      };
+    }
+
+    const [followersCount, followingCount] = await Promise.all([
+      prisma.follow.count({ where: { tenantId: PILOT_TENANT_ID, followingId: p.id } }),
+      prisma.follow.count({ where: { tenantId: PILOT_TENANT_ID, followerId: p.id } }),
+    ]);
+
+    const [wins, losses, draws] = await this.playerRecord(p.id);
+    const matchesPlayed = wins + losses + draws;
+    const lb = await this.leaderboard(1000);
+    const rankIdx = lb.findIndex((x) => x.id === p.id);
+    const rank = rankIdx >= 0 ? rankIdx + 1 : null;
+
+    return {
+      profile: base,
+      restricted: false,
+      stats: {
+        matchesPlayed,
+        wins,
+        losses,
+        draws,
+        winRate: matchesPlayed > 0 ? Math.round((wins / matchesPlayed) * 100) : 0,
+        rank,
+        totalRanked: lb.length,
+        followersCount,
+        followingCount,
+      },
+      isFollowing: viewer
+        ? (await prisma.follow.findFirst({
+            where: { tenantId: PILOT_TENANT_ID, followerId: viewer.userId, followingId: p.id },
+            select: { id: true },
+          })) != null
+        : false,
+      isSelf,
+    };
+  }
+
+  private async playerRecord(playerId: string) {
+    const [w1, w2, l1, l2, d1, d2] = await Promise.all([
+      prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p1win', player1Id: playerId } }),
+      prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p2win', player2Id: playerId } }),
+      prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p2win', player1Id: playerId } }),
+      prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p1win', player2Id: playerId } }),
+      prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'draw', player1Id: playerId } }),
+      prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'draw', player2Id: playerId } }),
+    ]);
+    return [w1 + w2, l1 + l2, d1 + d2] as const;
+  }
+
+  async getTeams(username: string) {
+    const p = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, username, deletedAt: null },
+      select: { id: true },
+    });
+    if (!p) throw new NotFoundException('Player not found');
+    const rows = await prisma.teamMember.findMany({
+      where: { tenantId: PILOT_TENANT_ID, playerId: p.id, team: { deletedAt: null } },
+      select: {
+        role: true,
+        joinedAt: true,
+        team: { select: { id: true, name: true, tag: true } },
+      },
+      orderBy: { joinedAt: 'desc' },
+    });
+    return rows.map((r) => ({
+      id: r.team.id,
+      name: r.team.name,
+      tag: r.team.tag,
+      role: r.role,
+      joinedAt: r.joinedAt.toISOString(),
+    }));
+  }
+
+  async getTournaments(username: string) {
+    const p = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, username, deletedAt: null },
+      select: { id: true },
+    });
+    if (!p) throw new NotFoundException('Player not found');
+    const rows = await prisma.tournamentEntry.findMany({
+      where: { tenantId: PILOT_TENANT_ID, playerId: p.id },
+      select: {
+        paidEntryFee: true,
+        tournament: {
+          select: { id: true, name: true, date: true, status: true, entryFee: true },
+        },
+      },
+      orderBy: { tournament: { date: 'desc' } },
+    });
+    return rows.map((r) => ({
+      id: r.tournament.id,
+      name: r.tournament.name,
+      date: r.tournament.date.toISOString(),
+      status: r.tournament.status,
+      entryFee: r.tournament.entryFee,
+      paidEntryFee: r.paidEntryFee,
+    }));
+  }
+
+  async follow(followerId: string, username: string) {
+    const target = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, username, deletedAt: null },
+      select: { id: true },
+    });
+    if (!target) throw new NotFoundException('Player not found');
+    if (target.id === followerId) throw new ConflictException('You cannot follow yourself');
+    await prisma.follow.upsert({
+      where: { followerId_followingId: { followerId, followingId: target.id } },
+      update: {},
+      create: { tenantId: PILOT_TENANT_ID, followerId, followingId: target.id },
+    });
+    return { ok: true };
+  }
+
+  async unfollow(followerId: string, username: string) {
+    const target = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, username, deletedAt: null },
+      select: { id: true },
+    });
+    if (!target) throw new NotFoundException('Player not found');
+    await prisma.follow.deleteMany({
+      where: { tenantId: PILOT_TENANT_ID, followerId, followingId: target.id },
+    });
+    return { ok: true };
+  }
+
+  async listFollowers(username: string, take = 50) {
+    const target = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, username, deletedAt: null },
+      select: { id: true },
+    });
+    if (!target) throw new NotFoundException('Player not found');
+    const rows = await prisma.follow.findMany({
+      where: { tenantId: PILOT_TENANT_ID, followingId: target.id },
+      orderBy: { createdAt: 'desc' },
+      take,
+      select: {
+        follower: { select: { id: true, username: true, displayName: true, avatarUrl: true, isMinor: true } },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.follower.id,
+      username: r.follower.username,
+      displayName: r.follower.isMinor ? null : r.follower.displayName,
+      avatarUrl: r.follower.isMinor ? null : r.follower.avatarUrl,
+    }));
+  }
+
+  async listFollowing(username: string, take = 50) {
+    const target = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, username, deletedAt: null },
+      select: { id: true },
+    });
+    if (!target) throw new NotFoundException('Player not found');
+    const rows = await prisma.follow.findMany({
+      where: { tenantId: PILOT_TENANT_ID, followerId: target.id },
+      orderBy: { createdAt: 'desc' },
+      take,
+      select: {
+        following: { select: { id: true, username: true, displayName: true, avatarUrl: true, isMinor: true } },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.following.id,
+      username: r.following.username,
+      displayName: r.following.isMinor ? null : r.following.displayName,
+      avatarUrl: r.following.isMinor ? null : r.following.avatarUrl,
+    }));
+  }
+
+  async suggestedPlayers(viewerId: string, take = 6) {
+    const following = await prisma.follow.findMany({
+      where: { tenantId: PILOT_TENANT_ID, followerId: viewerId },
+      select: { followingId: true },
+    });
+    const exclude = new Set([viewerId, ...following.map((f) => f.followingId)]);
+    const candidates = await prisma.player.findMany({
+      where: { tenantId: PILOT_TENANT_ID, deletedAt: null, status: 'ACTIVE', isMinor: false },
+      orderBy: { createdAt: 'desc' },
+      take: take + exclude.size + 5,
+      select: { id: true, username: true, displayName: true, avatarUrl: true },
+    });
+    return candidates.filter((c) => !exclude.has(c.id)).slice(0, take);
+  }
+
+  async requestDeletion(playerId: string) {
+    await prisma.player.update({
+      where: { id: playerId },
+      data: { deletionRequestedAt: new Date() },
+    });
+    return { ok: true, deletionRequestedAt: new Date().toISOString() };
+  }
+
+  async cancelDeletion(playerId: string) {
+    await prisma.player.update({
+      where: { id: playerId },
+      data: { deletionRequestedAt: null },
+    });
+    return { ok: true };
+  }
+
+  /** Purge accounts whose 30-day grace period has elapsed. Called by scheduled job. */
+  async purgeExpiredDeletions() {
+    const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const due = await prisma.player.findMany({
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        deletionRequestedAt: { not: null, lte: cutoff },
+        deletedAt: null,
+      },
+      select: { id: true, clerkUserId: true, username: true },
+    });
+    for (const p of due) {
+      await prisma.player.update({
+        where: { id: p.id },
+        data: {
+          deletedAt: new Date(),
+          status: 'DEACTIVATED',
+          statusReason: 'Account deleted after 30-day grace period',
+          statusChangedAt: new Date(),
+        },
+      });
+    }
+    return { purged: due.length };
+  }
+  
 }

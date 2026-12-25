@@ -19,3 +19,55 @@ export interface TenantContext {
   userId: string;
   role: Role;
 }
+
+export type PublicProfile = {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  bio: string | null;
+  instagramHandle: string | null;
+  isManaged: boolean;
+  isMinor: boolean;
+  createdAt: string;
+};
+
+export type SelfProfile = PublicProfile & {
+  email: string | null;
+  phone: string | null;
+  guardianName: string | null;
+  guardianPhone: string | null;
+  consentGivenAt: string | null;
+  consentMethod: string | null;
+  status: string;
+  deletionRequestedAt: string | null;
+};
+
+export type ProfileStats = {
+  matchesPlayed: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  winRate: number;
+  rank: number | null;
+  totalRanked: number;
+  followersCount: number;
+  followingCount: number;
+};
+
+export type ProfileTeam = {
+  id: string;
+  name: string;
+  tag: string;
+  role: string;
+  joinedAt: string;
+};
+
+export type ProfileTournament = {
+  id: string;
+  name: string;
+  date: string;
+  status: string;
+  entryFee: number;
+  paidEntryFee: boolean;
+};

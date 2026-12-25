@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import type { HubConversationPublic, HubMessagePublic } from '@galena-xp/shared';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { useFullscreen } from '@/providers/FullscreenProvider';
@@ -17,6 +18,7 @@ export function MessagesPageClient() {
   const currentUserId = user?.id ?? null;
   const { active: focusMode, enter, exit } = useFullscreen();
 
+  const searchParams = useSearchParams();
   const [conversations, setConversations] = useState<HubConversationPublic[]>([]);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<HubMessagePublic[]>([]);
@@ -57,6 +59,13 @@ export function MessagesPageClient() {
     if (!currentUserId) return;
     void loadConversations();
   }, [currentUserId, loadConversations]);
+
+  // Deep-link: /messages?c=<conversationId> focuses that thread on mount.
+  useEffect(() => {
+    const c = searchParams.get('c');
+    if (c && c !== focusedId) setFocusedId(c);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   useEffect(() => {
     if (!focusedId) return;

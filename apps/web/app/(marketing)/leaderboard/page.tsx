@@ -57,6 +57,7 @@ export default function LeaderboardPage() {
   const [rows, setRows] = useState<LeaderboardEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [recordOpen, setRecordOpen] = useState(false);
+  const [seedPlayer, setSeedPlayer] = useState<{ id: string; username: string } | null>(null);
 
   const isStaff = !!user && (STAFF_ROLES as readonly string[]).includes(user.role);
   const isSignedIn = !!user;
@@ -75,6 +76,19 @@ export default function LeaderboardPage() {
   useEffect(() => {
     queueMicrotask(() => void load());
   }, [load]);
+
+  // Deep-link: /leaderboard?record=<playerId>&username=<username> opens the
+  // Record-match modal pre-seeded with that player in P1.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('record');
+    const uname = params.get('username');
+    if (id && uname) {
+      setSeedPlayer({ id, username: uname });
+      setRecordOpen(true);
+    }
+  }, []);
 
   const related = otherPlayersPages('leaderboard').map((p) => ({
     href: p.href,
@@ -330,9 +344,11 @@ export default function LeaderboardPage() {
 
       {recordOpen && isStaff ? (
         <RecordMatchModal
-          onClose={() => setRecordOpen(false)}
+          initialP1={seedPlayer}
+          onClose={() => { setRecordOpen(false); setSeedPlayer(null); }}
           onRecorded={async () => {
             setRecordOpen(false);
+            setSeedPlayer(null);
             await load();
           }}
         />
@@ -342,13 +358,15 @@ export default function LeaderboardPage() {
 }
 
 function RecordMatchModal({
+  initialP1,
   onClose,
   onRecorded,
 }: {
+  initialP1?: { id: string; username: string } | null;
   onClose: () => void;
   onRecorded: () => Promise<void> | void;
 }) {
-  const [p1, setP1] = useState<PlayerSearchRow | null>(null);
+  const [p1, setP1] = useState<PlayerSearchRow | null>(initialP1 ?? null);
   const [p2, setP2] = useState<PlayerSearchRow | null>(null);
   const [stationId, setStationId] = useState(STATIONS[0]!.id);
   const [result, setResult] = useState<MatchResult>('p1win');

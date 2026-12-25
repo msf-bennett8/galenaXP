@@ -91,3 +91,69 @@ export class PlayerAuditLogResponse {
   @ApiProperty({ nullable: true, type: String }) reason!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
+
+export class UpdateMeBody {
+  @ApiPropertyOptional({ example: 'Bennett' }) displayName?: string;
+  @ApiPropertyOptional({ example: 'I main EA FC.' }) bio?: string;
+  @ApiPropertyOptional({ example: '@bennett' }) instagramHandle?: string;
+  @ApiPropertyOptional({ example: 'https://…/avatar.png' }) avatarUrl?: string;
+}
+
+export class PublicProfileResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() username!: string;
+  @ApiProperty({ nullable: true, type: String }) displayName!: string | null;
+  @ApiProperty({ nullable: true, type: String }) avatarUrl!: string | null;
+  @ApiProperty({ nullable: true, type: String }) bio!: string | null;
+  @ApiProperty({ nullable: true, type: String }) instagramHandle!: string | null;
+  @ApiProperty() isManaged!: boolean;
+  @ApiProperty() isMinor!: boolean;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+}
+
+export class SelfProfileResponse extends PublicProfileResponse {
+  @ApiProperty({ nullable: true, type: String }) email!: string | null;
+  @ApiProperty({ nullable: true, type: String }) phone!: string | null;
+  @ApiProperty({ nullable: true, type: String }) guardianName!: string | null;
+  @ApiProperty({ nullable: true, type: String }) guardianPhone!: string | null;
+  @ApiProperty({ nullable: true, type: String }) consentGivenAt!: string | null;
+  @ApiProperty({ nullable: true, type: String }) consentMethod!: string | null;
+  @ApiProperty() status!: string;
+  @ApiProperty({ nullable: true, type: String }) deletionRequestedAt!: string | null;
+}
+
+export class ProfileStatsResponse {
+  @ApiProperty() matchesPlayed!: number;
+  @ApiProperty() wins!: number;
+  @ApiProperty() losses!: number;
+  @ApiProperty() draws!: number;
+  @ApiProperty() winRate!: number;
+  @ApiProperty({ nullable: true, type: Number }) rank!: number | null;
+  @ApiProperty() totalRanked!: number;
+  @ApiProperty() followersCount!: number;
+  @ApiProperty() followingCount!: number;
+}
+
+export class ProfileTeamResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() tag!: string;
+  @ApiProperty() role!: string;
+  @ApiProperty({ format: 'date-time' }) joinedAt!: string;
+}
+
+export class ProfileTournamentResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ format: 'date-time' }) date!: string;
+  @ApiProperty() status!: string;
+  @ApiProperty() entryFee!: number;
+  @ApiProperty() paidEntryFee!: boolean;
+}
+
+export class SuggestedPlayerResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() username!: string;
+  @ApiProperty({ nullable: true, type: String }) displayName!: string | null;
+  @ApiProperty({ nullable: true, type: String }) avatarUrl!: string | null;
+}

@@ -6,6 +6,8 @@ import { AdminJwtGuard } from '../iam/admin-jwt.guard';
 import { CurrentUser } from '../iam/current-user.decorator';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
 import type { AuthUser } from '../iam/roles';
+import { Req } from '@nestjs/common';
+import { OptionalAdminJwtGuard } from '../iam/optional-admin-jwt.guard';
 import {
   CreatePlayerBody,
   CreateManagedPlayerBody,
@@ -17,6 +19,13 @@ import {
   PlayerResponse,
   UpdatePlayerStatusBody,
   PlayerAuditLogResponse,
+  UpdateMeBody,
+  PublicProfileResponse,
+  SelfProfileResponse,
+  ProfileStatsResponse,
+  ProfileTeamResponse,
+  ProfileTournamentResponse,
+  SuggestedPlayerResponse,
 } from './players.dto';
 import {
   createManagedPlayerSchema,
@@ -34,6 +43,14 @@ const createPlayerSchema = z.object({
   instagramHandle: z.string().max(50).optional(),
 });
 
+// ─── Zod schema for updateMe ─────────────────────────────────────────────────────
+const updateMeSchema = z.object({
+  displayName: z.string().max(60).optional(),
+  bio: z.string().max(280).optional(),
+  instagramHandle: z.string().max(50).optional(),
+  avatarUrl: z.string().url().max(500).optional(),
+});
+
 @ApiTags('players')
 @Controller('players')
 export class PlayersController {
@@ -47,6 +64,99 @@ export class PlayersController {
   @ApiResponse({ status: 201, type: PlayerResponse })
   create(@Body() body: unknown): Promise<PlayerResponse> {
     return this.players.createFromClerk(createPlayerSchema.parse(body)) as unknown as Promise<PlayerResponse>;
+  }
+
+  // ─── Self profile (me) ────────────────────────────────────────────────────
+
+  @Get('me')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard)
+  @ApiResponse({ status: 200, type: SelfProfileResponse })
+  me(@CurrentUser() user: AuthUser) {
+    return this.players.getMe(user.userId);
+  }
+
+  @Patch('me')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard)
+  @ApiBody({ type: UpdateMeBody })
+  @ApiResponse({ status: 200 })
+  updateMe(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    return this.players.updateMe(user.userId, updateMeSchema.parse(body));
+  }
+
+  @Post('me/deletion')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard)
+  requestDeletion(@CurrentUser() user: AuthUser) {
+    return this.players.requestDeletion(user.userId);
+  }
+
+  @Delete('me/deletion')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard)
+  cancelDeletion(@CurrentUser() user: AuthUser) {
+    return this.players.cancelDeletion(user.userId);
+  }
+
+  @Get('suggested')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard)
+  @ApiResponse({ status: 200, type: SuggestedPlayerResponse, isArray: true })
+  suggested(@CurrentUser() user: AuthUser) {
+    return this.players.suggestedPlayers(user.userId);
+  }
+
+  // ─── Public profile (by username) ─────────────────────────────────────────
+
+  @Get(':username/profile')
+  @UseGuards(OptionalAdminJwtGuard)
+  @ApiResponse({ status: 200 })
+  publicProfile(@Param('username') username: string, @Req() req: { user?: AuthUser }) {
+    return this.players.getPublicProfile(
+      username,
+      req.user ? { userId: req.user.userId, role: req.user.role } : null,
+    );
+  }
+
+  @Get(':username/teams')
+  @UseGuards(OptionalAdminJwtGuard)
+  @ApiResponse({ status: 200, type: ProfileTeamResponse, isArray: true })
+  teams(@Param('username') username: string) {
+    return this.players.getTeams(username);
+  }
+
+  @Get(':username/tournaments')
+  @UseGuards(OptionalAdminJwtGuard)
+  @ApiResponse({ status: 200, type: ProfileTournamentResponse, isArray: true })
+  tournaments(@Param('username') username: string) {
+    return this.players.getTournaments(username);
+  }
+
+  @Post(':username/follow')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard)
+  follow(@CurrentUser() user: AuthUser, @Param('username') username: string) {
+    return this.players.follow(user.userId, username);
+  }
+
+  @Delete(':username/follow')
+  @ApiBearerAuth()
+  @UseGuards(AdminJwtGuard)
+  unfollow(@CurrentUser() user: AuthUser, @Param('username') username: string) {
+    return this.players.unfollow(user.userId, username);
+  }
+
+  @Get(':username/followers')
+  @UseGuards(OptionalAdminJwtGuard)
+  followers(@Param('username') username: string) {
+    return this.players.listFollowers(username);
+  }
+
+  @Get(':username/following')
+  @UseGuards(OptionalAdminJwtGuard)
+  following(@Param('username') username: string) {
+    return this.players.listFollowing(username);
   }
 
   @Get('search')

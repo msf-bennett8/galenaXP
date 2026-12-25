@@ -55,7 +55,7 @@ export class IamService {
       if (managed.pinLockedUntil && managed.pinLockedUntil > now) {
         throw new UnauthorizedException('Invalid credentials');
       }
-      const clear = { pinFailedAttempts: 0, pinLockedUntil: null };
+      const clear = { pinFailedAttempts: 0, pinLockedUntil: null, deletionRequestedAt: null };
       const lock = { pinLockedUntil: new Date(now.getTime() + 15 * 60_000) };
       if (managed.pinLockedUntil) {
         await prisma.player.update({ where: { id: managed.id }, data: clear });
@@ -151,7 +151,7 @@ export class IamService {
 
     const now = new Date();
     if (player.pinLockedUntil && player.pinLockedUntil > now) throw new UnauthorizedException('Invalid username or PIN');
-    const clear = { pinFailedAttempts: 0, pinLockedUntil: null };
+    const clear = { pinFailedAttempts: 0, pinLockedUntil: null, deletionRequestedAt: null };
     const lock = { pinLockedUntil: new Date(now.getTime() + 15 * 60_000) };
     if (player.pinLockedUntil) await prisma.player.update({ where: { id: player.id }, data: clear });
 
