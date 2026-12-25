@@ -180,8 +180,17 @@ export default function TeamsPage() {
   const [joinOpen, setJoinOpen] = useState(false);
 
   // Add member by player id
-  const [addPlayerId, setAddPlayerId] = useState('');
+  // Add-player modal: search by username (reuses /players/search, same shape
+  // as the staff captain picker). addPlayerId holds the picked player's id;
+  // addQuery / addMatches are the search input + results.
   const [addOpen, setAddOpen] = useState(false);
+  const [addPlayerId, setAddPlayerId] = useState<string | null>(null);
+  const [addPlayerName, setAddPlayerName] = useState<string | null>(null);
+  const [addQuery, setAddQuery] = useState('');
+  const [addMatches, setAddMatches] = useState<
+    Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>
+  >([]);
+  const [addSearching, setAddSearching] = useState(false);
 
   // Settings modal (replaces old Edit modal — same PATCH, more fields)
   const [editOpen, setEditOpen] = useState(false);
@@ -229,6 +238,33 @@ export default function TeamsPage() {
     }, 250);
     return () => clearTimeout(t);
   }, [captainQuery, createOpen, needsCaptainPicker]);
+
+  // Debounced username search for the Add-player modal. Same endpoint the
+  // staff captain picker uses; only fires when the modal is open.
+  useEffect(() => {
+    if (!addOpen) return;
+    const q = addQuery.trim();
+    if (q.length === 0) {
+      setAddMatches([]);
+      setAddSearching(false);
+      return;
+    }
+    setAddSearching(true);
+    const t = setTimeout(async () => {
+      try {
+        const client = createApiClient();
+        const res = await client.GET('/api/v1/players/search', { params: { query: { q } } });
+        setAddMatches(
+          (res.data as unknown as Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>) ?? [],
+        );
+      } catch {
+        setAddMatches([]);
+      } finally {
+        setAddSearching(false);
+      }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [addQuery, addOpen]);
 
   const tabs = isStaff ? TABS_FOR_STAFF : TABS_FOR_PLAYER;
 
@@ -452,21 +488,27 @@ export default function TeamsPage() {
 
   async function addMember(e: React.FormEvent) {
     e.preventDefault();
-    if (!selected || !addPlayerId.trim()) return;
+    if (!selected || !addPlayerId) {
+      setError('Search for a player and pick one first.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       const client = createApiClient();
       const res = await client.POST('/api/v1/teams/{id}/members', {
         params: { path: { id: selected.id } },
-        body: { playerId: addPlayerId.trim() },
+        body: { playerId: addPlayerId },
       });
       if (res.error) {
-        setError('Could not add player — check the player id, or the team may be full.');
+        setError('Could not add player — the team may be full, or the player is already a member.');
         return;
       }
       setAddOpen(false);
-      setAddPlayerId('');
+      setAddPlayerId(null);
+      setAddPlayerName(null);
+      setAddQuery('');
+      setAddMatches([]);
       await loadDetail(selected.id);
       await loadTeams();
       flash('Player added.');
@@ -1017,7 +1059,18 @@ export default function TeamsPage() {
                       </>
                     ) : null}
                     {canManage ? (
-                      <Button size="sm" variant="outline" onClick={() => setAddOpen(true)} className="min-h-[44px]">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setAddPlayerId(null);
+                          setAddPlayerName(null);
+                          setAddQuery('');
+                          setAddMatches([]);
+                          setAddOpen(true);
+                        }}
+                        className="min-h-[44px]"
+                      >
                         <UserPlus className="h-3.5 w-3.5" aria-hidden /> Add player
                       </Button>
                     ) : null}
@@ -1447,15 +1500,93 @@ export default function TeamsPage() {
       {/* ── Add player modal ──────────────────────────────────────────────── */}
       {addOpen && detail ? (
         <Modal title={`Add player to ${detail.name}`} onClose={() => !busy && setAddOpen(false)}>
-          <p className="text-fluid-xs text-muted-foreground">Enter the player id (uuid). You can find it on the Users page.</p>
+          <p className="text-fluid-xs text-muted-foreground">
+            Search by username, then pick a player. Can&apos;t find them?{' '}
+            <Link
+              href={addQuery.trim() ? `/users?q=${encodeURIComponent(addQuery.trim())}` : '/users'}
+              className="text-primary hover:underline"
+            >
+              Open Users
+            </Link>{' '}
+            for the full directory.
+          </p>
           <form onSubmit={addMember} className="mt-3 space-y-3">
             <div>
-              <label htmlFor="add-player-id" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Player ID (uuid)</label>
-              <Input id="add-player-id" value={addPlayerId} onChange={(e) => setAddPlayerId(e.target.value)} placeholder="00000000-0000-4000-8000-000000000000" required className="mt-1 min-h-[44px] font-mono" />
+              <label
+                htmlFor="add-player-search"
+                className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground"
+              >
+                Player
+              </label>
+
+              {addPlayerId ? (
+                <div className="mt-1 flex items-center justify-between gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-2 text-fluid-sm">
+                  <span className="truncate font-semibold text-foreground">
+                    {addPlayerName ?? addPlayerId}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddPlayerId(null);
+                      setAddPlayerName(null);
+                      setAddQuery('');
+                      setAddMatches([]);
+                    }}
+                    className="rounded-md px-2 py-1 text-fluid-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Change
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <Input
+                    id="add-player-search"
+                    value={addQuery}
+                    onChange={(e) => setAddQuery(e.target.value)}
+                    placeholder="Search username…"
+                    autoComplete="off"
+                    className="mt-1 min-h-[44px]"
+                  />
+                  {addQuery.trim().length > 0 ? (
+                    <ul className="mt-1 max-h-48 overflow-y-auto rounded-md border border-border bg-background py-1 text-fluid-sm">
+                      {addSearching ? (
+                        <li className="px-3 py-2 text-fluid-xs text-muted-foreground">Searching…</li>
+                      ) : addMatches.length === 0 ? (
+                        <li className="px-3 py-2 text-fluid-xs italic text-muted-foreground">
+                          No players match. Try the Users page.
+                        </li>
+                      ) : (
+                        addMatches.map((m) => (
+                          <li key={m.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAddPlayerId(m.id);
+                                setAddPlayerName(m.username);
+                              }}
+                              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <span className="truncate">{m.username}</span>
+                              <span className="flex items-center gap-1 text-fluid-xs text-muted-foreground">
+                                {m.isManaged ? <span>managed</span> : null}
+                                {m.isMinor ? <span>minor</span> : null}
+                              </span>
+                            </button>
+                          </li>
+                        ))
+                      )}
+                    </ul>
+                  ) : null}
+                </>
+              )}
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={() => setAddOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
-              <Button type="submit" variant="primary" size="sm" loading={busy} className="min-h-[44px]">Add player</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAddOpen(false)} disabled={busy} className="min-h-[44px]">
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="sm" loading={busy} disabled={!addPlayerId} className="min-h-[44px]">
+                Add player
+              </Button>
             </div>
           </form>
         </Modal>
