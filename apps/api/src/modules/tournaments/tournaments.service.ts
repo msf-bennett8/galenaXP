@@ -451,7 +451,13 @@ export class TournamentsService {
     // Process round 0 byes first, then any cascading destination.
     for (const m of matches) {
       if (m.roundIndex !== 0) continue;
-      const winner = byeWinner(m);
+      const winner = byeWinner({
+        status: m.status,
+        entrant1Type: (m.entrant1Type as 'player' | 'team' | null) ?? null,
+        entrant1Id: m.entrant1Id,
+        entrant2Type: (m.entrant2Type as 'player' | 'team' | null) ?? null,
+        entrant2Id: m.entrant2Id,
+      });
       if (!winner) continue;
       const dest = destinationFor({ roundIndex: m.roundIndex, slotIndex: m.slotIndex, totalRounds });
       if (!dest) continue;
