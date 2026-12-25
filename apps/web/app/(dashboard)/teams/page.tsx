@@ -347,18 +347,26 @@ export default function TeamsPage() {
       // Capture the raw error before narrowing (openapi-fetch's discriminated
       // response type makes `res.error` narrow to `never` inside this branch
       // after the `if` check).
+      // Capture before narrowing — openapi-fetch narrows `res.error` to `never`
+      // after the `if (res.error || !res.data)` guard.
       const apiError: unknown = res.error;
       if (apiError || !res.data) {
-        // Surface the real reason from the API (ForbiddenException /
-        // BadRequestException / ConflictException messages come back as
-        // `error.message`). Fall back to a generic hint only when the body
-        // has no readable message.
-        const msg =
-          apiError && typeof apiError === 'object' && 'message' in apiError
-            ? Array.isArray((apiError as { message?: unknown }).message)
-              ? (apiError as { message: unknown[] }).message.map(String).join(', ')
-              : String((apiError as { message?: unknown }).message)
-            : undefined;
+        // The NestJS GlobalHttpExceptionFilter wraps the HttpException body
+        // under `.message` → the real string sits at `error.message.message`
+        // (or `error.message` when the filter isn't wrapped). Unwrap both.
+        const pickMessage = (err: unknown): string | undefined => {
+          if (!err || typeof err !== 'object') return undefined;
+          const m = (err as { message?: unknown }).message;
+          if (typeof m === 'string') return m;
+          if (Array.isArray(m)) return m.map(String).join(', ');
+          if (m && typeof m === 'object' && 'message' in m) {
+            const inner = (m as { message?: unknown }).message;
+            if (typeof inner === 'string') return inner;
+            if (Array.isArray(inner)) return inner.map(String).join(', ');
+          }
+          return undefined;
+        };
+        const msg = pickMessage(apiError);
         setError(msg && msg.length > 0 ? msg : 'Failed to create team — name may be taken.');
         return;
       }
@@ -804,12 +812,19 @@ export default function TeamsPage() {
 
   const expiry = selected ? expiryLabel(selected.expiresAt) : null;
   const isExpired = expiry === 'Expired';
+  // Member count of the currently-selected team. `detail.memberCount` reflects
+  // the latest roster; `selected.memberCount` is the list-row fallback.
+  const selectedMemberCount = detail?.memberCount ?? selected?.memberCount ?? 0;
+
   const canSave =
     !!selected &&
     selected.kind === 'TOURNAMENT' &&
     selected.approvalStatus === 'APPROVED' &&
     selected.status === 'ACTIVE' &&
-    (detailViewer?.canSave ?? isAdmin);
+    (detailViewer?.canSave ?? isAdmin) &&
+    // API guard: a league team needs at least 2 members. Mirror it here so the
+    // button isn't shown for an un-saveable team.
+    selectedMemberCount >= 2;
 
   const rejection = selected?.rejectionReason ?? null;
 
@@ -1077,6 +1092,22 @@ export default function TeamsPage() {
                           <Save className="h-3.5 w-3.5" aria-hidden /> Save as league team
                         </Button>
                       </div>
+                    </div>
+                  ) : detail &&
+                    detail.kind === 'TOURNAMENT' &&
+                    detail.approvalStatus === 'APPROVED' &&
+                    detail.status === 'ACTIVE' &&
+                    (detailViewer?.canSave ?? isAdmin) &&
+                    selectedMemberCount < 2 ? (
+                    <div className="rounded-xl border border-warning/40 bg-warning/10 p-4">
+                      <h3 className="flex items-center gap-2 text-fluid-sm font-semibold text-foreground">
+                        <Save className="h-4 w-4 text-warning" aria-hidden />
+                        Add a second member to promote this team
+                      </h3>
+                      <p className="mt-0.5 text-fluid-xs text-muted-foreground">
+                        A league team needs at least <strong className="text-foreground">2 members</strong> (captain + one
+                        more). Add a player to the roster first, then save this team as a league team.
+                      </p>
                     </div>
                   ) : null}
 
