@@ -53,7 +53,7 @@ export default function OffersPage() {
   const [busy, setBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Preset | null>(null);
-  const [editForm, setEditForm] = useState({ duration: '', price: '', description: '' });
+  const [editForm, setEditForm] = useState({ name: '', duration: '', price: '', description: '' });
   const [confirmDelete, setConfirmDelete] = useState<Preset | null>(null);
 
   const canEdit = role === 'admin' || role === 'superadmin';
@@ -80,7 +80,10 @@ export default function OffersPage() {
   );
 
   const editValid = useMemo(
-    () => Number(editForm.duration) > 0 && Number(editForm.price) >= 0,
+    () =>
+      editForm.name.trim().length > 0 &&
+      Number(editForm.duration) > 0 &&
+      Number(editForm.price) >= 0,
     [editForm],
   );
 
@@ -154,6 +157,7 @@ export default function OffersPage() {
       const { error: err } = await client.PATCH('/api/v1/offers/presets/{name}', {
         params: { path: { name: editing.name } },
         body: {
+          name: editForm.name.trim(),
           durationMinutes: Math.round(Number(editForm.duration)),
           price: Math.round(Number(editForm.price) * 100),
           description: editForm.description.trim(),
@@ -189,6 +193,7 @@ export default function OffersPage() {
   function openEdit(p: Preset) {
     setEditing(p);
     setEditForm({
+      name: p.name,
       duration: String(p.durationMinutes),
       price: String(p.price / 100),
       description: p.description ?? '',
@@ -556,6 +561,19 @@ export default function OffersPage() {
             <h2 className="text-fluid-lg font-semibold text-foreground">
               Edit {editing.name}
             </h2>
+            <div className="space-y-1">
+              <label htmlFor="edit-name" className="block text-fluid-xs uppercase tracking-wider text-muted-foreground">
+                Name
+              </label>
+              <Input
+                id="edit-name"
+                value={editForm.name}
+                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                placeholder="EA FC Match"
+                maxLength={50}
+                disabled={busy}
+              />
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label htmlFor="edit-dur" className="block text-fluid-xs uppercase tracking-wider text-muted-foreground">

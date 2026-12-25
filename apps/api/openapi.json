@@ -4876,6 +4876,12 @@
       "UpdatePresetBody": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "example": "EA FC Match",
+            "minLength": 1,
+            "maxLength": 50
+          },
           "durationMinutes": {
             "type": "number",
             "example": 12

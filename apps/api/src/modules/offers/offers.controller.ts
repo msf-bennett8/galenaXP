@@ -15,6 +15,7 @@ const createSchema = z.object({
 });
 
 const updateSchema = z.object({
+  name: z.string().min(1).max(50).optional(),
   durationMinutes: z.number().int().positive().optional(),
   price: z.number().int().nonnegative().optional(),
   description: z.string().max(200).nullable().optional(),

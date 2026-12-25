@@ -8,6 +8,8 @@ export class CreatePresetBody {
 }
 
 export class UpdatePresetBody {
+  @ApiPropertyOptional({ example: 'EA FC Match', minLength: 1, maxLength: 50 })
+  name?: string;
   @ApiPropertyOptional({ example: 12 }) durationMinutes?: number;
   @ApiPropertyOptional({ example: 4000 }) price?: number;
   @ApiPropertyOptional({ example: 'Includes 1 round', nullable: true, type: String })

@@ -1900,6 +1900,8 @@ export interface components {
             description?: string;
         };
         UpdatePresetBody: {
+            /** @example EA FC Match */
+            name?: string;
             /** @example 12 */
             durationMinutes?: number;
             /** @example 4000 */
