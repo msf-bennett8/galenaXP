@@ -344,19 +344,22 @@ export default function TeamsPage() {
           ...(needsCaptainPicker ? { captainPlayerId: captainPlayerId ?? undefined } : {}),
         },
       });
-      if (res.error || !res.data) {
+      // Capture the raw error before narrowing (openapi-fetch's discriminated
+      // response type makes `res.error` narrow to `never` inside this branch
+      // after the `if` check).
+      const apiError: unknown = res.error;
+      if (apiError || !res.data) {
         // Surface the real reason from the API (ForbiddenException /
         // BadRequestException / ConflictException messages come back as
         // `error.message`). Fall back to a generic hint only when the body
         // has no readable message.
-        const apiErr = res.error as { message?: string | string[] } | undefined;
-        const raw =
-          apiErr && typeof apiErr === 'object' && 'message' in apiErr
-            ? Array.isArray((apiErr as { message?: string | string[] }).message)
-              ? (apiErr as { message: string[] }).message.join(', ')
-              : (apiErr as { message?: string }).message
+        const msg =
+          apiError && typeof apiError === 'object' && 'message' in apiError
+            ? Array.isArray((apiError as { message?: unknown }).message)
+              ? (apiError as { message: unknown[] }).message.map(String).join(', ')
+              : String((apiError as { message?: unknown }).message)
             : undefined;
-        setError(raw ? String(raw) : 'Failed to create team — name may be taken.');
+        setError(msg && msg.length > 0 ? msg : 'Failed to create team — name may be taken.');
         return;
       }
       setCreateOpen(false);

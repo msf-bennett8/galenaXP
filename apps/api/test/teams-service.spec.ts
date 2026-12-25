@@ -73,7 +73,7 @@ describe('TeamsService.create — captain resolution', () => {
     ).rejects.toThrow(/captainPlayerId/i);
   });
 
-  it('staff with captainPlayerId creates team with that player as captain', async () => {
+  it('staff (admin) creating a TOURNAMENT team with a captain → PENDING (auto-approve only applies to LEAGUE)', async () => {
     await svc.create(STAFF, {
       name: 'Estate XI',
       tag: 'EX',
@@ -83,7 +83,19 @@ describe('TeamsService.create — captain resolution', () => {
     const args = (prisma.team.create as jest.Mock).mock.calls[0][0];
     expect(args.data.creatorId).toBe('p1');
     expect(args.data.members.create[0].playerId).toBe('p1');
-    expect(args.data.approvalStatus).toBe('APPROVED'); // admin+ auto-approves
+    expect(args.data.approvalStatus).toBe('PENDING');
+    expect(args.data.approvedBy).toBeNull();
+  });
+
+  it('staff (admin) creating a LEAGUE team with a captain → auto-APPROVED', async () => {
+    await svc.create(STAFF, {
+      name: 'Estate League XI',
+      tag: 'EL',
+      kind: 'LEAGUE',
+      captainPlayerId: 'p1',
+    });
+    const args = (prisma.team.create as jest.Mock).mock.calls[0][0];
+    expect(args.data.approvalStatus).toBe('APPROVED');
     expect(args.data.approvedBy).toBe('staff1');
   });
 
