@@ -174,18 +174,23 @@ export default function TeamsPage() {
   const [captainMatches, setCaptainMatches] = useState<Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>>([]);
   const [captainPlayerId, setCaptainPlayerId] = useState<string | null>(null);
   const [captainSearching, setCaptainSearching] = useState(false);
+  // Additional members (staff create-team flow): search + multi-select.
+  const [extraQuery, setExtraQuery] = useState('');
+  const [extraMatches, setExtraMatches] = useState<Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>>([]);
+  const [extraSearching, setExtraSearching] = useState(false);
+  // Selected additional members, keyed by id for fast toggle checks.
+  const [extraSelected, setExtraSelected] = useState<Record<string, string>>({});
 
   // Join request modal
   const [joinMessage, setJoinMessage] = useState('');
   const [joinOpen, setJoinOpen] = useState(false);
 
   // Add member by player id
-  // Add-player modal: search by username (reuses /players/search, same shape
-  // as the staff captain picker). addPlayerId holds the picked player's id;
-  // addQuery / addMatches are the search input + results.
+  // Add-player modal: multi-select by username. `addSelected` maps playerId →
+  // username for the picked set (chip list + checked state); `addQuery` /
+  // `addMatches` drive the search input + results list.
   const [addOpen, setAddOpen] = useState(false);
-  const [addPlayerId, setAddPlayerId] = useState<string | null>(null);
-  const [addPlayerName, setAddPlayerName] = useState<string | null>(null);
+  const [addSelected, setAddSelected] = useState<Record<string, string>>({});
   const [addQuery, setAddQuery] = useState('');
   const [addMatches, setAddMatches] = useState<
     Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>
@@ -238,6 +243,33 @@ export default function TeamsPage() {
     }, 250);
     return () => clearTimeout(t);
   }, [captainQuery, createOpen, needsCaptainPicker]);
+
+  // Debounced username search for the "additional players" picker. Same
+  // endpoint as the captain picker; excludes the current captain from results.
+  useEffect(() => {
+    if (!createOpen || !needsCaptainPicker) return;
+    const q = extraQuery.trim();
+    if (q.length === 0) {
+      setExtraMatches([]);
+      setExtraSearching(false);
+      return;
+    }
+    setExtraSearching(true);
+    const t = setTimeout(async () => {
+      try {
+        const client = createApiClient();
+        const res = await client.GET('/api/v1/players/search', { params: { query: { q } } });
+        const rows =
+          (res.data as unknown as Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>) ?? [];
+        setExtraMatches(rows.filter((r) => r.id !== captainPlayerId));
+      } catch {
+        setExtraMatches([]);
+      } finally {
+        setExtraSearching(false);
+      }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [extraQuery, createOpen, needsCaptainPicker, captainPlayerId]);
 
   // Debounced username search for the Add-player modal. Same endpoint the
   // staff captain picker uses; only fires when the modal is open.
@@ -369,6 +401,7 @@ export default function TeamsPage() {
     setBusy(true);
     setError(null);
     try {
+      const extraIds = Object.keys(extraSelected);
       const client = createApiClient();
       const res = await client.POST('/api/v1/teams', {
         body: {
@@ -378,6 +411,9 @@ export default function TeamsPage() {
           kind: newKind,
           // Only sent for staff; players create their own team (captain = self).
           ...(needsCaptainPicker ? { captainPlayerId: captainPlayerId ?? undefined } : {}),
+          // Additional roster (staff only) — the API dedupes against the captain
+          // and enforces the kind's max-members cap.
+          ...(needsCaptainPicker && extraIds.length > 0 ? { initialMemberIds: extraIds } : {}),
         },
       });
       // Capture the raw error before narrowing (openapi-fetch's discriminated
@@ -414,6 +450,9 @@ export default function TeamsPage() {
       setCaptainPlayerId(null);
       setCaptainQuery('');
       setCaptainMatches([]);
+      setExtraSelected({});
+      setExtraQuery('');
+      setExtraMatches([]);
       const created = res.data as unknown as { id: string };
       // Reset to ALL so the newly created team is visible regardless of filter.
       setTab('ALL');
@@ -488,32 +527,46 @@ export default function TeamsPage() {
 
   async function addMember(e: React.FormEvent) {
     e.preventDefault();
-    if (!selected || !addPlayerId) {
-      setError('Search for a player and pick one first.');
+    const ids = Object.keys(addSelected);
+    if (!selected || ids.length === 0) {
+      setError('Search for a player and pick at least one.');
       return;
     }
     setBusy(true);
     setError(null);
     try {
       const client = createApiClient();
-      const res = await client.POST('/api/v1/teams/{id}/members', {
-        params: { path: { id: selected.id } },
-        body: { playerId: addPlayerId },
-      });
-      if (res.error) {
-        setError('Could not add player — the team may be full, or the player is already a member.');
-        return;
+      // Add sequentially. Stop at the first failure so the user sees a
+      // meaningful message; earlier adds remain (they already succeeded).
+      let added = 0;
+      for (const playerId of ids) {
+        const res = await client.POST('/api/v1/teams/{id}/members', {
+          params: { path: { id: selected.id } },
+          body: { playerId },
+        });
+        if (res.error) {
+          const msg = addSelected[playerId] ?? playerId;
+          setError(
+            added === 0
+              ? `Could not add ${msg} — the team may be full, or the player is already a member.`
+              : `Added ${added} of ${ids.length}. Failed on ${msg}.`,
+          );
+          // Refresh so the already-added members show.
+          await loadDetail(selected.id);
+          await loadTeams();
+          return;
+        }
+        added += 1;
       }
       setAddOpen(false);
-      setAddPlayerId(null);
-      setAddPlayerName(null);
+      setAddSelected({});
       setAddQuery('');
       setAddMatches([]);
       await loadDetail(selected.id);
       await loadTeams();
-      flash('Player added.');
+      flash(ids.length === 1 ? 'Player added.' : `${ids.length} players added.`);
     } catch {
-      setError('Could not add player.');
+      setError('Could not add players.');
     } finally {
       setBusy(false);
     }
@@ -1473,6 +1526,101 @@ export default function TeamsPage() {
                 </p>
               </div>
             ) : null}
+            {needsCaptainPicker ? (
+              <div>
+                <label
+                  htmlFor="team-extra"
+                  className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                >
+                  Additional players (optional)
+                </label>
+
+                {/* Chips for picked extras */}
+                {Object.keys(extraSelected).length > 0 ? (
+                  <ul className="mt-1 flex flex-wrap gap-1">
+                    {Object.entries(extraSelected).map(([id, username]) => (
+                      <li key={id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExtraSelected((cur) => {
+                              const next = { ...cur };
+                              delete next[id];
+                              return next;
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-full border border-primary/50 bg-primary/10 px-2 py-1 text-fluid-xs text-primary hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          aria-label={`Remove ${username}`}
+                        >
+                          {username} <span aria-hidden>×</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                <Input
+                  id="team-extra"
+                  value={extraQuery}
+                  onChange={(e) => setExtraQuery(e.target.value)}
+                  placeholder="Search username to add members…"
+                  className="mt-1 min-h-[44px]"
+                />
+                {extraQuery.trim().length > 0 ? (
+                  <ul className="mt-1 max-h-48 overflow-y-auto rounded-md border border-border bg-background py-1 text-fluid-sm">
+                    {extraSearching ? (
+                      <li className="px-3 py-2 text-fluid-xs text-muted-foreground">Searching…</li>
+                    ) : extraMatches.length === 0 ? (
+                      <li className="px-3 py-2 text-fluid-xs italic text-muted-foreground">No players match.</li>
+                    ) : (
+                      extraMatches.map((m) => {
+                        const picked = !!extraSelected[m.id];
+                        return (
+                          <li key={m.id}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExtraSelected((cur) => {
+                                  if (cur[m.id]) {
+                                    const next = { ...cur };
+                                    delete next[m.id];
+                                    return next;
+                                  }
+                                  return { ...cur, [m.id]: m.username };
+                                })
+                              }
+                              aria-pressed={picked}
+                              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <span className="flex items-center gap-2">
+                                <span
+                                  aria-hidden
+                                  className={[
+                                    'inline-flex h-4 w-4 items-center justify-center rounded border',
+                                    picked ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
+                                  ].join(' ')}
+                                >
+                                  {picked ? '✓' : ''}
+                                </span>
+                                <span className="truncate">{m.username}</span>
+                              </span>
+                              <span className="flex items-center gap-1 text-fluid-xs text-muted-foreground">
+                                {m.isManaged ? <span>managed</span> : null}
+                                {m.isMinor ? <span>minor</span> : null}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })
+                    )}
+                  </ul>
+                ) : null}
+                <p className="mt-1 text-fluid-xs text-muted-foreground">
+                  Pick any players to add as members at creation time. You can add more later from
+                  the team roster.
+                </p>
+              </div>
+            ) : null}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => setCreateOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
               <Button type="submit" variant="primary" size="sm" loading={busy} className="min-h-[44px]">Create team</Button>
@@ -1501,7 +1649,7 @@ export default function TeamsPage() {
       {addOpen && detail ? (
         <Modal title={`Add player to ${detail.name}`} onClose={() => !busy && setAddOpen(false)}>
           <p className="text-fluid-xs text-muted-foreground">
-            Search by username, then pick a player. Can&apos;t find them?{' '}
+            Search by username, pick one or more players. Can&apos;t find them?{' '}
             <Link
               href={addQuery.trim() ? `/users?q=${encodeURIComponent(addQuery.trim())}` : '/users'}
               className="text-primary hover:underline"
@@ -1516,76 +1664,107 @@ export default function TeamsPage() {
                 htmlFor="add-player-search"
                 className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground"
               >
-                Player
+                Players
               </label>
 
-              {addPlayerId ? (
-                <div className="mt-1 flex items-center justify-between gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-2 text-fluid-sm">
-                  <span className="truncate font-semibold text-foreground">
-                    {addPlayerName ?? addPlayerId}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAddPlayerId(null);
-                      setAddPlayerName(null);
-                      setAddQuery('');
-                      setAddMatches([]);
-                    }}
-                    className="rounded-md px-2 py-1 text-fluid-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    Change
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <Input
-                    id="add-player-search"
-                    value={addQuery}
-                    onChange={(e) => setAddQuery(e.target.value)}
-                    placeholder="Search username…"
-                    autoComplete="off"
-                    className="mt-1 min-h-[44px]"
-                  />
-                  {addQuery.trim().length > 0 ? (
-                    <ul className="mt-1 max-h-48 overflow-y-auto rounded-md border border-border bg-background py-1 text-fluid-sm">
-                      {addSearching ? (
-                        <li className="px-3 py-2 text-fluid-xs text-muted-foreground">Searching…</li>
-                      ) : addMatches.length === 0 ? (
-                        <li className="px-3 py-2 text-fluid-xs italic text-muted-foreground">
-                          No players match. Try the Users page.
-                        </li>
-                      ) : (
-                        addMatches.map((m) => (
-                          <li key={m.id}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAddPlayerId(m.id);
-                                setAddPlayerName(m.username);
-                              }}
-                              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                              <span className="truncate">{m.username}</span>
-                              <span className="flex items-center gap-1 text-fluid-xs text-muted-foreground">
-                                {m.isManaged ? <span>managed</span> : null}
-                                {m.isMinor ? <span>minor</span> : null}
+              {/* Picked-players chips */}
+              {Object.keys(addSelected).length > 0 ? (
+                <ul className="mt-1 flex flex-wrap gap-1">
+                  {Object.entries(addSelected).map(([id, username]) => (
+                    <li key={id}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAddSelected((cur) => {
+                            const next = { ...cur };
+                            delete next[id];
+                            return next;
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-full border border-primary/50 bg-primary/10 px-2 py-1 text-fluid-xs text-primary hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={`Remove ${username}`}
+                      >
+                        {username} <span aria-hidden>×</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+
+              <Input
+                id="add-player-search"
+                value={addQuery}
+                onChange={(e) => setAddQuery(e.target.value)}
+                placeholder="Search username…"
+                autoComplete="off"
+                className="mt-1 min-h-[44px]"
+              />
+
+              {addQuery.trim().length > 0 ? (
+                <ul className="mt-1 max-h-48 overflow-y-auto rounded-md border border-border bg-background py-1 text-fluid-sm">
+                  {addSearching ? (
+                    <li className="px-3 py-2 text-fluid-xs text-muted-foreground">Searching…</li>
+                  ) : addMatches.length === 0 ? (
+                    <li className="px-3 py-2 text-fluid-xs italic text-muted-foreground">
+                      No players match. Try the Users page.
+                    </li>
+                  ) : (
+                    addMatches.map((m) => {
+                      const picked = !!addSelected[m.id];
+                      return (
+                        <li key={m.id}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAddSelected((cur) => {
+                                if (cur[m.id]) {
+                                  const next = { ...cur };
+                                  delete next[m.id];
+                                  return next;
+                                }
+                                return { ...cur, [m.id]: m.username };
+                              })
+                            }
+                            aria-pressed={picked}
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <span className="flex items-center gap-2">
+                              <span
+                                aria-hidden
+                                className={[
+                                  'inline-flex h-4 w-4 items-center justify-center rounded border',
+                                  picked ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
+                                ].join(' ')}
+                              >
+                                {picked ? '✓' : ''}
                               </span>
-                            </button>
-                          </li>
-                        ))
-                      )}
-                    </ul>
-                  ) : null}
-                </>
-              )}
+                              <span className="truncate">{m.username}</span>
+                            </span>
+                            <span className="flex items-center gap-1 text-fluid-xs text-muted-foreground">
+                              {m.isManaged ? <span>managed</span> : null}
+                              {m.isMinor ? <span>minor</span> : null}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })
+                  )}
+                </ul>
+              ) : null}
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => setAddOpen(false)} disabled={busy} className="min-h-[44px]">
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" size="sm" loading={busy} disabled={!addPlayerId} className="min-h-[44px]">
-                Add player
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                loading={busy}
+                disabled={Object.keys(addSelected).length === 0}
+                className="min-h-[44px]"
+              >
+                Add {Object.keys(addSelected).length > 1 ? `${Object.keys(addSelected).length} players` : 'player'}
               </Button>
             </div>
           </form>
