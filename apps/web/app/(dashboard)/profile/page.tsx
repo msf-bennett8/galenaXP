@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { UserRound, Settings, ArrowRight, AlertTriangle } from 'lucide-react';
-import { TenantLayout, TenantNavbar, Footer, Badge, Button } from '@galena-xp/ui';
+import { Settings, AlertTriangle } from 'lucide-react';
+import { TenantLayout, TenantNavbar, Footer, Button } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { createApiClient } from '@/lib/api/client';

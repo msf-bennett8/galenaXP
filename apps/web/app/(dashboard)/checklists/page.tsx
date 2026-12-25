@@ -118,12 +118,17 @@ export default function ChecklistsPage() {
 
   useEffect(() => { queueMicrotask(() => void load()); }, [load]);
 
-  useEffect(() => {
-    setItems(type === 'opening' ? OPENING_STEPS : CLOSING_STEPS);
-    setSubmitted(false);
-  }, [type]);
-
   const doneCount = useMemo(() => items.filter((i) => i.done).length, [items]);
+
+  // Change the checklist type and reset the run in one place. Previously this
+  // was done in a useEffect([type]) which fired an extra render and tripped
+  // react-hooks/set-state-in-effect; doing it in the handler is equivalent and
+  // keeps the type/items/submitted tuple consistent.
+  function changeType(next: ChecklistType) {
+    setType(next);
+    setItems(next === 'opening' ? OPENING_STEPS : CLOSING_STEPS);
+    setSubmitted(false);
+  }
 
   function toggle(key: string) {
     setItems((prev) => prev.map((i) => (i.key === key ? { ...i, done: !i.done } : i)));
@@ -307,7 +312,7 @@ export default function ChecklistsPage() {
                 type="button"
                 role="tab"
                 aria-selected={type === 'opening'}
-                onClick={() => setType('opening')}
+                onClick={() => changeType('opening')}
                 className={`min-h-[44px] rounded-lg px-4 text-fluid-xs font-semibold uppercase tracking-wider transition-colors ${type === 'opening' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
               >
                 Opening
@@ -316,7 +321,7 @@ export default function ChecklistsPage() {
                 type="button"
                 role="tab"
                 aria-selected={type === 'closing'}
-                onClick={() => setType('closing')}
+                onClick={() => changeType('closing')}
                 className={`min-h-[44px] rounded-lg px-4 text-fluid-xs font-semibold uppercase tracking-wider transition-colors ${type === 'closing' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
               >
                 Closing

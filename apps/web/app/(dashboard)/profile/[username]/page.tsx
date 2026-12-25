@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { MessageSquare, UserPlus, UserMinus, Swords, Users, Trophy, ArrowRight, Copy } from 'lucide-react';
+import { MessageSquare, UserPlus, UserMinus, Swords, Users, Trophy, Copy } from 'lucide-react';
 import { TenantLayout, TenantNavbar, Footer, Badge, Button } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
@@ -24,7 +24,7 @@ export default function PublicProfilePage() {
   const params = useParams<{ username: string }>();
   const username = decodeURIComponent(params.username);
   const router = useRouter();
-  const { user, status } = useCurrentUser();
+  const { user } = useCurrentUser();
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [isFollowing, setIsFollowing] = useState(false);

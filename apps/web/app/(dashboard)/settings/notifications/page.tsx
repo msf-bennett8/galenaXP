@@ -4,7 +4,7 @@ import { OnlineIndicator } from '@/components/OnlineIndicator';
 
 import { TenantLayout, TenantNavbar, Footer, Card } from '@galena-xp/ui';
 import Link from 'next/link';
-import { ArrowLeft, Bell, Monitor, Mail, Smartphone, MessageSquare } from 'lucide-react';
+import { ArrowLeft, Monitor, Mail, Smartphone, MessageSquare } from 'lucide-react';
 
 export default function NotificationsPage() {
   return (

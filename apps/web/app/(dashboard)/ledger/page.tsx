@@ -11,7 +11,7 @@ import {
   ArrowRight,
   Clock,
 } from 'lucide-react';
-import { TenantLayout, TenantNavbar, Footer, Badge, Button } from '@galena-xp/ui';
+import { TenantLayout, TenantNavbar, Footer, Button } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';

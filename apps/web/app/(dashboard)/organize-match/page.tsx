@@ -76,7 +76,14 @@ export default function OrganizeMatchPage() {
   const [query, setQuery] = useState('');
   const [players, setPlayers] = useState<PlayerRow[]>([]);
   const [opponent, setOpponent] = useState<PlayerRow | null>(null);
-  const [stationId, setStationId] = useState(STATIONS[0]!.id);
+  const [stationId, setStationId] = useState(() => {
+    // Seed from ?station= synchronously at mount (avoids a set-state-in-effect
+    // and a flash of the default station before the effect runs). SSR-safe:
+    // falls back to the first station when window is unavailable.
+    if (typeof window === 'undefined') return STATIONS[0]!.id;
+    const station = new URLSearchParams(window.location.search).get('station');
+    return station && STATIONS.some((s) => s.id === station) ? station : STATIONS[0]!.id;
+  });
   const [when, setWhen] = useState('');
   const [sendChallenge, setSendChallenge] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -85,58 +92,27 @@ export default function OrganizeMatchPage() {
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [challengeSent, setChallengeSent] = useState(false);
 
-  // Prefill from URL params — set by /scan (station QR) and /tag-player (organize link).
+  // Prefill the opponent from ?opponent= (set by /tag-player). The station is
+  // seeded synchronously from ?station= via the stationId initializer above;
+  // only the async opponent lookup remains here.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const station = params.get('station');
-    if (station && STATIONS.some((s) => s.id === station)) {
-      setStationId(station);
-    }
-    const opponentId = params.get('opponent');
-    if (opponentId && user) {
-      (async () => {
-        try {
-          const client = createApiClient();
-          const res = await client.GET('/api/v1/players/search', {
-            params: { query: { q: '' } },
-          });
-          if (res.data) {
-            const found = (res.data as PlayerRow[]).find((p) => p.id === opponentId);
-            if (found) setOpponent(found);
-          }
-        } catch {
-          /* ignore prefill error */
+    const opponentId = new URLSearchParams(window.location.search).get('opponent');
+    if (!opponentId || !user) return;
+    (async () => {
+      try {
+        const client = createApiClient();
+        const res = await client.GET('/api/v1/players/search', {
+          params: { query: { q: '' } },
+        });
+        if (res.data) {
+          const found = (res.data as PlayerRow[]).find((p) => p.id === opponentId);
+          if (found) setOpponent(found);
         }
-      })();
-    }
-  }, [user]);
-
-  // Prefill from URL params — set by /scan (station QR) and /tag-player (organize link).
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const station = params.get('station');
-    if (station && STATIONS.some((s) => s.id === station)) {
-      setStationId(station);
-    }
-    const opponentId = params.get('opponent');
-    if (opponentId && user) {
-      (async () => {
-        try {
-          const client = createApiClient();
-          const res = await client.GET('/api/v1/players/search', {
-            params: { query: { q: '' } },
-          });
-          if (res.data) {
-            const found = (res.data as PlayerRow[]).find((p) => p.id === opponentId);
-            if (found) setOpponent(found);
-          }
-        } catch {
-          /* ignore prefill error */
-        }
-      })();
-    }
+      } catch {
+        /* ignore prefill error */
+      }
+    })();
   }, [user]);
 
   useEffect(() => {

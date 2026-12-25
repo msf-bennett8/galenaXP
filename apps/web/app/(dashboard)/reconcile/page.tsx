@@ -4,11 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Receipt,
-  ArrowRight,
   Download,
-  AlertTriangle,
   Info,
-  History,
   RefreshCw,
 } from 'lucide-react';
 import {

@@ -61,6 +61,10 @@ export function CopyUserInfoModal({
 }) {
   // Seed "all available selected" at mount. Parent keys the modal by user?.id
   // so it remounts per user, refreshing the selection.
+  const fields = useMemo(() => (user ? copyFieldsFor(user) : []), [user]);
+  const available = fields.filter((f) => typeof f.value === 'string' && f.value.length > 0);
+  // Seed "all available selected" at mount. The parent keys this modal by
+  // user?.id, so it remounts per user and the initializer refreshes.
   const [selected, setSelected] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(available.map((f) => [f.key, true])),
   );
