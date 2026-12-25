@@ -106,98 +106,7 @@ const NAV_LINK_CLASS =
 const NAV_LINK_ACTIVE = 'text-[hsl(var(--primary))] after:scale-x-100';
 const NAV_LINK_IDLE = 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]';
 
-export function TenantNavbar() {
-  const [role, setRole] = useState<Role | null>(null);
-  const [authStatus, setAuthStatus] = useState<AuthStatus>('loading');
-  const [impersonatingSuper, setImpersonatingSuper] = useState(false);
-  const [username, setUsername] = useState<string>('');
-  const [email, setEmail] = useState<string>('');
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [switching, setSwitching] = useState(false);
-  const [switchError, setSwitchError] = useState<string | null>(null);
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
-  const [teamSwitcherOpen, setTeamSwitcherOpen] = useState(false);
-  const { signOut } = useClerk();
-  const pathname = usePathname();
-  const panelRef = useRef<HTMLDivElement>(null);
-  const headerRef = useRef<HTMLElement | null>(null);
-  const notifTriggerRef = useRef<HTMLButtonElement>(null);
-  const accountTriggerRef = useRef<HTMLButtonElement>(null);
-  const teamTriggerRef = useRef<HTMLButtonElement>(null);
-  const focusInside = useFocusInside(headerRef);
-  const hidden = useHideOnScroll(64, isMobileMenuOpen || focusInside || notifOpen || accountOpen || teamSwitcherOpen);
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const res = await fetch('/api/proxy/iam/me', { method: 'POST', credentials: 'same-origin' });
-        if (active && res.status === 401) {
-          setAuthStatus('anonymous');
-          setRole(null);
-          return;
-        }
-        if (!res.ok) {
-          if (active) setAuthStatus('anonymous');
-          return;
-        }
-        const json = (await res.json()) as {
-          userId?: string;
-          role?: Role;
-          email?: string;
-          username?: string;
-          impersonatingSuper?: boolean;
-        };
-        if (active) {
-          // Same strict contract as `useCurrentUser()`: a session is only
-          // "authenticated" when the API returns both `userId` and `role`.
-          // This keeps the nav panel and every page gate on one identity.
-          if (json.role && typeof json.userId === 'string') {
-            setRole(json.role);
-            setAuthStatus('authenticated');
-          } else {
-            setRole(null);
-            setAuthStatus('anonymous');
-          }
-          setImpersonatingSuper(json.impersonatingSuper === true);
-          setUsername(json.username || json.email?.split('@')[0] || 'undefined');
-          setEmail(json.email || '');
-        }
-      } catch {
-        if (active) setAuthStatus('anonymous');
-      }
-    })();
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => { setIsMobileMenuOpen(false); }, [pathname]);
-
-  useEffect(() => {
-    if (!isMobileMenuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setIsMobileMenuOpen(false); return; }
-      if (e.key !== 'Tab' || !panelRef.current) return;
-      const focusables = panelRef.current.querySelectorAll<HTMLElement>(
-        'a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (!first || !last) return;
-      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    };
-    const prevFocus = document.activeElement as HTMLElement | null;
-    document.addEventListener('keydown', onKey);
-    panelRef.current?.querySelector<HTMLElement>('input, button, a')?.focus();
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      prevFocus?.focus?.();
-    };
-  }, [isMobileMenuOpen]);
-
-  function ProfileMenu({
+function ProfileMenu({
   role,
   username,
   email,
@@ -211,7 +120,7 @@ export function TenantNavbar() {
   email: string;
   isAuthenticated: boolean;
   onOpenAccount: () => void;
-  accountTriggerRef: React.RefObject<HTMLButtonElement>;
+  accountTriggerRef: React.RefObject<HTMLButtonElement | null>;
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -319,6 +228,97 @@ function MenuLink({
     </Link>
   );
 }
+
+export function TenantNavbar() {
+  const [role, setRole] = useState<Role | null>(null);
+  const [authStatus, setAuthStatus] = useState<AuthStatus>('loading');
+  const [impersonatingSuper, setImpersonatingSuper] = useState(false);
+  const [username, setUsername] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [teamSwitcherOpen, setTeamSwitcherOpen] = useState(false);
+  const { signOut } = useClerk();
+  const pathname = usePathname();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const notifTriggerRef = useRef<HTMLButtonElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
+  const teamTriggerRef = useRef<HTMLButtonElement>(null);
+  const focusInside = useFocusInside(headerRef);
+  const hidden = useHideOnScroll(64, isMobileMenuOpen || focusInside || notifOpen || accountOpen || teamSwitcherOpen);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/proxy/iam/me', { method: 'POST', credentials: 'same-origin' });
+        if (active && res.status === 401) {
+          setAuthStatus('anonymous');
+          setRole(null);
+          return;
+        }
+        if (!res.ok) {
+          if (active) setAuthStatus('anonymous');
+          return;
+        }
+        const json = (await res.json()) as {
+          userId?: string;
+          role?: Role;
+          email?: string;
+          username?: string;
+          impersonatingSuper?: boolean;
+        };
+        if (active) {
+          // Same strict contract as `useCurrentUser()`: a session is only
+          // "authenticated" when the API returns both `userId` and `role`.
+          // This keeps the nav panel and every page gate on one identity.
+          if (json.role && typeof json.userId === 'string') {
+            setRole(json.role);
+            setAuthStatus('authenticated');
+          } else {
+            setRole(null);
+            setAuthStatus('anonymous');
+          }
+          setImpersonatingSuper(json.impersonatingSuper === true);
+          setUsername(json.username || json.email?.split('@')[0] || 'undefined');
+          setEmail(json.email || '');
+        }
+      } catch {
+        if (active) setAuthStatus('anonymous');
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => { setIsMobileMenuOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setIsMobileMenuOpen(false); return; }
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const focusables = panelRef.current.querySelectorAll<HTMLElement>(
+        'a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!first || !last) return;
+      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    };
+    const prevFocus = document.activeElement as HTMLElement | null;
+    document.addEventListener('keydown', onKey);
+    panelRef.current?.querySelector<HTMLElement>('input, button, a')?.focus();
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      prevFocus?.focus?.();
+    };
+  }, [isMobileMenuOpen]);
 
   const handleSignOut = async () => {
     try {
