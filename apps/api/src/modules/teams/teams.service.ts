@@ -662,16 +662,20 @@ export class TeamsService {
         },
       });
     } catch (err: unknown) {
-      // Race: two concurrent requests both passed the pending check and one
-      // hit the unique constraint. Map Prisma P2002 to a clean 409 instead of
-      // letting it bubble as a 500.
-      if (
-        err &&
-        typeof err === 'object' &&
-        'code' in err &&
-        (err as { code?: string }).code === 'P2002'
-      ) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? (err as { code?: string }).code
+          : undefined;
+      // P2002 — race: two concurrent requests both passed the pending check
+      // and one hit a unique constraint. Map to 409.
+      if (code === 'P2002') {
         throw new ConflictException('A join request is already pending');
+      }
+      // P2003 — FK violation on playerId: the actor is not a real Player row
+      // (should be blocked by the role guard above, but guard defensively so
+      // a future auth change can't turn this back into a 500).
+      if (code === 'P2003') {
+        throw new ForbiddenException('Only players can request to join a team');
       }
       throw err;
     }
