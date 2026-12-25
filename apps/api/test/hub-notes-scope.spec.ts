@@ -1,12 +1,36 @@
+jest.mock('@galena-xp/database', () => ({
+  prisma: {
+    hubNote: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    staffUser: { findMany: jest.fn().mockResolvedValue([]) },
+    player: { findMany: jest.fn().mockResolvedValue([]) },
+  },
+  PILOT_TENANT_ID: 'galena-xp-pilot',
+}));
+
+import { prisma } from '@galena-xp/database';
 import { HubNotesService } from '../src/modules/hub-notes/hub-notes.service';
 
 /**
  * Unit tests for HubNotesService scope rules (mirrors the existing
  * notes-scope.spec.ts style: pure service instantiation, no live DB for the
  * guard paths). The DB-touching happy paths are covered by integration tests.
+ *
+ * Prisma is mocked so the "not found" guard paths resolve deterministically
+ * (no Neon round-trip, no 5s cold-start timeout).
  */
 describe('HubNotesService scope guards', () => {
   const svc = new HubNotesService();
+
+  beforeEach(() => {
+    (prisma.hubNote.findFirst as jest.Mock).mockReset();
+    (prisma.hubNote.findFirst as jest.Mock).mockResolvedValue(null);
+  });
 
   it('exposes canView semantics via getById on a non-existent id (404, not 403)', async () => {
     await expect(
