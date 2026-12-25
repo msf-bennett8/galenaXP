@@ -1,5 +1,15 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
+import type {
+  GenerateBracketInput,
+  UpdateBracketMatchInput,
+} from '@galena-xp/shared';
+import { planBracket, roundLabelFor, type BracketEntrant } from './bracket';
+import {
+  destinationFor,
+  patchForWinner,
+  byeWinner,
+} from './bracket-advance';
 
 const PILOT_TENANT_ID = 'galena-xp-pilot';
 
@@ -131,4 +141,335 @@ export class TournamentsService {
   async complete(id: string) {
     return prisma.tournament.update({ where: { id }, data: { status: 'completed' } });
   }
+
+  // ─── Bracket (Phase D) ────────────────────────────────────────────────────
+
+  /**
+   * Generate the normalized bracket.
+   *
+   * - Admin only (enforced at the controller).
+   * - Entrant source is inferred from registrations: player entries, team entries,
+   *   or both (then `entrantType` is required).
+   * - Requires `confirm: true` when a bracket already exists.
+   * - Refuses to regenerate if any match is already played (results are immutable).
+   */
+  async generateBracket(actor: Actor, tournamentId: string, input: GenerateBracketInput) {
+    const t = await prisma.tournament.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: tournamentId },
+      include: {
+        entries: { orderBy: { createdAt: 'asc' }, select: { playerId: true } },
+        teamEntries: { orderBy: { createdAt: 'asc' }, select: { teamId: true } },
+        bracketMatches: { select: { id: true, status: true } },
+      },
+    });
+    if (!t) throw new NotFoundException('Tournament not found');
+
+    const hasPlayers = t.entries.length > 0;
+    const hasTeams = t.teamEntries.length > 0;
+    if (!hasPlayers && !hasTeams) {
+      throw new BadRequestException('No entrants registered for this tournament');
+    }
+    if (hasPlayers && hasTeams && !input.entrantType) {
+      throw new BadRequestException('Tournament has both player and team entries — entrantType is required');
+    }
+    const entrantType: 'player' | 'team' =
+      input.entrantType ?? (hasTeams ? 'team' : 'player');
+
+    const rawIds =
+      entrantType === 'team'
+        ? t.teamEntries.map((e) => e.teamId)
+        : t.entries.map((e) => e.playerId);
+
+    // Validate seedOrder if supplied: must be a permutation of the entrant ids.
+    let orderedIds = rawIds;
+    if (input.seedOrder) {
+      const setRaw = new Set(rawIds);
+      if (input.seedOrder.length !== rawIds.length || !input.seedOrder.every((id) => setRaw.has(id))) {
+        throw new BadRequestException('seedOrder must be a permutation of the registered entrant ids');
+      }
+      orderedIds = input.seedOrder;
+    }
+
+    const existing = t.bracketMatches;
+    if (existing.length > 0) {
+      if (existing.some((m) => m.status === 'played')) {
+        throw new ConflictException('Bracket already has recorded results — cannot regenerate');
+      }
+      if (!input.confirm) {
+        throw new BadRequestException('A bracket already exists — pass confirm: true to regenerate');
+      }
+    }
+
+    const entrants: BracketEntrant[] = orderedIds.map((id) => ({ id, type: entrantType }));
+    let planned;
+    try {
+      planned = planBracket(entrants);
+    } catch (e) {
+      if ((e as { code?: string }).code === 'TOO_FEW_ENTRANTS') {
+        throw new BadRequestException((e as Error).message);
+      }
+      throw e;
+    }
+
+    const totalRounds = Math.max(0, ...planned.map((p) => p.roundIndex)) + 1;
+
+    await prisma.$transaction(async (tx) => {
+      // Clear any unplayed bracket rows (we already refused if any is played).
+      if (existing.length > 0) {
+        await tx.tournamentBracketMatch.deleteMany({
+          where: { tenantId: PILOT_TENANT_ID, tournamentId, status: { not: 'played' } },
+        });
+      }
+      await tx.tournamentBracketMatch.createMany({
+        data: planned.map((p) => ({
+          tenantId: PILOT_TENANT_ID,
+          tournamentId,
+          roundIndex: p.roundIndex,
+          slotIndex: p.slotIndex,
+          roundLabel: p.roundLabel,
+          roomLabel: null,
+          entrant1Type: p.entrant1Type,
+          entrant1Id: p.entrant1Id,
+          entrant2Type: p.entrant2Type,
+          entrant2Id: p.entrant2Id,
+          status: p.status,
+        })),
+      });
+      await tx.tournament.update({
+        where: { id: tournamentId },
+        data: { status: 'active' },
+      });
+    });
+
+    // Bye pass-through: any round-0 match with status 'bye' auto-advances its
+    // single entrant to round 1, and (recursively) if the destination is also a
+    // bye or becomes ready, flip its status accordingly.
+    await this.propagateByes(tournamentId, totalRounds);
+
+    return this.listBracket(tournamentId);
+  }
+
+  /** List the bracket with resolved entrant names. */
+  async listBracket(tournamentId: string) {
+    const t = await prisma.tournament.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: tournamentId },
+      select: { id: true, entries: { select: { playerId: true } }, teamEntries: { select: { teamId: true } } },
+    });
+    if (!t) throw new NotFoundException('Tournament not found');
+
+    const matches = await prisma.tournamentBracketMatch.findMany({
+      where: { tenantId: PILOT_TENANT_ID, tournamentId },
+      orderBy: [{ roundIndex: 'asc' }, { slotIndex: 'asc' }],
+    });
+
+    const entrantType: 'player' | 'team' =
+      t.teamEntries.length > 0 && t.entries.length === 0 ? 'team' : 'player';
+
+    const playerIds = new Set<string>();
+    const teamIds = new Set<string>();
+    for (const m of matches) {
+      if (m.entrant1Type === 'player' && m.entrant1Id) playerIds.add(m.entrant1Id);
+      if (m.entrant2Type === 'player' && m.entrant2Id) playerIds.add(m.entrant2Id);
+      if (m.entrant1Type === 'team' && m.entrant1Id) teamIds.add(m.entrant1Id);
+      if (m.entrant2Type === 'team' && m.entrant2Id) teamIds.add(m.entrant2Id);
+    }
+    const [players, teams] = await Promise.all([
+      playerIds.size
+        ? prisma.player.findMany({ where: { tenantId: PILOT_TENANT_ID, id: { in: [...playerIds] } }, select: { id: true, username: true } })
+        : Promise.resolve([]),
+      teamIds.size
+        ? prisma.team.findMany({ where: { tenantId: PILOT_TENANT_ID, id: { in: [...teamIds] } }, select: { id: true, name: true, tag: true } })
+        : Promise.resolve([]),
+    ]);
+    const playerName = new Map(players.map((p) => [p.id, p.username]));
+    const teamName = new Map(teams.map((tm) => [tm.id, `${tm.tag} · ${tm.name}`]));
+
+    const totalRounds = matches.length > 0 ? Math.max(...matches.map((m) => m.roundIndex)) + 1 : 0;
+
+    return {
+      entrantType,
+      totalRounds,
+      matches: matches.map((m) => ({
+        id: m.id,
+        tournamentId: m.tournamentId,
+        roundIndex: m.roundIndex,
+        slotIndex: m.slotIndex,
+        roundLabel: m.roundLabel ?? roundLabelFor(m.roundIndex, Math.pow(2, totalRounds)),
+        roomLabel: m.roomLabel,
+        entrant1Type: m.entrant1Type as 'player' | 'team' | null,
+        entrant1Id: m.entrant1Id,
+        entrant1Name:
+          m.entrant1Type === 'team'
+            ? (m.entrant1Id ? teamName.get(m.entrant1Id) ?? null : null)
+            : (m.entrant1Id ? playerName.get(m.entrant1Id) ?? null : null),
+        entrant2Type: m.entrant2Type as 'player' | 'team' | null,
+        entrant2Id: m.entrant2Id,
+        entrant2Name:
+          m.entrant2Type === 'team'
+            ? (m.entrant2Id ? teamName.get(m.entrant2Id) ?? null : null)
+            : (m.entrant2Id ? playerName.get(m.entrant2Id) ?? null : null),
+        predictedWinnerId: m.predictedWinnerId,
+        winnerId: m.winnerId,
+        status: m.status,
+        scheduledAt: m.scheduledAt,
+        playedAt: m.playedAt,
+      })),
+    };
+  }
+
+  /**
+   * Admin-edit a bracket match. Once a match has a recorded winner, only
+   * `roomLabel` may be changed (corrections are safe; results are immutable).
+   */
+  async updateBracketMatch(actor: Actor, tournamentId: string, matchId: string, input: UpdateBracketMatchInput) {
+    const m = await prisma.tournamentBracketMatch.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, tournamentId, id: matchId },
+    });
+    if (!m) throw new NotFoundException('Bracket match not found');
+
+    const isPlayed = m.winnerId !== null || m.status === 'played';
+    if (isPlayed) {
+      const disallowed =
+        input.scheduledAt !== undefined ||
+        input.entrant1Type !== undefined ||
+        input.entrant1Id !== undefined ||
+        input.entrant2Type !== undefined ||
+        input.entrant2Id !== undefined ||
+        input.predictedWinnerId !== undefined ||
+        input.status !== undefined;
+      if (disallowed) {
+        throw new ConflictException('Only roomLabel may be edited on a played match');
+      }
+    }
+
+    await prisma.tournamentBracketMatch.update({
+      where: { id: matchId },
+      data: {
+        ...(input.roomLabel !== undefined ? { roomLabel: input.roomLabel } : {}),
+        ...(input.scheduledAt !== undefined ? { scheduledAt: input.scheduledAt } : {}),
+        ...(input.entrant1Type !== undefined ? { entrant1Type: input.entrant1Type } : {}),
+        ...(input.entrant1Id !== undefined ? { entrant1Id: input.entrant1Id } : {}),
+        ...(input.entrant2Type !== undefined ? { entrant2Type: input.entrant2Type } : {}),
+        ...(input.entrant2Id !== undefined ? { entrant2Id: input.entrant2Id } : {}),
+        ...(input.predictedWinnerId !== undefined ? { predictedWinnerId: input.predictedWinnerId } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+      },
+    });
+    return this.listBracket(tournamentId);
+  }
+
+  /**
+   * Record a bracket match result (attendant+). Sets winnerId + status='played',
+   * auto-advances the winner to the next round, and marks the tournament
+   * completed when the final is decided. Idempotent on the same winner.
+   */
+  async recordBracketMatchResult(actor: Actor, tournamentId: string, matchId: string, winnerId: string) {
+    const m = await prisma.tournamentBracketMatch.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, tournamentId, id: matchId },
+    });
+    if (!m) throw new NotFoundException('Bracket match not found');
+
+    const validWinner = (m.entrant1Id && winnerId === m.entrant1Id) || (m.entrant2Id && winnerId === m.entrant2Id);
+    if (!validWinner) {
+      throw new BadRequestException('winnerId must be one of the two entrants');
+    }
+    if (m.status === 'bye') throw new ConflictException('A bye match has no result to record');
+    if (m.status === 'cancelled') throw new ConflictException('A cancelled match has no result to record');
+
+    if (m.winnerId === winnerId) {
+      // Idempotent replay.
+      return this.listBracket(tournamentId);
+    }
+    if (m.winnerId && m.winnerId !== winnerId) {
+      throw new ConflictException('This match already has a different recorded winner');
+    }
+
+    const winnerType: 'player' | 'team' = winnerId === m.entrant1Id ? (m.entrant1Type as 'player' | 'team') : (m.entrant2Type as 'player' | 'team');
+
+    const totalRounds = await this.totalRoundsFor(tournamentId);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.tournamentBracketMatch.update({
+        where: { id: matchId },
+        data: { winnerId, status: 'played', playedAt: new Date() },
+      });
+
+      const dest = destinationFor({ roundIndex: m.roundIndex, slotIndex: m.slotIndex, totalRounds });
+      if (dest) {
+        const next = await tx.tournamentBracketMatch.findFirst({
+          where: { tenantId: PILOT_TENANT_ID, tournamentId, roundIndex: dest.roundIndex, slotIndex: dest.slotIndex },
+        });
+        if (next) {
+          const { patch } = patchForWinner(dest, { type: winnerType, id: winnerId });
+          const willHaveBoth =
+            dest.side === 1
+              ? !!(next.entrant2Id && next.entrant2Id !== '')
+              : !!(next.entrant1Id && next.entrant1Id !== '');
+          await tx.tournamentBracketMatch.update({
+            where: { id: next.id },
+            data: {
+              ...patch,
+              ...(willHaveBoth && next.status === 'pending' ? { status: 'ready' } : {}),
+            },
+          });
+        }
+      }
+
+      // If the final (last round) was just played, mark the tournament completed.
+      if (dest === null) {
+        await tx.tournament.update({ where: { id: tournamentId }, data: { status: 'completed' } });
+      }
+    });
+
+    return this.listBracket(tournamentId);
+  }
+
+  // ─── Internal helpers for the bracket ─────────────────────────────────────
+
+  private async totalRoundsFor(tournamentId: string): Promise<number> {
+    const rows = await prisma.tournamentBracketMatch.findMany({
+      where: { tenantId: PILOT_TENANT_ID, tournamentId },
+      select: { roundIndex: true },
+    });
+    if (rows.length === 0) return 0;
+    return Math.max(...rows.map((r) => r.roundIndex)) + 1;
+  }
+
+  /**
+   * After generating a bracket, any round-0 bye slot auto-advances its single
+   * entrant into round 1. Recursively, if that fills a round-1 slot whose
+   * partner is also a bye-winner (or the destination becomes fully populated),
+   * we flip the status accordingly.
+   */
+  private async propagateByes(tournamentId: string, totalRounds: number): Promise<void> {
+    if (totalRounds < 1) return;
+    const matches = await prisma.tournamentBracketMatch.findMany({
+      where: { tenantId: PILOT_TENANT_ID, tournamentId },
+      orderBy: [{ roundIndex: 'asc' }, { slotIndex: 'asc' }],
+    });
+
+    // Process round 0 byes first, then any cascading destination.
+    for (const m of matches) {
+      if (m.roundIndex !== 0) continue;
+      const winner = byeWinner(m);
+      if (!winner) continue;
+      const dest = destinationFor({ roundIndex: m.roundIndex, slotIndex: m.slotIndex, totalRounds });
+      if (!dest) continue;
+      const next = matches.find((x) => x.roundIndex === dest.roundIndex && x.slotIndex === dest.slotIndex);
+      if (!next) continue;
+      const { patch } = patchForWinner(dest, winner);
+      const willHaveBoth =
+        dest.side === 1
+          ? !!(next.entrant2Id && next.entrant2Id !== '')
+          : !!(next.entrant1Id && next.entrant1Id !== '');
+      await prisma.tournamentBracketMatch.update({
+        where: { id: next.id },
+        data: {
+          ...patch,
+          ...(willHaveBoth && next.status === 'pending' ? { status: 'ready' } : {}),
+        },
+      });
+    }
+  }
 }
+

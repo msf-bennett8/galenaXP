@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../iam/current-user.decorator';
 import type { AuthUser } from '../iam/roles';
 import { z } from 'zod';
@@ -10,8 +10,20 @@ import {
   EnterTournamentBody,
   EnterTournamentTeamBody,
   TournamentTeamEntryResponse,
+  GenerateBracketBody,
+  UpdateBracketMatchBody,
+  RecordBracketResultBody,
+  BracketResponse,
 } from './tournaments.dto';
-import { enterTournamentTeamSchema } from '@galena-xp/shared';
+import {
+  enterTournamentTeamSchema,
+  generateBracketSchema,
+  updateBracketMatchSchema,
+} from '@galena-xp/shared';
+
+const recordBracketResultSchema = z.object({
+  winnerId: z.string().uuid(),
+});
 
 const createSchema = z.object({
   name: z.string().min(1).max(100),
@@ -101,5 +113,51 @@ export class TournamentsController {
   @RequireRoles('admin', 'superadmin')
   complete(@Param('id') id: string) {
     return this.tournaments.complete(id);
+  }
+
+  // ─── Bracket (Phase D) ────────────────────────────────────────────────────
+
+  @Post(':id/bracket/generate')
+  @RequireRoles('admin', 'superadmin')
+  @ApiBody({ type: GenerateBracketBody })
+  @ApiResponse({ status: 201, type: BracketResponse })
+  generateBracket(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthUser) {
+    const parsed = generateBracketSchema.parse(body ?? {});
+    return this.tournaments.generateBracket({ userId: user.userId, role: user.role }, id, parsed);
+  }
+
+  @Get(':id/bracket')
+  @RequireRoles('player', 'attendant', 'admin', 'superadmin')
+  @ApiResponse({ status: 200, type: BracketResponse })
+  listBracket(@Param('id') id: string) {
+    return this.tournaments.listBracket(id);
+  }
+
+  @Patch(':id/bracket/:matchId')
+  @RequireRoles('admin', 'superadmin')
+  @ApiBody({ type: UpdateBracketMatchBody })
+  @ApiResponse({ status: 200, type: BracketResponse })
+  updateBracketMatch(
+    @Param('id') id: string,
+    @Param('matchId') matchId: string,
+    @Body() body: unknown,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const parsed = updateBracketMatchSchema.parse(body ?? {});
+    return this.tournaments.updateBracketMatch({ userId: user.userId, role: user.role }, id, matchId, parsed);
+  }
+
+  @Post(':id/bracket/:matchId/result')
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiBody({ type: RecordBracketResultBody })
+  @ApiResponse({ status: 200, type: BracketResponse })
+  recordBracketResult(
+    @Param('id') id: string,
+    @Param('matchId') matchId: string,
+    @Body() body: unknown,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const parsed = recordBracketResultSchema.parse(body);
+    return this.tournaments.recordBracketMatchResult({ userId: user.userId, role: user.role }, id, matchId, parsed.winnerId);
   }
 }
