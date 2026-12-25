@@ -256,10 +256,7 @@ export default function TeamsPage() {
   }, []);
 
   useEffect(() => {
-    if (!selectedId) {
-      setDetail(null);
-      return;
-    }
+    if (!selectedId) return;
     queueMicrotask(() => void loadDetail(selectedId));
   }, [selectedId, loadDetail]);
 
@@ -276,6 +273,13 @@ export default function TeamsPage() {
   const detailViewer: TeamViewer | null = detail?.viewer ?? null;
   const canManage = detailViewer?.canManage ?? (isCaptainFallback(detail, user?.id) || isAdmin);
   const isMember = detailViewer?.isMember ?? (!!detail && !!user && detail.members.some((m) => m.playerId === user.id));
+
+  // Change the selected team and drop stale detail synchronously (replaces
+  // the setDetail(null)-in-effect reset; loadDetail repopulates for the new id).
+  const selectTeam = useCallback((id: string | null) => {
+    setSelectedId(id);
+    setDetail((cur) => (cur && cur.id === id ? cur : null));
+  }, []);
 
   function flash(msg: string) {
     setNotice(msg);
@@ -796,7 +800,7 @@ export default function TeamsPage() {
                 aria-selected={active}
                 onClick={() => {
                   setTab(t.id);
-                  setSelectedId(null);
+                  selectTeam(null);
                 }}
                 className={[
                   'inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 text-fluid-sm font-medium transition-colors',
@@ -826,7 +830,7 @@ export default function TeamsPage() {
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setSelectedId(t.id)}
+                    onClick={() => selectTeam(t.id)}
                     aria-current={isActive ? 'true' : undefined}
                     className={[
                       'flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors',

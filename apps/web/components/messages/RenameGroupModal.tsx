@@ -24,10 +24,13 @@ export function RenameGroupModal({
 
   useEffect(() => {
     if (!open) return;
-    setTitle(conversation.title ?? '');
+    // Title is initialized from conversation.title via the useState initializer
+    // above and the parent keys this modal by conversation.id, so it remounts
+    // fresh on each conversation. No setTitle here.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional reset on open (not derived state)
     setError(null);
     setTimeout(() => inputRef.current?.focus(), 50);
-  }, [open, conversation.title]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

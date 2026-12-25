@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -107,14 +107,18 @@ export default function BracketPage() {
     queueMicrotask(() => void load());
   }, [load]);
 
-  useEffect(() => {
-    if (!tournament) return;
-    const hasPlayers = (tournament.entries?.length ?? 0) > 0;
-    const hasTeams = (tournament.teamEntries?.length ?? 0) > 0;
-    if (hasTeams && !hasPlayers) setEntrantType('team');
-    else if (hasPlayers && !hasTeams) setEntrantType('player');
-    // both → leave as-is; admin picks in the modal
-  }, [tournament]);
+  // Effective entrant type for the Generate-bracket modal: if the tournament
+  // has only one kind of entry, use that; otherwise honour the admin's choice
+  // in the modal. Derived at render (was a setState-in-effect).
+  const effectiveEntrantType = useMemo<'player' | 'team'>(() => {
+    if (tournament) {
+      const hasPlayers = (tournament.entries?.length ?? 0) > 0;
+      const hasTeams = (tournament.teamEntries?.length ?? 0) > 0;
+      if (hasTeams && !hasPlayers) return 'team';
+      if (hasPlayers && !hasTeams) return 'player';
+    }
+    return entrantType;
+  }, [tournament, entrantType]);
 
   function flash(msg: string) {
     setNotice(msg);
@@ -130,7 +134,7 @@ export default function BracketPage() {
       const client = createApiClient();
       const res = await client.POST('/api/v1/tournaments/{id}/bracket/generate', {
         params: { path: { id: tournamentId } },
-        body: { entrantType, confirm: true },
+        body: { entrantType: effectiveEntrantType, confirm: true },
       });
       if (res.error) {
         setError('Failed to generate bracket — needs at least 2 entrants, and cannot regenerate once results are recorded.');

@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
-import { Users as UsersIcon, Plus, RefreshCw, Info, ArrowRight } from 'lucide-react';
+import { Users as UsersIcon, Plus, RefreshCw, Info } from 'lucide-react';
 import { TenantLayout, TenantNavbar, Footer, Button, Badge } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
@@ -64,12 +63,12 @@ export default function UsersPage() {
   const [selected, setSelected] = useState<UserDetail | null>(null);
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('new') === '1') setCreateOpen(true);
-  }, []);
+  // Seed from ?new=1 synchronously (deep-link from the profile menu's "New user"
+  // item). SSR-safe: false on the server. Was a setState-in-effect.
+  const [createOpen, setCreateOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('new') === '1';
+  });
   const [copyUser, setCopyUser] = useState<UserDetail | null>(null);
 
   const applyFilters = useCallback(

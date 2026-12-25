@@ -144,6 +144,24 @@ export function ConversationDetailsPanel({
           </button>
         </div>
 
+        {error ? (
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="flex items-start justify-between gap-2 border-b border-destructive/40 bg-destructive/10 px-4 py-2 text-fluid-xs text-destructive"
+          >
+            <span className="min-w-0 break-words">{error}</span>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              aria-label="Dismiss error"
+              className="shrink-0 rounded-md p-0.5 hover:bg-destructive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="h-3 w-3" aria-hidden />
+            </button>
+          </div>
+        ) : null}
+
         <div className="min-h-0 flex-1 overflow-y-auto">
           {viewingMember ? (
             <div className="flex flex-col items-center gap-3 px-4 py-8">

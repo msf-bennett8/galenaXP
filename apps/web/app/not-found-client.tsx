@@ -94,23 +94,30 @@ export function NotFoundClient() {
     return sorted.slice(0, 8);
   }, [role]);
 
-  // Recently visited — sessionStorage trail.
-  const [recent, setRecent] = useState<string[]>([]);
+  // Recently visited — sessionStorage trail. Seeded via initializer on first
+  // client render (sessionStorage isn't available during SSR); the effect below
+  // records the current pathname and refreshes on navigation.
+  const [recent, setRecent] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    return getRecentPaths().filter((p) => p !== pathname).slice(0, 5);
+  });
   useEffect(() => {
-    setRecent(getRecentPaths().filter((p) => p !== pathname).slice(0, 5));
-    if (pathname) recordRecentPath(pathname);
+    if (!pathname) return;
+    recordRecentPath(pathname);
   }, [pathname]);
 
-  const [liveMessage, setLiveMessage] = useState('');
-  const prevStatus = useRef<string>('loading');
-  useEffect(() => {
-    if (prevStatus.current !== status && status !== 'loading') {
-      if (status === 'anonymous') setLiveMessage('Showing public pages — sign in to see your shortcuts.');
-      else if (user?.role === 'player') setLiveMessage('Suggestions for players are ready.');
-      else if (user) setLiveMessage('Suggestions for staff are ready.');
-    }
-    prevStatus.current = status;
-  }, [status, user]);
+  // aria-live message — derived at render from the auth state (was a
+  // setState-in-effect that tracked transitions via a prevStatus ref).
+  const liveMessage =
+    status === 'loading'
+      ? ''
+      : status === 'anonymous'
+        ? 'Showing public pages — sign in to see your shortcuts.'
+        : user?.role === 'player'
+          ? 'Suggestions for players are ready.'
+          : user
+            ? 'Suggestions for staff are ready.'
+            : '';
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

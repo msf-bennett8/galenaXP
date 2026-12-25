@@ -59,13 +59,15 @@ export function CopyUserInfoModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  // Seed "all available selected" at mount. Parent keys the modal by user?.id
+  // so it remounts per user, refreshing the selection.
+  const [selected, setSelected] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(available.map((f) => [f.key, true])),
+  );
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const dialogRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
 
-  const fields = useMemo(() => (user ? copyFieldsFor(user) : []), [user]);
-  const available = fields.filter((f) => typeof f.value === 'string' && f.value.length > 0);
   const selectedValues = fields
     .filter((f) => selected[f.key] && typeof f.value === 'string' && f.value.length > 0)
     .map((f) => f.value as string);
@@ -73,8 +75,9 @@ export function CopyUserInfoModal({
   useEffect(() => {
     if (!open) return;
     restoreFocusRef.current = document.activeElement as HTMLElement | null;
-    // Default: select all available (convenient — the common case is "copy all").
-    setSelected(Object.fromEntries(available.map((f) => [f.key, true])));
+    // Selection default is handled by the initializer below (parent keys the
+    // modal by user?.id, so it remounts fresh per user).
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional reset of copy status on open (not derived state)
     setStatus('idle');
     queueMicrotask(() => dialogRef.current?.querySelector<HTMLElement>('button, input')?.focus());
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 import { Globe, Loader2, Lock, Maximize2, Plus, Users, X, FileText, Copy } from 'lucide-react';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { useFullscreen } from '@/providers/FullscreenProvider';
@@ -24,7 +23,7 @@ const SCOPE_ICONS = {
 
 export function NotesPageClient() {
   
-    const { user, status } = useCurrentUser();
+    const { user } = useCurrentUser();
   const { active: focusMode, enter, exit } = useFullscreen();
 
   const [activeTab, setActiveTab] = useState<HubNoteScope>('PERSONAL');
@@ -73,9 +72,18 @@ export function NotesPageClient() {
   // PUBLIC notes, authenticated callers get their scope-aware view. Always
   // fetch — do not gate on identity (Hub parity; avoids the infinite spinner
   // and the bogus "Sign in" box when iam/me is slow or fails).
+  // Change the active scope tab and reset the per-tab UI state in one place
+  // (previously done inside the fetch effect — caused an extra render and
+  // tripped react-hooks/set-state-in-effect).
+  function switchScopeTab(next: HubNoteScope) {
+    setActiveTab(next);
+    setQuery('');
+    setFocusedId(null);
+    setIsCreating(false);
+  }
+
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     setError(null);
     setQuery('');
     setFocusedId(null);
@@ -234,7 +242,7 @@ export function NotesPageClient() {
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => switchScopeTab(tab.id)}
                 className={[
                   'inline-flex items-center gap-1.5 rounded-t-md px-3 py-2 text-xs font-medium transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',

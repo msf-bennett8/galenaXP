@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
+import { useCallback, useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
@@ -74,6 +74,10 @@ export const NoteEditor = forwardRef<NoteEditorHandle, {
   const [lastSavedRelative, setLastSavedRelative] = useState<string>('');
   const dirty = useRef(false);
   const touched = useRef(false);
+  // Mirror of autoSaveState for use inside the debounced setTimeout closure so
+  // it reads the latest value (fixes a stale-closure idle-reset race and
+  // satisfies react-hooks/exhaustive-deps).
+  const autoSaveStateRef = useRef(autoSaveState);
 
   const scopeMeta = getScopeMeta(scope);
   const ScopeIcon = SCOPE_ICONS[scopeMeta.icon];
@@ -136,7 +140,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, {
         setAutoSaveState('saved');
         setError(null);
         window.setTimeout(() => {
-          if (autoSaveState === 'saved') setAutoSaveState('idle');
+          if (autoSaveStateRef.current === 'saved') setAutoSaveState('idle');
         }, 2000);
       } catch (err) {
         setAutoSaveState('error');
@@ -147,26 +151,12 @@ export const NoteEditor = forwardRef<NoteEditorHandle, {
     return () => clearTimeout(handle);
   }, [title, body, scope, mode, initial]);
 
-  // Cmd/Ctrl+S to save
+  // Keep the ref synced so the debounced timeout above always sees the current value.
   useEffect(() => {
-    if (mode !== 'edit' || !initial) return;
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        void saveNow();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [mode, initial, title, body, scope]);
+    autoSaveStateRef.current = autoSaveState;
+  }, [autoSaveState]);
 
-  function markDirty() {
-    dirty.current = true;
-    touched.current = true;
-    if (autoSaveState !== 'saving') setAutoSaveState('unsaved');
-  }
-
-  async function saveNow() {
+  const saveNow = useCallback(async () => {
     if (!initial) return;
     setAutoSaveState('saving');
     setError(null);
@@ -184,6 +174,25 @@ export const NoteEditor = forwardRef<NoteEditorHandle, {
       setAutoSaveState('error');
       setError(err instanceof ApiError ? err.message : (err as Error).message);
     }
+  }, [initial, title, body, scope]);
+
+  // Cmd/Ctrl+S to save
+  useEffect(() => {
+    if (mode !== 'edit' || !initial) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void saveNow();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mode, initial, saveNow]);
+
+  function markDirty() {
+    dirty.current = true;
+    touched.current = true;
+    if (autoSaveState !== 'saving') setAutoSaveState('unsaved');
   }
 
   async function handleSubmit(e: React.FormEvent) {

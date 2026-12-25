@@ -58,8 +58,22 @@ export default function LeaderboardPage() {
   const userLoading = status === 'loading';
   const [rows, setRows] = useState<LeaderboardEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [recordOpen, setRecordOpen] = useState(false);
-  const [seedPlayer, setSeedPlayer] = useState<{ id: string; username: string } | null>(null);
+  // Seed the Record-match modal from ?record=<id>&username=<name> or ?record=1
+  // (profile menu). Initialized synchronously so the modal opens on the first
+  // render without a setState-in-effect cycle.
+  const [recordOpen, setRecordOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const p = new URLSearchParams(window.location.search);
+    const id = p.get('record');
+    return (!!id && !!p.get('username')) || id === '1';
+  });
+  const [seedPlayer, setSeedPlayer] = useState<{ id: string; username: string } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const p = new URLSearchParams(window.location.search);
+    const id = p.get('record');
+    const uname = p.get('username');
+    return id && uname ? { id, username: uname } : null;
+  });
 
   // League Teams tab state
   const [boardTab, setBoardTab] = useState<'players' | 'teams'>('players');
@@ -133,22 +147,6 @@ export default function LeaderboardPage() {
     if (boardTab !== 'teams') return;
     queueMicrotask(() => void loadTeamStandings(leagueId));
   }, [boardTab, leagueId, loadTeamStandings]);
-
-  // Deep-link: /leaderboard?record=<playerId>&username=<username> opens the
-  // Record-match modal pre-seeded with that player in P1.
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get('record');
-    const uname = params.get('username');
-    if (id && uname) {
-      setSeedPlayer({ id, username: uname });
-      setRecordOpen(true);
-    } else if (id === '1') {
-      // "Record match" from the profile menu — no seed, just open the modal.
-      setRecordOpen(true);
-    }
-  }, []);
 
   const related = otherPlayersPages('leaderboard').map((p) => ({
     href: p.href,
@@ -699,9 +697,9 @@ function PlayerPicker({
     if (!open) return;
     const q = query.trim();
     if (q.length === 0) {
-      setPlayers([]);
-      setLoading(false);
-      setActiveIndex(-1);
+      // Nothing to fetch. The listbox JSX short-circuits on
+      // `query.trim().length === 0` and shows "Type a username to search.",
+      // so no state reset is needed here (was a setState-in-effect).
       return;
     }
     setLoading(true);
