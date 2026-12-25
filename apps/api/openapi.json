@@ -1601,6 +1601,160 @@
         }
       }
     },
+    "/api/v1/tournaments/{id}/bracket/generate": {
+      "post": {
+        "operationId": "TournamentsController_generateBracket",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateBracketBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BracketResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tournaments/{id}/bracket": {
+      "get": {
+        "operationId": "TournamentsController_listBracket",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BracketResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tournaments/{id}/bracket/{matchId}": {
+      "patch": {
+        "operationId": "TournamentsController_updateBracketMatch",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBracketMatchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BracketResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tournaments/{id}/bracket/{matchId}/result": {
+      "post": {
+        "operationId": "TournamentsController_recordBracketResult",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordBracketResultBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BracketResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/matches": {
       "post": {
         "operationId": "MatchesController_record",
@@ -3059,6 +3213,39 @@
         "operationId": "TeamsController_list",
         "parameters": [
           {
+            "name": "leagueId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "approvalStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "TOURNAMENT",
+                "LEAGUE"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "mine",
             "required": false,
             "in": "query",
@@ -3189,6 +3376,243 @@
         ]
       }
     },
+    "/api/v1/teams/{id}/approve": {
+      "post": {
+        "operationId": "TeamsController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "teams"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/teams/{id}/reject": {
+      "post": {
+        "operationId": "TeamsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectTeamBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "teams"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/teams/{id}/save": {
+      "post": {
+        "operationId": "TeamsController_save",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTeamBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "teams"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/teams/{id}/transfer-captain": {
+      "post": {
+        "operationId": "TeamsController_transferCaptain",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferCaptainBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "teams"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/teams/{id}/vice-captain": {
+      "post": {
+        "operationId": "TeamsController_setViceCaptain",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetViceCaptainBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "teams"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/teams/{id}/vice-captain/{playerId}": {
+      "delete": {
+        "operationId": "TeamsController_clearViceCaptain",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "playerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "teams"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/teams/{id}/join-requests": {
       "post": {
         "operationId": "TeamsController_requestJoin",
@@ -3255,7 +3679,7 @@
     },
     "/api/v1/teams/{id}/join-requests/{requestId}/approve": {
       "post": {
-        "operationId": "TeamsController_approve",
+        "operationId": "TeamsController_approveJoin",
         "parameters": [
           {
             "name": "id",
@@ -3291,7 +3715,7 @@
     },
     "/api/v1/teams/{id}/join-requests/{requestId}/reject": {
       "post": {
-        "operationId": "TeamsController_reject",
+        "operationId": "TeamsController_rejectJoin",
         "parameters": [
           {
             "name": "id",
@@ -3391,6 +3815,439 @@
         },
         "tags": [
           "teams"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/leagues": {
+      "post": {
+        "operationId": "LeaguesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLeagueBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "leagues"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "LeaguesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeagueResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "leagues"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/leagues/{id}": {
+      "get": {
+        "operationId": "LeaguesController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "leagues"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "LeaguesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLeagueBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "leagues"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/leagues/{id}/teams": {
+      "post": {
+        "operationId": "LeaguesController_attachTeam",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachLeagueTeamBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "leagues"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/leagues/{id}/teams/{teamId}": {
+      "delete": {
+        "operationId": "LeaguesController_detachTeam",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "leagues"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/leagues/{id}/fixtures/generate": {
+      "post": {
+        "operationId": "LeaguesController_generateFixtures",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateFixturesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateFixturesResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "leagues"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/leagues/{id}/fixtures": {
+      "get": {
+        "operationId": "LeaguesController_listFixtures",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "scheduled",
+                "played",
+                "postponed",
+                "cancelled"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FixtureResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "leagues"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/leagues/{id}/standings": {
+      "get": {
+        "operationId": "LeaguesController_standings",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StandingRowResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "leagues"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/fixtures/{id}": {
+      "patch": {
+        "operationId": "FixturesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFixtureBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "fixtures"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/fixtures/{id}/result": {
+      "post": {
+        "operationId": "FixturesController_recordResult",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordFixtureResultBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixtureResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "fixtures"
         ],
         "security": [
           {
@@ -5074,6 +5931,224 @@
           "teamId"
         ]
       },
+      "GenerateBracketBody": {
+        "type": "object",
+        "properties": {
+          "entrantType": {
+            "type": "string",
+            "enum": [
+              "player",
+              "team"
+            ],
+            "description": "Entrant kind; required only if the tournament has both player and team entries"
+          },
+          "seedOrder": {
+            "description": "Optional seeding order (entrant ids); defaults to registration order",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Explicit confirmation to regenerate an empty bracket"
+          }
+        }
+      },
+      "BracketMatchResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tournamentId": {
+            "type": "string"
+          },
+          "roundIndex": {
+            "type": "number"
+          },
+          "slotIndex": {
+            "type": "number"
+          },
+          "roundLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "roomLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "entrant1Type": {
+            "type": "string",
+            "enum": [
+              "player",
+              "team"
+            ],
+            "nullable": true
+          },
+          "entrant1Id": {
+            "type": "string",
+            "nullable": true
+          },
+          "entrant1Name": {
+            "type": "string",
+            "nullable": true
+          },
+          "entrant2Type": {
+            "type": "string",
+            "enum": [
+              "player",
+              "team"
+            ],
+            "nullable": true
+          },
+          "entrant2Id": {
+            "type": "string",
+            "nullable": true
+          },
+          "entrant2Name": {
+            "type": "string",
+            "nullable": true
+          },
+          "predictedWinnerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "winnerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "ready",
+              "played",
+              "bye",
+              "cancelled"
+            ]
+          },
+          "scheduledAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "playedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tournamentId",
+          "roundIndex",
+          "slotIndex",
+          "roundLabel",
+          "roomLabel",
+          "entrant1Type",
+          "entrant1Id",
+          "entrant1Name",
+          "entrant2Type",
+          "entrant2Id",
+          "entrant2Name",
+          "predictedWinnerId",
+          "winnerId",
+          "status",
+          "scheduledAt",
+          "playedAt"
+        ]
+      },
+      "BracketResponse": {
+        "type": "object",
+        "properties": {
+          "entrantType": {
+            "type": "string",
+            "enum": [
+              "player",
+              "team"
+            ]
+          },
+          "totalRounds": {
+            "type": "number"
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BracketMatchResponse"
+            }
+          }
+        },
+        "required": [
+          "entrantType",
+          "totalRounds",
+          "matches"
+        ]
+      },
+      "UpdateBracketMatchBody": {
+        "type": "object",
+        "properties": {
+          "roomLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "entrant1Type": {
+            "type": "string",
+            "enum": [
+              "player",
+              "team"
+            ],
+            "nullable": true
+          },
+          "entrant1Id": {
+            "type": "string",
+            "nullable": true
+          },
+          "entrant2Type": {
+            "type": "string",
+            "enum": [
+              "player",
+              "team"
+            ],
+            "nullable": true
+          },
+          "entrant2Id": {
+            "type": "string",
+            "nullable": true
+          },
+          "predictedWinnerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "ready",
+              "bye",
+              "cancelled"
+            ]
+          }
+        }
+      },
+      "RecordBracketResultBody": {
+        "type": "object",
+        "properties": {
+          "winnerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Winner entrant id (must be one of the two entrants)"
+          }
+        },
+        "required": [
+          "winnerId"
+        ]
+      },
       "CreateNoteBody": {
         "type": "object",
         "properties": {
@@ -5573,11 +6648,34 @@
           "description": {
             "type": "string",
             "example": "Friday knockout crew"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TOURNAMENT",
+              "LEAGUE"
+            ],
+            "default": "TOURNAMENT"
           }
         },
         "required": [
           "name",
           "tag"
+        ]
+      },
+      "TeamLeagueRefResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ]
       },
       "TeamResponse": {
@@ -5607,6 +6705,75 @@
             "type": "string",
             "example": "ACTIVE"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TOURNAMENT",
+              "LEAGUE"
+            ]
+          },
+          "approvalStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "approvedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "approvedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "savedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "leagueId": {
+            "type": "string",
+            "nullable": true
+          },
+          "league": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TeamLeagueRefResponse"
+              }
+            ]
+          },
+          "primaryColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "secondaryColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "crestUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "maxMembers": {
+            "type": "number"
+          },
+          "homeStationId": {
+            "type": "string",
+            "nullable": true
+          },
           "memberCount": {
             "type": "number"
           },
@@ -5623,6 +6790,20 @@
           "creatorId",
           "creatorUsername",
           "status",
+          "kind",
+          "approvalStatus",
+          "approvedAt",
+          "approvedBy",
+          "rejectionReason",
+          "expiresAt",
+          "savedAt",
+          "leagueId",
+          "league",
+          "primaryColor",
+          "secondaryColor",
+          "crestUrl",
+          "maxMembers",
+          "homeStationId",
           "memberCount",
           "createdAt"
         ]
@@ -5641,7 +6822,12 @@
           },
           "role": {
             "type": "string",
-            "example": "CAPTAIN"
+            "example": "CAPTAIN",
+            "enum": [
+              "CAPTAIN",
+              "VICE_CAPTAIN",
+              "MEMBER"
+            ]
           },
           "joinedAt": {
             "type": "string",
@@ -5690,6 +6876,78 @@
           "createdAt"
         ]
       },
+      "TeamApprovalLogResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "actorRole": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "actorId",
+          "actorRole",
+          "action",
+          "reason",
+          "createdAt"
+        ]
+      },
+      "TeamViewerResponse": {
+        "type": "object",
+        "properties": {
+          "isMember": {
+            "type": "boolean"
+          },
+          "isCaptain": {
+            "type": "boolean"
+          },
+          "isViceCaptain": {
+            "type": "boolean"
+          },
+          "canManage": {
+            "type": "boolean"
+          },
+          "canApprove": {
+            "type": "boolean"
+          },
+          "canSave": {
+            "type": "boolean"
+          },
+          "canTransferCaptain": {
+            "type": "boolean"
+          },
+          "canDisband": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isMember",
+          "isCaptain",
+          "isViceCaptain",
+          "canManage",
+          "canApprove",
+          "canSave",
+          "canTransferCaptain",
+          "canDisband"
+        ]
+      },
       "TeamDetailResponse": {
         "type": "object",
         "properties": {
@@ -5717,6 +6975,75 @@
             "type": "string",
             "example": "ACTIVE"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TOURNAMENT",
+              "LEAGUE"
+            ]
+          },
+          "approvalStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "approvedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "approvedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "savedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "leagueId": {
+            "type": "string",
+            "nullable": true
+          },
+          "league": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TeamLeagueRefResponse"
+              }
+            ]
+          },
+          "primaryColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "secondaryColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "crestUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "maxMembers": {
+            "type": "number"
+          },
+          "homeStationId": {
+            "type": "string",
+            "nullable": true
+          },
           "memberCount": {
             "type": "number"
           },
@@ -5731,11 +7058,21 @@
             }
           },
           "joinRequests": {
-            "description": "Pending requests — returned only to captain/admin+",
+            "description": "Pending requests — returned only to captain/vice/admin+",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/JoinRequestResponse"
             }
+          },
+          "approvalLogs": {
+            "description": "Approval audit — returned only to admin+",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamApprovalLogResponse"
+            }
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/TeamViewerResponse"
           }
         },
         "required": [
@@ -5746,10 +7083,26 @@
           "creatorId",
           "creatorUsername",
           "status",
+          "kind",
+          "approvalStatus",
+          "approvedAt",
+          "approvedBy",
+          "rejectionReason",
+          "expiresAt",
+          "savedAt",
+          "leagueId",
+          "league",
+          "primaryColor",
+          "secondaryColor",
+          "crestUrl",
+          "maxMembers",
+          "homeStationId",
           "memberCount",
           "createdAt",
           "members",
-          "joinRequests"
+          "joinRequests",
+          "approvalLogs",
+          "viewer"
         ]
       },
       "UpdateTeamBody": {
@@ -5763,8 +7116,74 @@
           },
           "description": {
             "type": "string"
+          },
+          "primaryColor": {
+            "type": "string",
+            "example": "#1A2B3C"
+          },
+          "secondaryColor": {
+            "type": "string",
+            "example": "#F3F4F6"
+          },
+          "crestUrl": {
+            "type": "string",
+            "format": "url"
+          },
+          "maxMembers": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 12
+          },
+          "homeStationId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
+      },
+      "RejectTeamBody": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Team name does not meet guidelines"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "SaveTeamBody": {
+        "type": "object",
+        "properties": {
+          "leagueId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "TransferCaptainBody": {
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "playerId"
+        ]
+      },
+      "SetViceCaptainBody": {
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "playerId"
+        ]
       },
       "CreateJoinRequestBody": {
         "type": "object",
@@ -5785,6 +7204,458 @@
         },
         "required": [
           "playerId"
+        ]
+      },
+      "CreateLeagueBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Estate League 2027"
+          },
+          "season": {
+            "type": "string",
+            "example": "S1"
+          },
+          "matchDays": {
+            "example": [
+              1,
+              3,
+              5,
+              6,
+              7
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "startDate": {
+            "type": "string",
+            "example": "2027-01-05"
+          },
+          "endDate": {
+            "type": "string",
+            "example": "2027-03-31"
+          },
+          "pointsWin": {
+            "type": "number",
+            "default": 3
+          },
+          "pointsDraw": {
+            "type": "number",
+            "default": 1
+          },
+          "pointsLoss": {
+            "type": "number",
+            "default": 0
+          },
+          "tieBreakers": {
+            "example": [
+              "GD",
+              "GF",
+              "H2H",
+              "NAME"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "startDate",
+          "endDate"
+        ]
+      },
+      "LeagueTeamRefResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "primaryColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "secondaryColor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tag",
+          "primaryColor",
+          "secondaryColor"
+        ]
+      },
+      "LeagueResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "season": {
+            "type": "string",
+            "nullable": true
+          },
+          "matchDays": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pointsWin": {
+            "type": "number"
+          },
+          "pointsDraw": {
+            "type": "number"
+          },
+          "pointsLoss": {
+            "type": "number"
+          },
+          "tieBreakers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string"
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeagueTeamRefResponse"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "season",
+          "matchDays",
+          "startDate",
+          "endDate",
+          "pointsWin",
+          "pointsDraw",
+          "pointsLoss",
+          "tieBreakers",
+          "status",
+          "teams",
+          "createdAt"
+        ]
+      },
+      "UpdateLeagueBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "season": {
+            "type": "string"
+          },
+          "matchDays": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "pointsWin": {
+            "type": "number"
+          },
+          "pointsDraw": {
+            "type": "number"
+          },
+          "pointsLoss": {
+            "type": "number"
+          },
+          "tieBreakers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "active",
+              "completed",
+              "archived"
+            ]
+          }
+        }
+      },
+      "AttachLeagueTeamBody": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "teamId"
+        ]
+      },
+      "GenerateFixturesBody": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "example": true,
+            "description": "Explicit confirmation for regeneration (cancels unplayed fixtures)"
+          },
+          "keepPlayed": {
+            "type": "boolean",
+            "default": true,
+            "description": "Keep played fixtures; regenerate only unplayed"
+          }
+        },
+        "required": [
+          "confirm"
+        ]
+      },
+      "GenerateFixturesResponse": {
+        "type": "object",
+        "properties": {
+          "kept": {
+            "type": "number"
+          },
+          "cancelled": {
+            "type": "number"
+          },
+          "created": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kept",
+          "cancelled",
+          "created"
+        ]
+      },
+      "FixtureResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "leagueId": {
+            "type": "string"
+          },
+          "homeTeamId": {
+            "type": "string"
+          },
+          "awayTeamId": {
+            "type": "string"
+          },
+          "homeTeam": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeagueTeamRefResponse"
+              }
+            ]
+          },
+          "awayTeam": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeagueTeamRefResponse"
+              }
+            ]
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "played",
+              "postponed",
+              "cancelled"
+            ]
+          },
+          "homeScore": {
+            "type": "number",
+            "nullable": true
+          },
+          "awayScore": {
+            "type": "number",
+            "nullable": true
+          },
+          "playedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "recordedBy": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "leagueId",
+          "homeTeamId",
+          "awayTeamId",
+          "homeTeam",
+          "awayTeam",
+          "scheduledAt",
+          "status",
+          "homeScore",
+          "awayScore",
+          "playedAt",
+          "recordedBy"
+        ]
+      },
+      "StandingRowResponse": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "primaryColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "secondaryColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "played": {
+            "type": "number"
+          },
+          "won": {
+            "type": "number"
+          },
+          "drawn": {
+            "type": "number"
+          },
+          "lost": {
+            "type": "number"
+          },
+          "goalsFor": {
+            "type": "number"
+          },
+          "goalsAgainst": {
+            "type": "number"
+          },
+          "goalDifference": {
+            "type": "number"
+          },
+          "points": {
+            "type": "number"
+          },
+          "form": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "position": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "teamId",
+          "name",
+          "tag",
+          "primaryColor",
+          "secondaryColor",
+          "played",
+          "won",
+          "drawn",
+          "lost",
+          "goalsFor",
+          "goalsAgainst",
+          "goalDifference",
+          "points",
+          "form",
+          "position"
+        ]
+      },
+      "UpdateFixtureBody": {
+        "type": "object",
+        "properties": {
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "postponed",
+              "cancelled"
+            ]
+          },
+          "swapHomeAway": {
+            "type": "boolean",
+            "description": "Swap home and away teams"
+          }
+        }
+      },
+      "RecordFixtureResultBody": {
+        "type": "object",
+        "properties": {
+          "homeScore": {
+            "type": "number",
+            "example": 3
+          },
+          "awayScore": {
+            "type": "number",
+            "example": 1
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "homeScore",
+          "awayScore",
+          "idempotencyKey"
         ]
       },
       "ChecklistResponse": {

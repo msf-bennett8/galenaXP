@@ -804,6 +804,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tournaments/{id}/bracket/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TournamentsController_generateBracket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{id}/bracket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TournamentsController_listBracket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{id}/bracket/{matchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["TournamentsController_updateBracketMatch"];
+        trace?: never;
+    };
+    "/api/v1/tournaments/{id}/bracket/{matchId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TournamentsController_recordBracketResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/matches": {
         parameters: {
             query?: never;
@@ -1396,6 +1460,102 @@ export interface paths {
         patch: operations["TeamsController_update"];
         trace?: never;
     };
+    "/api/v1/teams/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TeamsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TeamsController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TeamsController_save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{id}/transfer-captain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TeamsController_transferCaptain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{id}/vice-captain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TeamsController_setViceCaptain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{id}/vice-captain/{playerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["TeamsController_clearViceCaptain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teams/{id}/join-requests": {
         parameters: {
             query?: never;
@@ -1421,7 +1581,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["TeamsController_approve"];
+        post: operations["TeamsController_approveJoin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1437,7 +1597,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["TeamsController_reject"];
+        post: operations["TeamsController_rejectJoin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1471,6 +1631,150 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["TeamsController_removeMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leagues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LeaguesController_list"];
+        put?: never;
+        post: operations["LeaguesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leagues/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LeaguesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["LeaguesController_update"];
+        trace?: never;
+    };
+    "/api/v1/leagues/{id}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LeaguesController_attachTeam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leagues/{id}/teams/{teamId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["LeaguesController_detachTeam"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leagues/{id}/fixtures/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LeaguesController_generateFixtures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leagues/{id}/fixtures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LeaguesController_listFixtures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leagues/{id}/standings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LeaguesController_standings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fixtures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["FixturesController_update"];
+        trace?: never;
+    };
+    "/api/v1/fixtures/{id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FixturesController_recordResult"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2008,6 +2312,68 @@ export interface components {
             teamId: string;
             paidEntryFee?: boolean;
         };
+        GenerateBracketBody: {
+            /**
+             * @description Entrant kind; required only if the tournament has both player and team entries
+             * @enum {string}
+             */
+            entrantType?: "player" | "team";
+            /** @description Optional seeding order (entrant ids); defaults to registration order */
+            seedOrder?: string[];
+            /** @description Explicit confirmation to regenerate an empty bracket */
+            confirm?: boolean;
+        };
+        BracketMatchResponse: {
+            id: string;
+            tournamentId: string;
+            roundIndex: number;
+            slotIndex: number;
+            roundLabel: string | null;
+            roomLabel: string | null;
+            /** @enum {string|null} */
+            entrant1Type: "player" | "team" | null;
+            entrant1Id: string | null;
+            entrant1Name: string | null;
+            /** @enum {string|null} */
+            entrant2Type: "player" | "team" | null;
+            entrant2Id: string | null;
+            entrant2Name: string | null;
+            predictedWinnerId: string | null;
+            winnerId: string | null;
+            /** @enum {string} */
+            status: "pending" | "ready" | "played" | "bye" | "cancelled";
+            /** Format: date-time */
+            scheduledAt: string | null;
+            /** Format: date-time */
+            playedAt: string | null;
+        };
+        BracketResponse: {
+            /** @enum {string} */
+            entrantType: "player" | "team";
+            totalRounds: number;
+            matches: components["schemas"]["BracketMatchResponse"][];
+        };
+        UpdateBracketMatchBody: {
+            roomLabel?: string | null;
+            /** Format: date-time */
+            scheduledAt?: string | null;
+            /** @enum {string|null} */
+            entrant1Type?: "player" | "team" | null;
+            entrant1Id?: string | null;
+            /** @enum {string|null} */
+            entrant2Type?: "player" | "team" | null;
+            entrant2Id?: string | null;
+            predictedWinnerId?: string | null;
+            /** @enum {string} */
+            status?: "pending" | "ready" | "bye" | "cancelled";
+        };
+        RecordBracketResultBody: {
+            /**
+             * Format: uuid
+             * @description Winner entrant id (must be one of the two entrants)
+             */
+            winnerId: string;
+        };
         CreateNoteBody: {
             /** @enum {string} */
             roleScope: "superadmin-private" | "superadmin-public" | "admin-private" | "admin-public";
@@ -2155,6 +2521,15 @@ export interface components {
             tag: string;
             /** @example Friday knockout crew */
             description?: string;
+            /**
+             * @default TOURNAMENT
+             * @enum {string}
+             */
+            kind: "TOURNAMENT" | "LEAGUE";
+        };
+        TeamLeagueRefResponse: {
+            id: string;
+            name: string;
         };
         TeamResponse: {
             id: string;
@@ -2165,6 +2540,25 @@ export interface components {
             creatorUsername: string | null;
             /** @example ACTIVE */
             status: string;
+            /** @enum {string} */
+            kind: "TOURNAMENT" | "LEAGUE";
+            /** @enum {string} */
+            approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
+            /** Format: date-time */
+            approvedAt: string | null;
+            approvedBy: string | null;
+            rejectionReason: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            savedAt: string | null;
+            leagueId: string | null;
+            league: components["schemas"]["TeamLeagueRefResponse"] | null;
+            primaryColor: string | null;
+            secondaryColor: string | null;
+            crestUrl: string | null;
+            maxMembers: number;
+            homeStationId: string | null;
             memberCount: number;
             /** Format: date-time */
             createdAt: string;
@@ -2173,8 +2567,11 @@ export interface components {
             id: string;
             playerId: string;
             username: string;
-            /** @example CAPTAIN */
-            role: string;
+            /**
+             * @example CAPTAIN
+             * @enum {string}
+             */
+            role: "CAPTAIN" | "VICE_CAPTAIN" | "MEMBER";
             /** Format: date-time */
             joinedAt: string;
         };
@@ -2188,6 +2585,25 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        TeamApprovalLogResponse: {
+            id: string;
+            actorId: string;
+            actorRole: string;
+            action: string;
+            reason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        TeamViewerResponse: {
+            isMember: boolean;
+            isCaptain: boolean;
+            isViceCaptain: boolean;
+            canManage: boolean;
+            canApprove: boolean;
+            canSave: boolean;
+            canTransferCaptain: boolean;
+            canDisband: boolean;
+        };
         TeamDetailResponse: {
             id: string;
             name: string;
@@ -2197,17 +2613,64 @@ export interface components {
             creatorUsername: string | null;
             /** @example ACTIVE */
             status: string;
+            /** @enum {string} */
+            kind: "TOURNAMENT" | "LEAGUE";
+            /** @enum {string} */
+            approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
+            /** Format: date-time */
+            approvedAt: string | null;
+            approvedBy: string | null;
+            rejectionReason: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            savedAt: string | null;
+            leagueId: string | null;
+            league: components["schemas"]["TeamLeagueRefResponse"] | null;
+            primaryColor: string | null;
+            secondaryColor: string | null;
+            crestUrl: string | null;
+            maxMembers: number;
+            homeStationId: string | null;
             memberCount: number;
             /** Format: date-time */
             createdAt: string;
             members: components["schemas"]["TeamMemberResponse"][];
-            /** @description Pending requests — returned only to captain/admin+ */
+            /** @description Pending requests — returned only to captain/vice/admin+ */
             joinRequests: components["schemas"]["JoinRequestResponse"][];
+            /** @description Approval audit — returned only to admin+ */
+            approvalLogs: components["schemas"]["TeamApprovalLogResponse"][];
+            viewer: components["schemas"]["TeamViewerResponse"];
         };
         UpdateTeamBody: {
             name?: string;
             tag?: string;
             description?: string;
+            /** @example #1A2B3C */
+            primaryColor?: string;
+            /** @example #F3F4F6 */
+            secondaryColor?: string;
+            /** Format: url */
+            crestUrl?: string;
+            maxMembers?: number;
+            /** Format: uuid */
+            homeStationId?: string;
+        };
+        RejectTeamBody: {
+            /** @example Team name does not meet guidelines */
+            reason: string;
+        };
+        SaveTeamBody: {
+            /** Format: uuid */
+            leagueId?: string;
+        };
+        TransferCaptainBody: {
+            /** Format: uuid */
+            playerId: string;
+        };
+        SetViceCaptainBody: {
+            /** Format: uuid */
+            playerId: string;
         };
         CreateJoinRequestBody: {
             /** @example I play EA FC, want to join */
@@ -2216,6 +2679,150 @@ export interface components {
         AddTeamMemberBody: {
             /** Format: uuid */
             playerId: string;
+        };
+        CreateLeagueBody: {
+            /** @example Estate League 2027 */
+            name: string;
+            /** @example S1 */
+            season?: string;
+            /**
+             * @example [
+             *       1,
+             *       3,
+             *       5,
+             *       6,
+             *       7
+             *     ]
+             */
+            matchDays?: number[];
+            /** @example 2027-01-05 */
+            startDate: string;
+            /** @example 2027-03-31 */
+            endDate: string;
+            /** @default 3 */
+            pointsWin: number;
+            /** @default 1 */
+            pointsDraw: number;
+            /** @default 0 */
+            pointsLoss: number;
+            /**
+             * @example [
+             *       "GD",
+             *       "GF",
+             *       "H2H",
+             *       "NAME"
+             *     ]
+             */
+            tieBreakers?: string[];
+        };
+        LeagueTeamRefResponse: {
+            id: string;
+            name: string;
+            tag: string;
+            primaryColor: string | null;
+            secondaryColor: string | null;
+        };
+        LeagueResponse: {
+            id: string;
+            name: string;
+            season: string | null;
+            matchDays: number[];
+            /** Format: date-time */
+            startDate: string;
+            /** Format: date-time */
+            endDate: string;
+            pointsWin: number;
+            pointsDraw: number;
+            pointsLoss: number;
+            tieBreakers: string[];
+            status: string;
+            teams: components["schemas"]["LeagueTeamRefResponse"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        UpdateLeagueBody: {
+            name?: string;
+            season?: string;
+            matchDays?: number[];
+            startDate?: string;
+            endDate?: string;
+            pointsWin?: number;
+            pointsDraw?: number;
+            pointsLoss?: number;
+            tieBreakers?: string[];
+            /** @enum {string} */
+            status?: "draft" | "active" | "completed" | "archived";
+        };
+        AttachLeagueTeamBody: {
+            /** Format: uuid */
+            teamId: string;
+        };
+        GenerateFixturesBody: {
+            /**
+             * @description Explicit confirmation for regeneration (cancels unplayed fixtures)
+             * @example true
+             */
+            confirm: boolean;
+            /**
+             * @description Keep played fixtures; regenerate only unplayed
+             * @default true
+             */
+            keepPlayed: boolean;
+        };
+        GenerateFixturesResponse: {
+            kept: number;
+            cancelled: number;
+            created: number;
+        };
+        FixtureResponse: {
+            id: string;
+            leagueId: string;
+            homeTeamId: string;
+            awayTeamId: string;
+            homeTeam: components["schemas"]["LeagueTeamRefResponse"] | null;
+            awayTeam: components["schemas"]["LeagueTeamRefResponse"] | null;
+            /** Format: date-time */
+            scheduledAt: string;
+            /** @enum {string} */
+            status: "scheduled" | "played" | "postponed" | "cancelled";
+            homeScore: number | null;
+            awayScore: number | null;
+            /** Format: date-time */
+            playedAt: string | null;
+            recordedBy: string | null;
+        };
+        StandingRowResponse: {
+            teamId: string;
+            name: string;
+            tag: string;
+            primaryColor: string | null;
+            secondaryColor: string | null;
+            played: number;
+            won: number;
+            drawn: number;
+            lost: number;
+            goalsFor: number;
+            goalsAgainst: number;
+            goalDifference: number;
+            points: number;
+            form: string[];
+            position: number;
+        };
+        UpdateFixtureBody: {
+            /** Format: date-time */
+            scheduledAt?: string;
+            /** @enum {string} */
+            status?: "scheduled" | "postponed" | "cancelled";
+            /** @description Swap home and away teams */
+            swapHomeAway?: boolean;
+        };
+        RecordFixtureResultBody: {
+            /** @example 3 */
+            homeScore: number;
+            /** @example 1 */
+            awayScore: number;
+            /** Format: uuid */
+            idempotencyKey: string;
         };
         ChecklistResponse: {
             id: string;
@@ -3446,6 +4053,104 @@ export interface operations {
             };
         };
     };
+    TournamentsController_generateBracket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateBracketBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BracketResponse"];
+                };
+            };
+        };
+    };
+    TournamentsController_listBracket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BracketResponse"];
+                };
+            };
+        };
+    };
+    TournamentsController_updateBracketMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBracketMatchBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BracketResponse"];
+                };
+            };
+        };
+    };
+    TournamentsController_recordBracketResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordBracketResultBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BracketResponse"];
+                };
+            };
+        };
+    };
     MatchesController_record: {
         parameters: {
             query?: never;
@@ -4420,6 +5125,9 @@ export interface operations {
     TeamsController_list: {
         parameters: {
             query?: {
+                leagueId?: string;
+                approvalStatus?: "PENDING" | "APPROVED" | "REJECTED";
+                kind?: "TOURNAMENT" | "LEAGUE";
                 mine?: boolean;
             };
             header?: never;
@@ -4524,6 +5232,143 @@ export interface operations {
             };
         };
     };
+    TeamsController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamResponse"];
+                };
+            };
+        };
+    };
+    TeamsController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectTeamBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamResponse"];
+                };
+            };
+        };
+    };
+    TeamsController_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTeamBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamResponse"];
+                };
+            };
+        };
+    };
+    TeamsController_transferCaptain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferCaptainBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TeamsController_setViceCaptain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetViceCaptainBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TeamsController_clearViceCaptain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                playerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     TeamsController_listJoinRequests: {
         parameters: {
             query?: never;
@@ -4566,7 +5411,7 @@ export interface operations {
             };
         };
     };
-    TeamsController_approve: {
+    TeamsController_approveJoin: {
         parameters: {
             query?: never;
             header?: never;
@@ -4586,7 +5431,7 @@ export interface operations {
             };
         };
     };
-    TeamsController_reject: {
+    TeamsController_rejectJoin: {
         parameters: {
             query?: never;
             header?: never;
@@ -4646,6 +5491,254 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    LeaguesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueResponse"][];
+                };
+            };
+        };
+    };
+    LeaguesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLeagueBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueResponse"];
+                };
+            };
+        };
+    };
+    LeaguesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueResponse"];
+                };
+            };
+        };
+    };
+    LeaguesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLeagueBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueResponse"];
+                };
+            };
+        };
+    };
+    LeaguesController_attachTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachLeagueTeamBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LeaguesController_detachTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LeaguesController_generateFixtures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateFixturesBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerateFixturesResponse"];
+                };
+            };
+        };
+    };
+    LeaguesController_listFixtures: {
+        parameters: {
+            query?: {
+                status?: "scheduled" | "played" | "postponed" | "cancelled";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixtureResponse"][];
+                };
+            };
+        };
+    };
+    LeaguesController_standings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandingRowResponse"][];
+                };
+            };
+        };
+    };
+    FixturesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFixtureBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FixturesController_recordResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordFixtureResultBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixtureResponse"];
+                };
             };
         };
     };

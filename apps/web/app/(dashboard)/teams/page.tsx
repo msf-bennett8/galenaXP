@@ -5,10 +5,7 @@ import Link from 'next/link';
 import {
   Users,
   Plus,
-  Trophy,
   Swords,
-  ChevronRight,
-  Activity,
   X,
   UserPlus,
   Check,
@@ -17,6 +14,13 @@ import {
   Trash2,
   Inbox,
   RefreshCw,
+  ShieldCheck,
+  ShieldAlert,
+  Crown,
+  Save,
+  Settings2,
+  Star,
+  Clock,
 } from 'lucide-react';
 import {
   TenantLayout,
@@ -34,6 +38,18 @@ import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { createApiClient } from '@/lib/api/client';
 import { QrDisplay } from '@/components/marketing/QrDisplay';
+import {
+  KIND_LABEL,
+  APPROVAL_LABEL,
+  MEMBER_ROLE_LABEL,
+  expiryLabel,
+  approvalBadgeVariant,
+  kindBadgeVariant,
+  maxMembersCap,
+  seatSummary,
+  isValidOptionalHexColor,
+  isValidOptionalHttpUrl,
+} from '@/lib/team-helpers';
 
 const ROLE_LABEL: Record<string, string> = {
   player: 'Player',
@@ -41,6 +57,8 @@ const ROLE_LABEL: Record<string, string> = {
   admin: 'Admin',
   superadmin: 'Superadmin',
 };
+
+type TeamKind = 'TOURNAMENT' | 'LEAGUE';
 
 interface TeamRow {
   id: string;
@@ -52,6 +70,20 @@ interface TeamRow {
   status: string;
   memberCount: number;
   createdAt: string;
+  kind: TeamKind;
+  approvalStatus: string;
+  approvedAt: string | null;
+  approvedBy: string | null;
+  rejectionReason: string | null;
+  expiresAt: string | null;
+  savedAt: string | null;
+  leagueId: string | null;
+  league?: { id: string; name: string } | null;
+  primaryColor: string | null;
+  secondaryColor: string | null;
+  crestUrl: string | null;
+  maxMembers: number;
+  homeStationId: string | null;
 }
 
 interface TeamMemberRow {
@@ -71,9 +103,31 @@ interface JoinRequestRow {
   createdAt: string;
 }
 
+interface ApprovalLogRow {
+  id: string;
+  actorId: string;
+  actorRole: string;
+  action: string;
+  reason: string | null;
+  createdAt: string;
+}
+
+interface TeamViewer {
+  isMember: boolean;
+  isCaptain: boolean;
+  isViceCaptain: boolean;
+  canManage: boolean;
+  canApprove: boolean;
+  canSave: boolean;
+  canTransferCaptain: boolean;
+  canDisband: boolean;
+}
+
 interface TeamDetail extends TeamRow {
   members: TeamMemberRow[];
   joinRequests: JoinRequestRow[];
+  approvalLogs: ApprovalLogRow[];
+  viewer: TeamViewer;
 }
 
 interface TournamentRow {
@@ -89,8 +143,22 @@ function isAdminRole(role: string | undefined): boolean {
   return role === 'admin' || role === 'superadmin';
 }
 
+type FilterTab = 'ALL' | 'TOURNAMENT' | 'LEAGUE' | 'PENDING';
+
+const TABS_FOR_PLAYER: Array<{ id: FilterTab; label: string }> = [
+  { id: 'ALL', label: 'All teams' },
+  { id: 'TOURNAMENT', label: 'Tournament teams' },
+  { id: 'LEAGUE', label: 'League teams' },
+];
+
+const TABS_FOR_STAFF: Array<{ id: FilterTab; label: string }> = [
+  ...TABS_FOR_PLAYER,
+  { id: 'PENDING', label: 'Pending approval' },
+];
+
 export default function TeamsPage() {
   const { user, status: userStatus } = useCurrentUser();
+  const [tab, setTab] = useState<FilterTab>('ALL');
   const [teams, setTeams] = useState<TeamRow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<TeamDetail | null>(null);
@@ -98,56 +166,95 @@ export default function TeamsPage() {
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Create modal
   const [createOpen, setCreateOpen] = useState(false);
+  const [newKind, setNewKind] = useState<TeamKind>('TOURNAMENT');
   const [newName, setNewName] = useState('');
   const [newTag, setNewTag] = useState('');
   const [newDesc, setNewDesc] = useState('');
 
+  // Join request modal
   const [joinMessage, setJoinMessage] = useState('');
   const [joinOpen, setJoinOpen] = useState(false);
 
+  // Add member by player id
   const [addPlayerId, setAddPlayerId] = useState('');
   const [addOpen, setAddOpen] = useState(false);
 
+  // Settings modal (replaces old Edit modal — same PATCH, more fields)
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editTag, setEditTag] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  const [editPrimary, setEditPrimary] = useState('');
+  const [editSecondary, setEditSecondary] = useState('');
+  const [editCrest, setEditCrest] = useState('');
+  const [editMaxMembers, setEditMaxMembers] = useState<string>('');
+  const [editError, setEditError] = useState<string | null>(null);
+
+  // Reject-team modal (admin+)
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+
+  // Transfer captain modal
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [transferTargetId, setTransferTargetId] = useState<string>('');
 
   const isAuthed = !!user;
+  const isStaff = !!user && (user.role === 'attendant' || isAdminRole(user.role));
+  const isAdmin = isAdminRole(user?.role);
+
+  const tabs = isStaff ? TABS_FOR_STAFF : TABS_FOR_PLAYER;
 
   const loadTeams = useCallback(async () => {
-    if (!isAuthed) { setLoading(false); return; }
+    if (!isAuthed) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const client = createApiClient();
+      const query: Record<string, string> = {};
+      if (tab === 'TOURNAMENT' || tab === 'LEAGUE') query.kind = tab;
+      if (tab === 'PENDING') query.approvalStatus = 'PENDING';
+
       const [teamsRes, tourRes] = await Promise.all([
-        client.GET('/api/v1/teams'),
+        client.GET('/api/v1/teams', { params: { query } }),
         client.GET('/api/v1/tournaments'),
       ]);
-      if (teamsRes.error) { setError('Failed to load teams.'); return; }
-      const list = (teamsRes.data as unknown as TeamRow[]) ?? [];
+      if (teamsRes.error) {
+        setError('Failed to load teams.');
+        return;
+      }
+      const list = ((teamsRes.data as unknown as TeamRow[]) ?? []).slice();
       setTeams(list);
-      if (!selectedId && list.length > 0) setSelectedId(list[0]!.id);
+      // Keep selection if still present, otherwise pick the first.
+      setSelectedId((prev) => (prev && list.some((t) => t.id === prev) ? prev : list[0]?.id ?? null));
       setTournaments((tourRes.data as unknown as TournamentRow[]) ?? []);
     } catch {
       setError('Failed to load teams.');
     } finally {
       setLoading(false);
     }
-  }, [isAuthed, selectedId]);
+  }, [isAuthed, tab]);
 
-  useEffect(() => { queueMicrotask(() => void loadTeams()); }, [loadTeams]);
+  useEffect(() => {
+    queueMicrotask(() => void loadTeams());
+  }, [loadTeams]);
 
   const loadDetail = useCallback(async (id: string) => {
     setDetailLoading(true);
     try {
       const client = createApiClient();
       const res = await client.GET('/api/v1/teams/{id}', { params: { path: { id } } });
-      if (res.error || !res.data) { setDetail(null); return; }
+      if (res.error || !res.data) {
+        setDetail(null);
+        return;
+      }
       setDetail(res.data as unknown as TeamDetail);
     } catch {
       setDetail(null);
@@ -157,7 +264,10 @@ export default function TeamsPage() {
   }, []);
 
   useEffect(() => {
-    if (!selectedId) { setDetail(null); return; }
+    if (!selectedId) {
+      setDetail(null);
+      return;
+    }
     queueMicrotask(() => void loadDetail(selectedId));
   }, [selectedId, loadDetail]);
 
@@ -171,24 +281,48 @@ export default function TeamsPage() {
     return tournaments.filter((t) => t.teamEntries?.some((e) => e.teamId === selected.id));
   }, [tournaments, selected]);
 
-  const isCaptain = !!detail && !!user && detail.members.some((m) => m.playerId === user.id && m.role === 'CAPTAIN');
-  const canManage = isCaptain || isAdminRole(user?.role);
-  const isMember = !!detail && !!user && detail.members.some((m) => m.playerId === user.id);
+  const detailViewer: TeamViewer | null = detail?.viewer ?? null;
+  const canManage = detailViewer?.canManage ?? (isCaptainFallback(detail, user?.id) || isAdmin);
+  const isMember = detailViewer?.isMember ?? (!!detail && !!user && detail.members.some((m) => m.playerId === user.id));
+
+  function flash(msg: string) {
+    setNotice(msg);
+    setError(null);
+    window.setTimeout(() => setNotice((cur) => (cur === msg ? null : cur)), 4000);
+  }
+
+  // ─── Create ────────────────────────────────────────────────────────────────
 
   async function createTeam(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     try {
       const client = createApiClient();
       const res = await client.POST('/api/v1/teams', {
-        body: { name: newName.trim(), tag: newTag.trim().toUpperCase(), description: newDesc.trim() || undefined },
+        body: {
+          name: newName.trim(),
+          tag: newTag.trim().toUpperCase(),
+          description: newDesc.trim() || undefined,
+          kind: newKind,
+        },
       });
-      if (res.error || !res.data) { setError('Failed to create team — name may be taken.'); return; }
-      setCreateOpen(false); setNewName(''); setNewTag(''); setNewDesc('');
-      await loadTeams();
+      if (res.error || !res.data) {
+        setError('Failed to create team — name may be taken.');
+        return;
+      }
+      setCreateOpen(false);
+      setNewName('');
+      setNewTag('');
+      setNewDesc('');
+      setNewKind('TOURNAMENT');
       const created = res.data as unknown as { id: string };
+      // Reset to ALL so the newly created team is visible regardless of filter.
+      setTab('ALL');
       setSelectedId(created.id);
+      await loadTeams();
+      flash(newKind === 'LEAGUE' ? 'League team created — pending admin approval.' : 'Tournament team created — pending admin approval.');
     } catch {
       setError('Failed to create team.');
     } finally {
@@ -196,19 +330,27 @@ export default function TeamsPage() {
     }
   }
 
+  // ─── Join request ──────────────────────────────────────────────────────────
+
   async function requestJoin(e: React.FormEvent) {
     e.preventDefault();
     if (!selected) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     try {
       const client = createApiClient();
       const res = await client.POST('/api/v1/teams/{id}/join-requests', {
         params: { path: { id: selected.id } },
         body: { message: joinMessage.trim() || undefined },
       });
-      if (res.error) { setError('Could not send join request — maybe already pending or member.'); return; }
-      setJoinOpen(false); setJoinMessage('');
+      if (res.error) {
+        setError('Could not send join request — maybe already pending or member.');
+        return;
+      }
+      setJoinOpen(false);
+      setJoinMessage('');
       await loadDetail(selected.id);
+      flash('Join request sent.');
     } catch {
       setError('Could not send join request.');
     } finally {
@@ -216,16 +358,22 @@ export default function TeamsPage() {
     }
   }
 
+  // ─── Join request decide ───────────────────────────────────────────────────
+
   async function decide(requestId: string, approve: boolean) {
     if (!selected) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     try {
       const client = createApiClient();
       const path = approve
         ? '/api/v1/teams/{id}/join-requests/{requestId}/approve'
         : '/api/v1/teams/{id}/join-requests/{requestId}/reject';
       const res = await client.POST(path, { params: { path: { id: selected.id, requestId } } });
-      if (res.error) { setError('Failed to update join request.'); return; }
+      if (res.error) {
+        setError('Failed to update join request.');
+        return;
+      }
       await loadDetail(selected.id);
       await loadTeams();
     } catch {
@@ -235,20 +383,28 @@ export default function TeamsPage() {
     }
   }
 
+  // ─── Members ───────────────────────────────────────────────────────────────
+
   async function addMember(e: React.FormEvent) {
     e.preventDefault();
     if (!selected || !addPlayerId.trim()) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     try {
       const client = createApiClient();
       const res = await client.POST('/api/v1/teams/{id}/members', {
         params: { path: { id: selected.id } },
         body: { playerId: addPlayerId.trim() },
       });
-      if (res.error) { setError('Could not add player — check the player id (uuid).'); return; }
-      setAddOpen(false); setAddPlayerId('');
+      if (res.error) {
+        setError('Could not add player — check the player id, or the team may be full.');
+        return;
+      }
+      setAddOpen(false);
+      setAddPlayerId('');
       await loadDetail(selected.id);
       await loadTeams();
+      flash('Player added.');
     } catch {
       setError('Could not add player.');
     } finally {
@@ -259,13 +415,17 @@ export default function TeamsPage() {
   async function removeMember(playerId: string, self: boolean) {
     if (!selected) return;
     if (!self && !window.confirm('Remove this member from the team?')) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     try {
       const client = createApiClient();
       const res = await client.DELETE('/api/v1/teams/{id}/members/{playerId}', {
         params: { path: { id: selected.id, playerId } },
       });
-      if (res.error) { setError('Failed to remove member.'); return; }
+      if (res.error) {
+        setError('Failed to remove member.');
+        return;
+      }
       await loadDetail(selected.id);
       await loadTeams();
     } catch {
@@ -275,14 +435,20 @@ export default function TeamsPage() {
     }
   }
 
+  // ─── Disband ───────────────────────────────────────────────────────────────
+
   async function disband() {
     if (!selected) return;
     if (!window.confirm(`Disband ${selected.name}? This soft-deletes the team.`)) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     try {
       const client = createApiClient();
       const res = await client.DELETE('/api/v1/teams/{id}', { params: { path: { id: selected.id } } });
-      if (res.error) { setError('Failed to disband team.'); return; }
+      if (res.error) {
+        setError('Failed to disband team.');
+        return;
+      }
       setSelectedId(null);
       await loadTeams();
     } catch {
@@ -292,18 +458,52 @@ export default function TeamsPage() {
     }
   }
 
+  // ─── Settings (old Edit + colours/crest/maxMembers) ────────────────────────
+
   function openEdit() {
     if (!selected) return;
     setEditName(selected.name);
     setEditTag(selected.tag);
     setEditDesc(selected.description ?? '');
+    setEditPrimary(selected.primaryColor ?? '');
+    setEditSecondary(selected.secondaryColor ?? '');
+    setEditCrest(selected.crestUrl ?? '');
+    setEditMaxMembers(String(selected.maxMembers));
+    setEditError(null);
     setEditOpen(true);
   }
 
   async function saveEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!selected) return;
-    setBusy(true); setError(null);
+
+    // Client-side validation (server enforces too — this gives instant feedback).
+    if (editPrimary.trim() && !isValidOptionalHexColor(editPrimary)) {
+      setEditError('Primary colour must be a hex like #1A2B3C, or empty.');
+      return;
+    }
+    if (editSecondary.trim() && !isValidOptionalHexColor(editSecondary)) {
+      setEditError('Secondary colour must be a hex like #1A2B3C, or empty.');
+      return;
+    }
+    if (!isValidOptionalHttpUrl(editCrest)) {
+      setEditError('Crest URL must start with http:// or https://, or be empty.');
+      return;
+    }
+    const parsedMax = Number(editMaxMembers);
+    if (!Number.isInteger(parsedMax) || parsedMax < 2) {
+      setEditError('Max members must be an integer of at least 2.');
+      return;
+    }
+    const cap = maxMembersCap(selected.kind);
+    if (parsedMax > cap) {
+      setEditError(`Max members for ${KIND_LABEL[selected.kind] ?? selected.kind} teams is capped at ${cap}.`);
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    setEditError(null);
     try {
       const client = createApiClient();
       const res = await client.PATCH('/api/v1/teams/{id}', {
@@ -312,12 +512,20 @@ export default function TeamsPage() {
           name: editName.trim(),
           tag: editTag.trim().toUpperCase(),
           description: editDesc.trim() || undefined,
+          primaryColor: editPrimary.trim() || undefined,
+          secondaryColor: editSecondary.trim() || undefined,
+          crestUrl: editCrest.trim() || undefined,
+          maxMembers: parsedMax,
         },
       });
-      if (res.error) { setError('Failed to update team.'); return; }
+      if (res.error) {
+        setError('Failed to update team.');
+        return;
+      }
       setEditOpen(false);
       await loadTeams();
       await loadDetail(selected.id);
+      flash('Team updated.');
     } catch {
       setError('Failed to update team.');
     } finally {
@@ -325,16 +533,181 @@ export default function TeamsPage() {
     }
   }
 
+  // ─── Approve / reject (admin+) ─────────────────────────────────────────────
+
+  async function approveTeam() {
+    if (!selected) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const client = createApiClient();
+      const res = await client.POST('/api/v1/teams/{id}/approve', { params: { path: { id: selected.id } } });
+      if (res.error) {
+        setError('Failed to approve team.');
+        return;
+      }
+      await loadTeams();
+      await loadDetail(selected.id);
+      flash('Team approved.');
+    } catch {
+      setError('Failed to approve team.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function rejectTeam(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected || rejectReason.trim().length < 2) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const client = createApiClient();
+      const res = await client.POST('/api/v1/teams/{id}/reject', {
+        params: { path: { id: selected.id } },
+        body: { reason: rejectReason.trim() },
+      });
+      if (res.error) {
+        setError('Failed to reject team.');
+        return;
+      }
+      setRejectOpen(false);
+      setRejectReason('');
+      await loadTeams();
+      await loadDetail(selected.id);
+      flash('Team rejected.');
+    } catch {
+      setError('Failed to reject team.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ─── Save as league (TOURNAMENT → LEAGUE) ──────────────────────────────────
+
+  async function saveAsLeague() {
+    if (!selected) return;
+    if (!window.confirm(`Save ${selected.name} as a league team? This cannot be undone.`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const client = createApiClient();
+      const res = await client.POST('/api/v1/teams/{id}/save', {
+        params: { path: { id: selected.id } },
+        body: {},
+      });
+      if (res.error) {
+        setError('Failed to save team as a league team.');
+        return;
+      }
+      await loadTeams();
+      await loadDetail(selected.id);
+      flash('Saved as a league team.');
+    } catch {
+      setError('Failed to save team as a league team.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ─── Transfer captaincy ────────────────────────────────────────────────────
+
+  function openTransfer() {
+    if (!detail) return;
+    setTransferTargetId('');
+    setTransferOpen(true);
+  }
+
+  async function transferCaptain(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected || !transferTargetId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const client = createApiClient();
+      const res = await client.POST('/api/v1/teams/{id}/transfer-captain', {
+        params: { path: { id: selected.id } },
+        body: { playerId: transferTargetId },
+      });
+      if (res.error) {
+        setError('Failed to transfer captaincy.');
+        return;
+      }
+      setTransferOpen(false);
+      setTransferTargetId('');
+      await loadDetail(selected.id);
+      await loadTeams();
+      flash('Captaincy transferred.');
+    } catch {
+      setError('Failed to transfer captaincy.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ─── Vice-captain ──────────────────────────────────────────────────────────
+
+  async function setViceCaptain(playerId: string) {
+    if (!selected) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const client = createApiClient();
+      const res = await client.POST('/api/v1/teams/{id}/vice-captain', {
+        params: { path: { id: selected.id } },
+        body: { playerId },
+      });
+      if (res.error) {
+        setError('Failed to set vice-captain.');
+        return;
+      }
+      await loadDetail(selected.id);
+      flash('Vice-captain set.');
+    } catch {
+      setError('Failed to set vice-captain.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearViceCaptain(playerId: string) {
+    if (!selected) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const client = createApiClient();
+      const res = await client.DELETE('/api/v1/teams/{id}/vice-captain/{playerId}', {
+        params: { path: { id: selected.id, playerId } },
+      });
+      if (res.error) {
+        setError('Failed to clear vice-captain.');
+        return;
+      }
+      await loadDetail(selected.id);
+      flash('Vice-captain cleared.');
+    } catch {
+      setError('Failed to clear vice-captain.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ─── Enter tournament ──────────────────────────────────────────────────────
+
   async function enterTournament(tournamentId: string) {
     if (!selected) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     try {
       const client = createApiClient();
       const res = await client.POST('/api/v1/tournaments/{id}/teams/enter', {
         params: { path: { id: tournamentId } },
         body: { teamId: selected.id, paidEntryFee: false },
       });
-      if (res.error) { setError('Could not enter tournament.'); return; }
+      if (res.error) {
+        setError('Could not enter tournament.');
+        return;
+      }
       await loadTeams();
     } catch {
       setError('Could not enter tournament.');
@@ -342,6 +715,8 @@ export default function TeamsPage() {
       setBusy(false);
     }
   }
+
+  // ─── Render guards ─────────────────────────────────────────────────────────
 
   if (userStatus === 'loading' || loading) {
     return (
@@ -359,13 +734,30 @@ export default function TeamsPage() {
           <p className="mt-2 text-fluid-sm text-muted-foreground">
             Sign in to create or join a team.
           </p>
-          <Link href="/login" className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-4 text-fluid-sm font-semibold text-primary-foreground">
+          <Link
+            href="/login"
+            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-4 text-fluid-sm font-semibold text-primary-foreground"
+          >
             Sign in
           </Link>
         </div>
       </TenantLayout>
     );
   }
+
+  const expiry = selected ? expiryLabel(selected.expiresAt) : null;
+  const isExpired = expiry === 'Expired';
+  const canSave =
+    !!selected &&
+    selected.kind === 'TOURNAMENT' &&
+    selected.approvalStatus === 'APPROVED' &&
+    selected.status === 'ACTIVE' &&
+    (detailViewer?.canSave ?? isAdmin);
+
+  const rejection = selected?.rejectionReason ?? null;
+
+  // Settings modal max-members cap (for hint/validation)
+  const settingsCap = selected ? maxMembersCap(selected.kind) : 7;
 
   return (
     <TenantLayout banner={<OnlineIndicator />} navbar={<TenantNavbar />} footer={<Footer />} dense>
@@ -375,8 +767,8 @@ export default function TeamsPage() {
             <p className="text-fluid-xs font-semibold uppercase tracking-[0.3em] text-primary">Teams</p>
             <h1 className="text-fluid-2xl font-semibold leading-tight text-foreground">Your teams</h1>
             <p className="max-w-prose text-fluid-sm text-muted-foreground">
-              Create a team, invite players, approve join requests, and enter tournaments with your
-              squad. Results feed the leaderboard.
+              Create a tournament or league team, manage your roster, approve join requests, and keep
+              your team settings up to date. Results feed the leaderboard and standings.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -389,21 +781,55 @@ export default function TeamsPage() {
           </div>
         </header>
 
+        {notice ? (
+          <div role="status" className="rounded-md border border-[hsl(var(--pos-variance-positive))]/40 bg-[hsl(var(--pos-variance-positive))]/10 px-4 py-3 text-fluid-sm text-foreground">
+            {notice}
+          </div>
+        ) : null}
         {error ? (
           <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">
             {error}
           </div>
         ) : null}
 
+        {/* Kind / approval tabs */}
+        <div role="tablist" aria-label="Team filter" className="flex flex-wrap gap-2">
+          {tabs.map((t) => {
+            const active = t.id === tab;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setTab(t.id);
+                  setSelectedId(null);
+                }}
+                className={[
+                  'inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 text-fluid-sm font-medium transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  active
+                    ? 'border-primary bg-primary/10 text-foreground'
+                    : 'border-border text-muted-foreground hover:bg-secondary hover:text-foreground',
+                ].join(' ')}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
           <section aria-label="Teams list" className="space-y-2">
             {teams.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-fluid-sm text-muted-foreground">
-                No teams yet. Create the first one.
+                No teams in this view. Create the first one.
               </div>
             ) : (
               teams.map((t) => {
                 const isActive = t.id === selected?.id;
+                const tExpiry = expiryLabel(t.expiresAt);
                 return (
                   <button
                     key={t.id}
@@ -416,17 +842,43 @@ export default function TeamsPage() {
                       isActive ? 'border-primary bg-primary/5' : 'border-border/60 hover:bg-secondary/40',
                     ].join(' ')}
                   >
-                    <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/15 text-sm font-semibold text-primary">
-                      {t.tag}
-                    </span>
+                    <TeamAvatar
+                      tag={t.tag}
+                      crestUrl={t.crestUrl}
+                      primaryColor={t.primaryColor}
+                      secondaryColor={t.secondaryColor}
+                    />
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2">
+                      <span className="flex flex-wrap items-center justify-between gap-2">
                         <span className="truncate text-fluid-sm font-semibold text-foreground">{t.name}</span>
-                        <Badge variant={t.status === 'ACTIVE' ? 'success' : 'muted'}>{t.status}</Badge>
+                        <span className="flex items-center gap-1">
+                          <Badge variant={kindBadgeVariant(t.kind)}>{KIND_LABEL[t.kind] ?? t.kind}</Badge>
+                          <Badge variant={approvalBadgeVariant(t.approvalStatus)}>
+                            {APPROVAL_LABEL[t.approvalStatus] ?? t.approvalStatus}
+                          </Badge>
+                        </span>
                       </span>
                       <span className="mt-0.5 block truncate text-fluid-xs text-muted-foreground">
-                        {t.memberCount} member{t.memberCount === 1 ? '' : 's'}
+                        {seatSummary(t.kind, t.memberCount)}
                         {t.creatorUsername ? ` · captain ${t.creatorUsername}` : ''}
+                      </span>
+                      <span className="mt-0.5 flex flex-wrap items-center gap-2 text-fluid-xs">
+                        {t.status !== 'ACTIVE' ? <Badge variant="muted">{t.status}</Badge> : null}
+                        {tExpiry ? (
+                          <span className={isExpired ? 'text-destructive' : 'text-muted-foreground'}>
+                            <Clock className="me-1 inline h-3 w-3" aria-hidden />
+                            {tExpiry}
+                          </span>
+                        ) : null}
+                        {t.savedAt ? (
+                          <span className="text-muted-foreground">
+                            <Save className="me-1 inline h-3 w-3" aria-hidden />
+                            Saved
+                          </span>
+                        ) : null}
+                        {t.league ? (
+                          <span className="text-muted-foreground">League: {t.league.name}</span>
+                        ) : null}
                       </span>
                     </span>
                   </button>
@@ -444,16 +896,33 @@ export default function TeamsPage() {
               <Card className="h-full border-border/60">
                 <CardHeader className="flex-row items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-base font-semibold text-primary">
-                      {detail.tag}
-                    </span>
+                    <TeamAvatar
+                      tag={detail.tag}
+                      crestUrl={detail.crestUrl}
+                      primaryColor={detail.primaryColor}
+                      secondaryColor={detail.secondaryColor}
+                      size="lg"
+                    />
                     <div className="min-w-0">
-                      <CardTitle className="truncate text-fluid-lg">{detail.name}</CardTitle>
+                      <CardTitle className="flex flex-wrap items-center gap-2 text-fluid-lg">
+                        <span className="truncate">{detail.name}</span>
+                        <Badge variant={kindBadgeVariant(detail.kind)}>{KIND_LABEL[detail.kind] ?? detail.kind}</Badge>
+                        <Badge variant={approvalBadgeVariant(detail.approvalStatus)}>
+                          {APPROVAL_LABEL[detail.approvalStatus] ?? detail.approvalStatus}
+                        </Badge>
+                      </CardTitle>
                       <p className="mt-0.5 text-fluid-xs text-muted-foreground">
-                        Captain {detail.creatorUsername ?? '—'} · {detail.memberCount} member{detail.memberCount === 1 ? '' : 's'}
+                        Captain {detail.creatorUsername ?? '—'} · {seatSummary(detail.kind, detail.memberCount)}
+                        {detail.league ? ` · ${detail.league.name}` : ''}
                       </p>
                       {detail.description ? (
                         <p className="mt-1 text-fluid-xs text-muted-foreground">{detail.description}</p>
+                      ) : null}
+                      {expiry ? (
+                        <p className={`mt-1 text-fluid-xs ${isExpired ? 'text-destructive' : 'text-muted-foreground'}`}>
+                          <Clock className="me-1 inline h-3 w-3" aria-hidden />
+                          {expiry}
+                        </p>
                       ) : null}
                     </div>
                   </div>
@@ -461,14 +930,16 @@ export default function TeamsPage() {
                     {canManage ? (
                       <>
                         <Button size="sm" variant="outline" onClick={openEdit} className="min-h-[44px]">
-                          <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+                          <Settings2 className="h-3.5 w-3.5" aria-hidden /> Settings
                         </Button>
-                        <Button size="sm" variant="destructive" onClick={() => void disband()} loading={busy} className="min-h-[44px]">
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden /> Disband
-                        </Button>
+                        {detail.viewer.canDisband ? (
+                          <Button size="sm" variant="destructive" onClick={() => void disband()} loading={busy} className="min-h-[44px]">
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden /> Disband
+                          </Button>
+                        ) : null}
                       </>
                     ) : null}
-                    {isCaptain || isAdminRole(user.role) ? (
+                    {canManage ? (
                       <Button size="sm" variant="outline" onClick={() => setAddOpen(true)} className="min-h-[44px]">
                         <UserPlus className="h-3.5 w-3.5" aria-hidden /> Add player
                       </Button>
@@ -481,42 +952,161 @@ export default function TeamsPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-5">
+                  {/* Approval banner + admin actions */}
+                  {detail.approvalStatus === 'PENDING' ? (
+                    <div className="rounded-xl border border-warning/40 bg-warning/10 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="flex items-center gap-2 text-fluid-sm font-semibold text-foreground">
+                            <ShieldAlert className="h-4 w-4 text-warning" aria-hidden />
+                            Awaiting admin approval
+                          </h3>
+                          <p className="mt-0.5 text-fluid-xs text-muted-foreground">
+                            Tournament entry requires an approved team. An admin will review the squad.
+                          </p>
+                        </div>
+                        {isAdmin ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button size="sm" variant="primary" onClick={() => void approveTeam()} loading={busy} className="min-h-[44px]">
+                              <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Approve
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => setRejectOpen(true)} disabled={busy} className="min-h-[44px]">
+                              <X className="h-3.5 w-3.5" aria-hidden /> Reject
+                            </Button>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {detail.approvalStatus === 'REJECTED' ? (
+                    <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4">
+                      <h3 className="flex items-center gap-2 text-fluid-sm font-semibold text-destructive">
+                        <ShieldAlert className="h-4 w-4" aria-hidden />
+                        Team rejected
+                      </h3>
+                      {rejection ? (
+                        <p className="mt-1 text-fluid-sm text-foreground">Reason: {rejection}</p>
+                      ) : null}
+                      {isAdmin ? (
+                        <div className="mt-3">
+                          <Button size="sm" variant="primary" onClick={() => void approveTeam()} loading={busy} className="min-h-[44px]">
+                            <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Approve anyway
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {/* Save-as-league */}
+                  {canSave ? (
+                    <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="flex items-center gap-2 text-fluid-sm font-semibold text-foreground">
+                            <Save className="h-4 w-4 text-primary" aria-hidden />
+                            Promote to a league team
+                          </h3>
+                          <p className="mt-0.5 text-fluid-xs text-muted-foreground">
+                            Turn this approved tournament team into a persistent league team. This cannot be undone.
+                          </p>
+                        </div>
+                        <Button size="sm" variant="primary" onClick={() => void saveAsLeague()} loading={busy} className="min-h-[44px]">
+                          <Save className="h-3.5 w-3.5" aria-hidden /> Save as league team
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* Roster */}
                   <div>
-                    <h3 className="mb-2 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">Roster</h3>
+                    <h3 className="mb-2 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Roster ({detail.memberCount}/{detail.maxMembers})
+                    </h3>
                     <ul className="divide-y divide-border/60 rounded-md border border-border/60">
-                      {detail.members.map((m) => (
-                        <li key={m.id} className="flex items-center justify-between gap-2 px-3 py-2 text-fluid-sm">
-                          <span className="flex items-center gap-2 text-foreground">
-                            <Users className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-                            {m.username}
-                          </span>
-                          <span className="flex items-center gap-2 text-fluid-xs text-muted-foreground">
-                            {m.role === 'CAPTAIN' ? <Badge variant="default">Captain</Badge> : null}
-                            {canManage || (user && m.playerId === user.id) ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => void removeMember(m.playerId, user?.id === m.playerId)}
-                                className="min-h-[44px]"
-                                aria-label={user?.id === m.playerId ? 'Leave team' : `Remove ${m.username}`}
-                              >
-                                <LogOut className="h-3.5 w-3.5" aria-hidden />
-                                {user?.id === m.playerId ? 'Leave' : 'Remove'}
-                              </Button>
-                            ) : null}
-                          </span>
-                        </li>
-                      ))}
+                      {detail.members.map((m) => {
+                        const isSelf = user?.id === m.playerId;
+                        const isCap = m.role === 'CAPTAIN';
+                        const isVice = m.role === 'VICE_CAPTAIN';
+                        const canSetVice = canManage && !isCap && !isVice;
+                        return (
+                          <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-fluid-sm">
+                            <span className="flex min-w-0 items-center gap-2 text-foreground">
+                              {isCap ? (
+                                <Crown className="h-3.5 w-3.5 text-primary" aria-hidden />
+                              ) : isVice ? (
+                                <Star className="h-3.5 w-3.5 text-primary" aria-hidden />
+                              ) : (
+                                <Users className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                              )}
+                              <span className="truncate">{m.username}</span>
+                              {isCap ? <Badge variant="default">{MEMBER_ROLE_LABEL.CAPTAIN}</Badge> : null}
+                              {isVice ? <Badge variant="default">{MEMBER_ROLE_LABEL.VICE_CAPTAIN}</Badge> : null}
+                            </span>
+                            <span className="flex flex-wrap items-center gap-1">
+                              {canManage && !isCap && !isVice ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => void setViceCaptain(m.playerId)}
+                                  className="min-h-[44px]"
+                                  aria-label={`Make ${m.username} vice-captain`}
+                                >
+                                  <Star className="h-3.5 w-3.5" aria-hidden /> Make vice-captain
+                                </Button>
+                              ) : null}
+                              {canManage && isVice ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => void clearViceCaptain(m.playerId)}
+                                  className="min-h-[44px]"
+                                  aria-label={`Clear vice-captain ${m.username}`}
+                                >
+                                  <Star className="h-3.5 w-3.5" aria-hidden /> Clear vice-captain
+                                </Button>
+                              ) : null}
+                              {canManage && !isCap ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setTransferTargetId(m.playerId);
+                                    setTransferOpen(true);
+                                  }}
+                                  className="min-h-[44px]"
+                                  aria-label={`Transfer captaincy to ${m.username}`}
+                                >
+                                  <Crown className="h-3.5 w-3.5" aria-hidden /> Make captain
+                                </Button>
+                              ) : null}
+                              {canManage || isSelf ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => void removeMember(m.playerId, isSelf)}
+                                  className="min-h-[44px]"
+                                  aria-label={isSelf ? 'Leave team' : `Remove ${m.username}`}
+                                >
+                                  <LogOut className="h-3.5 w-3.5" aria-hidden />
+                                  {isSelf ? 'Leave' : 'Remove'}
+                                </Button>
+                              ) : null}
+                            </span>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
 
+                  {/* Join requests (managers only) */}
                   {canManage ? (
                     <div>
                       <h3 className="mb-2 flex items-center gap-1.5 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
                         <Inbox className="h-3.5 w-3.5" aria-hidden /> Pending join requests ({detail.joinRequests.length})
                       </h3>
                       {detail.joinRequests.length === 0 ? (
-                        <p className="text-fluid-sm text-muted-foreground italic">No pending requests.</p>
+                        <p className="text-fluid-sm italic text-muted-foreground">No pending requests.</p>
                       ) : (
                         <ul className="space-y-2">
                           {detail.joinRequests.map((r) => (
@@ -540,6 +1130,7 @@ export default function TeamsPage() {
                     </div>
                   ) : null}
 
+                  {/* Tournaments */}
                   <div>
                     <h3 className="mb-2 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">Tournaments</h3>
                     {selectedTournaments.length === 0 ? (
@@ -556,6 +1147,12 @@ export default function TeamsPage() {
                               <Badge variant={t.status === 'completed' ? 'muted' : t.status === 'active' ? 'warning' : 'default'}>
                                 {t.status}
                               </Badge>
+                              <Link
+                                href={`/tournaments/${t.id}/bracket`}
+                                className="inline-flex min-h-[44px] items-center text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                Bracket
+                              </Link>
                             </span>
                           </li>
                         ))}
@@ -570,7 +1167,7 @@ export default function TeamsPage() {
                         ) : (
                           <ul className="space-y-1">
                             {tournaments.filter((t) => t.status === 'upcoming').map((t) => {
-                              const entered = t.teamEntries?.some((e) => e.teamId === selected.id);
+                              const entered = t.teamEntries?.some((e) => e.teamId === selected?.id);
                               return (
                                 <li key={t.id} className="flex items-center justify-between gap-2 rounded-md border border-border/60 px-3 py-2">
                                   <span className="min-w-0 flex-1 truncate text-fluid-sm text-foreground">{t.name}</span>
@@ -590,6 +1187,24 @@ export default function TeamsPage() {
                     ) : null}
                   </div>
 
+                  {/* Approval audit log (admin only) */}
+                  {isAdmin && detail.approvalLogs.length > 0 ? (
+                    <details className="rounded-md border border-border/60 bg-background/40 p-3">
+                      <summary className="cursor-pointer text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        Approval history ({detail.approvalLogs.length})
+                      </summary>
+                      <ul className="mt-2 space-y-1 text-fluid-xs text-muted-foreground">
+                        {detail.approvalLogs.map((l) => (
+                          <li key={l.id}>
+                            {new Date(l.createdAt).toLocaleString()} · {l.action}
+                            {l.reason ? ` · ${l.reason}` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
+
+                  {/* QR invite (existing behaviour) */}
                   <div className="rounded-xl border border-border/60 bg-background/50 p-5">
                     <div className="mb-3">
                       <h3 className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">Invite &amp; join</h3>
@@ -610,109 +1225,316 @@ export default function TeamsPage() {
         </div>
       </div>
 
-      {/* Create team modal */}
+      {/* ── Create team modal ─────────────────────────────────────────────── */}
       {createOpen ? (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Create team">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => !busy && setCreateOpen(false)} />
-          <div className="relative w-full max-w-md rounded-xl border border-border bg-background p-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="flex items-center gap-2 text-fluid-lg font-semibold text-foreground">
-                <Plus className="h-5 w-5 text-primary" aria-hidden /> Create team
-              </h2>
-              <button type="button" onClick={() => setCreateOpen(false)} aria-label="Close" className="rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <X className="h-4 w-4" aria-hidden />
-              </button>
+        <Modal title="Create team" onClose={() => !busy && setCreateOpen(false)} icon={<Plus className="h-5 w-5 text-primary" aria-hidden />}>
+          <form onSubmit={createTeam} className="space-y-3">
+            <div>
+              <span className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Team type</span>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                {(['TOURNAMENT', 'LEAGUE'] as const).map((k) => {
+                  const active = newKind === k;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setNewKind(k)}
+                      aria-pressed={active}
+                      className={[
+                        'min-h-[44px] rounded-md border px-3 text-fluid-sm font-medium transition-colors',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        active ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:bg-secondary',
+                      ].join(' ')}
+                    >
+                      {KIND_LABEL[k]}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-1 text-fluid-xs text-muted-foreground">
+                Tournament teams expire after 10 days unless saved. League teams are persistent.
+              </p>
             </div>
-            <form onSubmit={createTeam} className="mt-4 space-y-3">
-              <div>
-                <label htmlFor="team-name" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Team name</label>
-                <Input id="team-name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Estate XI" required className="mt-1 min-h-[44px]" />
-              </div>
-              <div>
-                <label htmlFor="team-tag" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Tag (1–4 chars)</label>
-                <Input id="team-tag" value={newTag} onChange={(e) => setNewTag(e.target.value.toUpperCase().slice(0, 4))} placeholder="EX" required maxLength={4} className="mt-1 min-h-[44px] font-mono" />
-              </div>
-              <div>
-                <label htmlFor="team-desc" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Description (optional)</label>
-                <Input id="team-desc" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Friday knockout crew" className="mt-1 min-h-[44px]" />
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setCreateOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
-                <Button type="submit" variant="primary" size="sm" loading={busy} className="min-h-[44px]">Create team</Button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div>
+              <label htmlFor="team-name" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Team name</label>
+              <Input id="team-name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Estate XI" required className="mt-1 min-h-[44px]" />
+            </div>
+            <div>
+              <label htmlFor="team-tag" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Tag (1–4 chars)</label>
+              <Input id="team-tag" value={newTag} onChange={(e) => setNewTag(e.target.value.toUpperCase().slice(0, 4))} placeholder="EX" required maxLength={4} className="mt-1 min-h-[44px] font-mono" />
+            </div>
+            <div>
+              <label htmlFor="team-desc" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Description (optional)</label>
+              <Input id="team-desc" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Friday knockout crew" className="mt-1 min-h-[44px]" />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setCreateOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" loading={busy} className="min-h-[44px]">Create team</Button>
+            </div>
+          </form>
+        </Modal>
       ) : null}
 
-      {/* Join request modal */}
+      {/* ── Join request modal ────────────────────────────────────────────── */}
       {joinOpen && detail ? (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Request to join">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => !busy && setJoinOpen(false)} />
-          <div className="relative w-full max-w-md rounded-xl border border-border bg-background p-5 shadow-2xl">
-            <h2 className="text-fluid-lg font-semibold text-foreground">Request to join {detail.name}</h2>
-            <form onSubmit={requestJoin} className="mt-4 space-y-3">
-              <div>
-                <label htmlFor="join-msg" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Message (optional)</label>
-                <Input id="join-msg" value={joinMessage} onChange={(e) => setJoinMessage(e.target.value)} placeholder="I play EA FC, want to join" className="mt-1 min-h-[44px]" />
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setJoinOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
-                <Button type="submit" variant="primary" size="sm" loading={busy} className="min-h-[44px]">Send request</Button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <Modal title={`Request to join ${detail.name}`} onClose={() => !busy && setJoinOpen(false)}>
+          <form onSubmit={requestJoin} className="space-y-3">
+            <div>
+              <label htmlFor="join-msg" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Message (optional)</label>
+              <Input id="join-msg" value={joinMessage} onChange={(e) => setJoinMessage(e.target.value)} placeholder="I play EA FC, want to join" className="mt-1 min-h-[44px]" />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setJoinOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" loading={busy} className="min-h-[44px]">Send request</Button>
+            </div>
+          </form>
+        </Modal>
       ) : null}
 
-      {/* Add player modal */}
+      {/* ── Add player modal ──────────────────────────────────────────────── */}
       {addOpen && detail ? (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Add player">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => !busy && setAddOpen(false)} />
-          <div className="relative w-full max-w-md rounded-xl border border-border bg-background p-5 shadow-2xl">
-            <h2 className="text-fluid-lg font-semibold text-foreground">Add player to {detail.name}</h2>
-            <p className="mt-1 text-fluid-xs text-muted-foreground">Enter the player id (uuid). You can find it on the Users page.</p>
-            <form onSubmit={addMember} className="mt-4 space-y-3">
-              <div>
-                <label htmlFor="add-player-id" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Player ID (uuid)</label>
-                <Input id="add-player-id" value={addPlayerId} onChange={(e) => setAddPlayerId(e.target.value)} placeholder="00000000-0000-4000-8000-000000000000" required className="mt-1 min-h-[44px] font-mono" />
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setAddOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
-                <Button type="submit" variant="primary" size="sm" loading={busy} className="min-h-[44px]">Add player</Button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <Modal title={`Add player to ${detail.name}`} onClose={() => !busy && setAddOpen(false)}>
+          <p className="text-fluid-xs text-muted-foreground">Enter the player id (uuid). You can find it on the Users page.</p>
+          <form onSubmit={addMember} className="mt-3 space-y-3">
+            <div>
+              <label htmlFor="add-player-id" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Player ID (uuid)</label>
+              <Input id="add-player-id" value={addPlayerId} onChange={(e) => setAddPlayerId(e.target.value)} placeholder="00000000-0000-4000-8000-000000000000" required className="mt-1 min-h-[44px] font-mono" />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAddOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" loading={busy} className="min-h-[44px]">Add player</Button>
+            </div>
+          </form>
+        </Modal>
       ) : null}
 
-      {/* Edit team modal */}
+      {/* ── Team settings modal ───────────────────────────────────────────── */}
       {editOpen && detail ? (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Edit team">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => !busy && setEditOpen(false)} />
-          <div className="relative w-full max-w-md rounded-xl border border-border bg-background p-5 shadow-2xl">
-            <h2 className="text-fluid-lg font-semibold text-foreground">Edit {detail.name}</h2>
-            <form onSubmit={saveEdit} className="mt-4 space-y-3">
+        <Modal title={`Team settings — ${detail.name}`} onClose={() => !busy && setEditOpen(false)}>
+          <form onSubmit={saveEdit} className="space-y-3">
+            <div>
+              <label htmlFor="edit-name" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Team name</label>
+              <Input id="edit-name" value={editName} onChange={(e) => setEditName(e.target.value)} required className="mt-1 min-h-[44px]" />
+            </div>
+            <div>
+              <label htmlFor="edit-tag" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Tag</label>
+              <Input id="edit-tag" value={editTag} onChange={(e) => setEditTag(e.target.value.toUpperCase().slice(0, 4))} required maxLength={4} className="mt-1 min-h-[44px] font-mono" />
+            </div>
+            <div>
+              <label htmlFor="edit-desc" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Description</label>
+              <Input id="edit-desc" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} className="mt-1 min-h-[44px]" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="edit-name" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Team name</label>
-                <Input id="edit-name" value={editName} onChange={(e) => setEditName(e.target.value)} required className="mt-1 min-h-[44px]" />
+                <label htmlFor="edit-primary" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Primary colour</label>
+                <div className="mt-1 flex items-center gap-2">
+                  <input
+                    id="edit-primary"
+                    type="color"
+                    aria-label="Primary colour picker"
+                    value={/^#[0-9a-fA-F]{6}$/.test(editPrimary) ? editPrimary : '#000000'}
+                    onChange={(e) => setEditPrimary(e.target.value)}
+                    className="h-11 w-12 cursor-pointer rounded-md border border-input bg-background"
+                  />
+                  <Input
+                    value={editPrimary}
+                    onChange={(e) => setEditPrimary(e.target.value)}
+                    placeholder="#1A2B3C"
+                    className="min-h-[44px] font-mono"
+                    aria-label="Primary colour hex"
+                  />
+                </div>
               </div>
               <div>
-                <label htmlFor="edit-tag" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Tag</label>
-                <Input id="edit-tag" value={editTag} onChange={(e) => setEditTag(e.target.value.toUpperCase().slice(0, 4))} required maxLength={4} className="mt-1 min-h-[44px] font-mono" />
+                <label htmlFor="edit-secondary" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Secondary colour</label>
+                <div className="mt-1 flex items-center gap-2">
+                  <input
+                    id="edit-secondary"
+                    type="color"
+                    aria-label="Secondary colour picker"
+                    value={/^#[0-9a-fA-F]{6}$/.test(editSecondary) ? editSecondary : '#ffffff'}
+                    onChange={(e) => setEditSecondary(e.target.value)}
+                    className="h-11 w-12 cursor-pointer rounded-md border border-input bg-background"
+                  />
+                  <Input
+                    value={editSecondary}
+                    onChange={(e) => setEditSecondary(e.target.value)}
+                    placeholder="#F3F4F6"
+                    className="min-h-[44px] font-mono"
+                    aria-label="Secondary colour hex"
+                  />
+                </div>
               </div>
-              <div>
-                <label htmlFor="edit-desc" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Description</label>
-                <Input id="edit-desc" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} className="mt-1 min-h-[44px]" />
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setEditOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
-                <Button type="submit" variant="primary" size="sm" loading={busy} className="min-h-[44px]">Save</Button>
-              </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div>
+              <label htmlFor="edit-crest" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Crest URL (optional)</label>
+              <Input id="edit-crest" value={editCrest} onChange={(e) => setEditCrest(e.target.value)} placeholder="https://…/crest.png" className="mt-1 min-h-[44px]" />
+            </div>
+            <div>
+              <label htmlFor="edit-max" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Max members (2–{settingsCap})
+              </label>
+              <Input
+                id="edit-max"
+                type="number"
+                min={2}
+                max={settingsCap}
+                value={editMaxMembers}
+                onChange={(e) => setEditMaxMembers(e.target.value)}
+                className="mt-1 min-h-[44px] font-mono"
+                required
+              />
+              <p className="mt-1 text-fluid-xs text-muted-foreground">
+                {KIND_LABEL[detail.kind] ?? detail.kind} teams are capped at {settingsCap}. Current members: {detail.memberCount}.
+              </p>
+            </div>
+            {editError ? (
+              <p role="alert" className="text-fluid-sm text-destructive">{editError}</p>
+            ) : null}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setEditOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" loading={busy} className="min-h-[44px]">Save settings</Button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {/* ── Reject team modal ─────────────────────────────────────────────── */}
+      {rejectOpen && selected ? (
+        <Modal title={`Reject ${selected.name}`} onClose={() => !busy && setRejectOpen(false)}>
+          <form onSubmit={rejectTeam} className="space-y-3">
+            <div>
+              <label htmlFor="reject-reason" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Reason (required)</label>
+              <Input
+                id="reject-reason"
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Team name does not meet guidelines"
+                required
+                minLength={2}
+                className="mt-1 min-h-[44px]"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setRejectOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
+              <Button type="submit" variant="destructive" size="sm" loading={busy} disabled={rejectReason.trim().length < 2} className="min-h-[44px]">Reject team</Button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {/* ── Transfer captaincy modal ──────────────────────────────────────── */}
+      {transferOpen && detail ? (
+        <Modal title="Transfer captaincy" onClose={() => !busy && setTransferOpen(false)}>
+          <form onSubmit={transferCaptain} className="space-y-3">
+            <div>
+              <label htmlFor="transfer-target" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">New captain</label>
+              <select
+                id="transfer-target"
+                value={transferTargetId}
+                onChange={(e) => setTransferTargetId(e.target.value)}
+                required
+                className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-fluid-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="">Select a member…</option>
+                {detail.members
+                  .filter((m) => m.role !== 'CAPTAIN')
+                  .map((m) => (
+                    <option key={m.playerId} value={m.playerId}>{m.username}</option>
+                  ))}
+              </select>
+              <p className="mt-1 text-fluid-xs text-muted-foreground">
+                The current captain becomes a regular member. This cannot be undone without transferring back.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setTransferOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" loading={busy} disabled={!transferTargetId} className="min-h-[44px]">Transfer</Button>
+            </div>
+          </form>
+        </Modal>
       ) : null}
     </TenantLayout>
+  );
+}
+
+// ─── Small local components ────────────────────────────────────────────────────
+
+function isCaptainFallback(detail: TeamDetail | null, userId: string | undefined): boolean {
+  if (!detail || !userId) return false;
+  return detail.members.some((m) => m.playerId === userId && m.role === 'CAPTAIN');
+}
+
+function TeamAvatar({
+  tag,
+  crestUrl,
+  primaryColor,
+  secondaryColor,
+  size = 'md',
+}: {
+  tag: string;
+  crestUrl: string | null;
+  primaryColor: string | null;
+  secondaryColor: string | null;
+  size?: 'md' | 'lg';
+}) {
+  const dims = size === 'lg' ? 'h-12 w-12 text-base' : 'h-10 w-10 text-sm';
+  const style: React.CSSProperties = {};
+  if (primaryColor) style.backgroundColor = primaryColor;
+  if (secondaryColor) style.color = secondaryColor;
+
+  return (
+    <span
+      aria-hidden
+      className={`flex ${dims} shrink-0 items-center justify-center overflow-hidden rounded-md bg-primary/15 font-semibold text-primary`}
+      style={primaryColor ? style : undefined}
+    >
+      {crestUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={crestUrl} alt="" className="h-full w-full object-cover" />
+      ) : (
+        tag
+      )}
+    </span>
+  );
+}
+
+function Modal({
+  title,
+  onClose,
+  icon,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  icon?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-md rounded-xl border border-border bg-background p-5 shadow-2xl">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-fluid-lg font-semibold text-foreground">
+            {icon}
+            {title}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+        <div className="mt-4">{children}</div>
+      </div>
+    </div>
   );
 }
