@@ -172,7 +172,7 @@ export class TeamsController {
 
   @Post(':id/join-requests/:requestId/approve')
   @RequireRoles('player', 'attendant', 'admin', 'superadmin')
-  approve(@Param('id') id: string, @Param('requestId') requestId: string, @CurrentUser() user: AuthUser) {
+  approveJoin(@Param('id') id: string, @Param('requestId') requestId: string, @CurrentUser() user: AuthUser) {
     return this.teams.decideRequest({ userId: user.userId, role: user.role }, id, requestId, true);
   }
 
