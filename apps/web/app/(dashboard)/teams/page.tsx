@@ -1116,8 +1116,7 @@ export default function TeamsPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => {
-                          setAddPlayerId(null);
-                          setAddPlayerName(null);
+                          setAddSelected({});
                           setAddQuery('');
                           setAddMatches([]);
                           setAddOpen(true);
