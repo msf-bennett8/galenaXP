@@ -21,6 +21,7 @@ import {
   Settings2,
   Star,
   StarOff,
+  MoreVertical,
   Clock,
 } from 'lucide-react';
 import {
@@ -188,6 +189,8 @@ export default function TeamsPage() {
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  /** Mobile roster action menu: playerId whose ellipsis menu is open. */
+  const [rosterMenuFor, setRosterMenuFor] = useState<string | null>(null);
 
   // Create modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -1310,7 +1313,7 @@ export default function TeamsPage() {
                         return (
                           <li
                             key={m.id}
-                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-fluid-sm"
+                            className="flex items-center justify-between gap-2 px-3 py-2 text-fluid-sm"
                           >
                             <span className="flex min-w-0 items-center gap-2 text-foreground">
                               {isCap ? (
@@ -1328,7 +1331,9 @@ export default function TeamsPage() {
                                 <Badge variant="muted">{MEMBER_ROLE_LABEL.VICE_CAPTAIN}</Badge>
                               ) : null}
                             </span>
-                            <span className="flex flex-wrap items-center gap-1.5">
+
+                            {/* Desktop: inline tinted-outline actions */}
+                            <span className="hidden shrink-0 flex-wrap items-center gap-1.5 md:flex">
                               {canSetVice ? (
                                 <Button
                                   variant="outline"
@@ -1376,6 +1381,79 @@ export default function TeamsPage() {
                                   <LogOut className="h-3.5 w-3.5" aria-hidden />
                                   {isSelf ? 'Leave' : 'Remove'}
                                 </Button>
+                              ) : null}
+                            </span>
+
+                            {/* Mobile: ellipsis for role actions + standalone Trash2 remove */}
+                            <span className="relative flex shrink-0 items-center gap-0.5 md:hidden">
+                              {canSetVice || isVice || (canManage && !isCap) ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setRosterMenuFor((cur) => (cur === m.id ? null : m.id))}
+                                  aria-label={`Role actions for ${m.username}`}
+                                  aria-haspopup="menu"
+                                  aria-expanded={rosterMenuFor === m.id}
+                                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  <MoreVertical className="h-4 w-4" aria-hidden />
+                                </button>
+                              ) : null}
+                              {canManage || isSelf ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void removeMember(m.playerId, isSelf, m.username)}
+                                  aria-label={isSelf ? 'Leave team' : `Remove ${m.username}`}
+                                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  <Trash2 className="h-4 w-4" aria-hidden />
+                                </button>
+                              ) : null}
+                              {rosterMenuFor === m.id ? (
+                                <div
+                                  role="menu"
+                                  className="absolute end-0 top-full z-40 mt-1 min-w-[200px] rounded-md border border-border bg-background py-1 shadow-xl"
+                                >
+                                  {canSetVice ? (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setRosterMenuFor(null);
+                                        void setViceCaptain(m.playerId);
+                                      }}
+                                      className="flex w-full min-h-[44px] items-center gap-2 px-3 text-left text-fluid-sm text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                      <Star className="h-4 w-4 text-primary" aria-hidden /> Make vice-captain
+                                    </button>
+                                  ) : null}
+                                  {canManage && isVice ? (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setRosterMenuFor(null);
+                                        void clearViceCaptain(m.playerId);
+                                      }}
+                                      className="flex w-full min-h-[44px] items-center gap-2 px-3 text-left text-fluid-sm text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                      <StarOff className="h-4 w-4 text-warning" aria-hidden /> Clear vice-captain
+                                    </button>
+                                  ) : null}
+                                  {canManage && !isCap ? (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setRosterMenuFor(null);
+                                        setTransferTargetId(m.playerId);
+                                        setTransferOpen(true);
+                                      }}
+                                      className="flex w-full min-h-[44px] items-center gap-2 px-3 text-left text-fluid-sm text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                      <Crown className="h-4 w-4 text-primary" aria-hidden /> Make captain
+                                    </button>
+                                  ) : null}
+                                </div>
                               ) : null}
                             </span>
                           </li>
