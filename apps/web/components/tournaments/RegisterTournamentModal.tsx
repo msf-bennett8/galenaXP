@@ -295,10 +295,9 @@ export function RegisterTournamentModal({
               <span className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Pick your team
               </span>
-              {eligible.length === 0 ? (
+              {teams.length === 0 ? (
                 <p className="mt-1 text-fluid-sm italic text-muted-foreground">
-                  You don&apos;t have any eligible teams. Teams need to be APPROVED, ACTIVE, TOURNAMENT
-                  kind, and meet the roster minimum.
+                  You don&apos;t have any teams yet. Create a team and have an admin approve it first.
                 </p>
               ) : (
                 <ul className="mt-1 max-h-56 overflow-y-auto rounded-md border border-border bg-background py-1 text-fluid-sm">

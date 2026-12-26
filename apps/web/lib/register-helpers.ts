@@ -69,10 +69,13 @@ export function eligibleTeamsForModal(
   tournament: TournamentRef,
   isOperator: boolean,
 ): EligibleTeam[] {
-  const visible = teams.filter(
-    (t) => t.kind === 'TOURNAMENT' && (isOperator || t.viewerRole === 'CAPTAIN'),
-  );
-  return visible.map((team) => {
+  return teams.map((team) => {
+    // For non-operators, the team must be one they captain. Return it as
+    // ineligible-with-reason rather than dropping it — so the modal can explain
+    // why a team they're a member of can't be picked.
+    if (!isOperator && team.viewerRole !== 'CAPTAIN') {
+      return { team, ok: false, reason: 'Only the team captain can enter it' };
+    }
     const e = teamEligibilityForTournament(team, tournament);
     return e.ok ? { team, ok: true } : { team, ok: false, reason: e.reason };
   });

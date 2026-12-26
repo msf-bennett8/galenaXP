@@ -43,14 +43,16 @@ describe('register-helpers', () => {
       team({ id: 't3', approvalStatus: 'PENDING' }),
       team({ id: 't4', kind: 'LEAGUE' }),
     ];
-    // Captain sees only their captain teams (t1 eligible, t3 ineligible-pending).
+    // Captain sees all their teams; non-captain teams are ineligible with a reason.
     const forCaptain = eligibleTeamsForModal(teams, tournament(), false);
-    expect(forCaptain.map((x) => x.team.id).sort()).toEqual(['t1', 't3']);
+    expect(forCaptain.map((x) => x.team.id).sort()).toEqual(['t1', 't2', 't3', 't4']);
     expect(forCaptain.find((x) => x.team.id === 't1')?.ok).toBe(true);
+    expect(forCaptain.find((x) => x.team.id === 't2')?.ok).toBe(false);
     expect(forCaptain.find((x) => x.team.id === 't3')?.ok).toBe(false);
-    // Operator sees all tournament-kind teams (t1, t2, t3).
+    expect(forCaptain.find((x) => x.team.id === 't4')?.ok).toBe(false);
+    // Operator sees all teams (no captain gate).
     const forOperator = eligibleTeamsForModal(teams, tournament(), true);
-    expect(forOperator.map((x) => x.team.id).sort()).toEqual(['t1', 't2', 't3']);
+    expect(forOperator.map((x) => x.team.id).sort()).toEqual(['t1', 't2', 't3', 't4']);
   });
 
   it('allowedModes gated by entrantType + operator/captain', () => {
