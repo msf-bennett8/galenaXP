@@ -29,6 +29,7 @@ import { CreateTournamentModal } from '@/components/tournaments/CreateTournament
 import { EditTournamentModal, type EditableTournament } from '@/components/tournaments/EditTournamentModal';
 import { TournamentRequestsSection } from '@/components/tournaments/TournamentRequestsSection';
 import { TournamentRegistrationsModal } from '@/components/tournaments/TournamentRegistrationsModal';
+import type { MyTeamRow } from '@/lib/register-helpers';
 
 const LEFT_NAV = [
   { id: 'upcoming', label: 'Upcoming & live' },
@@ -55,17 +56,25 @@ export default function TournamentsPage() {
   const [requestOpen, setRequestOpen] = useState(false);
   const [editing, setEditing] = useState<EditableTournament | null>(null);
   const [registrationsFor, setRegistrationsFor] = useState<TournamentRow | null>(null);
+  const [myTeams, setMyTeams] = useState<MyTeamRow[]>([]);
   const isSignedIn = !!user;
   const isAdmin = isAdminRole(user?.role);
   const canRequest = canRequestRole(user?.role);
+  const isOperator =
+    user?.role === 'attendant' || user?.role === 'admin' || user?.role === 'superadmin';
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const client = createApiClient();
-      const [tournamentsRes, mineTeamsRes] = await Promise.all([
+      // Operators add any approved TOURNAMENT team from the registrations modal;
+      // players can only add their own teams (mine=true → viewerRole present).
+      const teamsQuery = isOperator
+        ? { kind: 'TOURNAMENT' as const, approvalStatus: 'APPROVED' as const }
+        : { mine: true };
+      const [tournamentsRes, teamsRes] = await Promise.all([
         client.GET('/api/v1/tournaments'),
-        client.GET('/api/v1/teams', { params: { query: { mine: true } } }),
+        client.GET('/api/v1/teams', { params: { query: teamsQuery } }),
       ]);
       if (tournamentsRes.data) {
         setTournaments(tournamentsRes.data as unknown as TournamentRow[]);
@@ -73,15 +82,15 @@ export default function TournamentsPage() {
       } else {
         setError('Failed to load tournaments.');
       }
-      if (mineTeamsRes.data) {
-        setMyTeams(mineTeamsRes.data as unknown as Array<{ id: string; name: string; tag: string; status: string; kind: string; approvalStatus: string; memberCount: number; viewerRole?: 'CAPTAIN' | 'VICE_CAPTAIN' | 'MEMBER' | null }>);
+      if (teamsRes.data) {
+        setMyTeams(teamsRes.data as unknown as MyTeamRow[]);
       }
     } catch {
       setError('Failed to load tournaments.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isOperator]);
 
   useEffect(() => { queueMicrotask(() => void load()); }, [load]);
 
@@ -360,8 +369,8 @@ export default function TournamentsPage() {
               }
             : null
         }
-        isOperator={isAdmin || user?.role === 'attendant'}
-        myTeams={[]}
+        isOperator={isOperator}
+        myTeams={myTeams}
         onClose={() => setRegistrationsFor(null)}
         onChanged={load}
       />
