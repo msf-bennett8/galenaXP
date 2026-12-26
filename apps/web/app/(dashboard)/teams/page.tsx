@@ -950,11 +950,19 @@ export default function TeamsPage() {
         params: { path: { id: tournamentId } },
         body: { teamId: selected.id, paidEntryFee: false },
       });
-      // Capture before narrowing — openapi-fetch narrows res.error to never
-      // inside a branch guarded by `if (res.error)`.
       const apiError: unknown = res.error;
+
+      // 409 = already entered (duplicate). Treat as success — refresh so the
+      // UI shows the "Entered" badge, and don't surface an error.
+      const status = (res as { response?: { status?: number } }).response?.status;
+      if (status === 409) {
+        await loadTeams();
+        return;
+      }
+
       if (apiError || !res.data) {
-        setError(pickMessage(apiError) ?? 'Could not enter tournament.');
+        const msg = pickMessage(apiError);
+        setError(msg && msg.length > 0 ? msg : 'Could not enter tournament.');
         return;
       }
       await loadTeams();
