@@ -305,7 +305,7 @@ export default function RegisterTournamentPage() {
                         <Badge variant="success">
                           <CheckCircle2 className="h-3 w-3" aria-hidden /> Registered
                         </Badge>
-                      ) : playerCanEnter(t.entrantType) ? (
+                      ) : !playerCanEnter(t.entrantType) ? null : user?.role === 'player' ? (
                         <Button
                           variant="primary"
                           size="md"
@@ -315,7 +315,11 @@ export default function RegisterTournamentPage() {
                           <Trophy className="h-4 w-4" aria-hidden />
                           Register
                         </Button>
-                      ) : null}
+                      ) : (
+                        <span className="text-fluid-xs text-muted-foreground">
+                          Staff accounts register players at the counter.
+                        </span>
+                      )}
                       {t.entrantType === 'team' ? (
                         <Link
                           href="/teams"

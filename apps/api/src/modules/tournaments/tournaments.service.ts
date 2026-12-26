@@ -104,16 +104,31 @@ export class TournamentsService {
       throw new BadRequestException('This tournament accepts individual players only');
     }
 
-    return prisma.tournamentEntry.upsert({
-      where: { tournamentId_playerId: { tournamentId: input.tournamentId, playerId: input.playerId } },
-      update: { paidEntryFee: input.paidEntryFee },
-      create: {
-        tenantId: PILOT_TENANT_ID,
-        tournamentId: input.tournamentId,
-        playerId: input.playerId,
-        paidEntryFee: input.paidEntryFee ?? false,
-      },
-    });
+    try {
+      return await prisma.tournamentEntry.upsert({
+        where: { tournamentId_playerId: { tournamentId: input.tournamentId, playerId: input.playerId } },
+        update: { paidEntryFee: input.paidEntryFee },
+        create: {
+          tenantId: PILOT_TENANT_ID,
+          tournamentId: input.tournamentId,
+          playerId: input.playerId,
+          paidEntryFee: input.paidEntryFee ?? false,
+        },
+      });
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? (err as { code?: string }).code
+          : undefined;
+      // P2003 = FK violation (playerId / tournamentId doesn't exist). Map to
+      // a clean 400 instead of an unhandled 500.
+      if (code === 'P2003') {
+        throw new BadRequestException(
+          'Player not found — register a player account first (staff accounts cannot enter individually).',
+        );
+      }
+      throw err;
+    }
   }
 
   /**
