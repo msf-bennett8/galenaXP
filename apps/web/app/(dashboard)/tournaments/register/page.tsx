@@ -91,9 +91,14 @@ export default function RegisterTournamentPage() {
     setLoading(true);
     try {
       const client = createApiClient();
-      const [tournamentsRes, mineTeamsRes] = await Promise.all([
+      // Operators add any approved TOURNAMENT team from the register modal;
+      // players can only add their own teams (mine=true → viewerRole present).
+      const teamsQuery = isOperator
+        ? { kind: 'TOURNAMENT' as const, approvalStatus: 'APPROVED' as const }
+        : { mine: true };
+      const [tournamentsRes, teamsRes] = await Promise.all([
         client.GET('/api/v1/tournaments'),
-        client.GET('/api/v1/teams', { params: { query: { mine: true } } }),
+        client.GET('/api/v1/teams', { params: { query: teamsQuery } }),
       ]);
       if (tournamentsRes.data) {
         setTournaments(tournamentsRes.data as Tournament[]);
@@ -101,8 +106,8 @@ export default function RegisterTournamentPage() {
       } else if (tournamentsRes.error) {
         setError('Failed to load tournaments.');
       }
-      if (mineTeamsRes.data) {
-        setMyTeams(mineTeamsRes.data as unknown as MyTeamRow[]);
+      if (teamsRes.data) {
+        setMyTeams(teamsRes.data as unknown as MyTeamRow[]);
       }
     } catch {
       setError('Failed to load tournaments.');
