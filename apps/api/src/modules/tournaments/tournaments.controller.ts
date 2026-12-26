@@ -130,6 +130,13 @@ export class TournamentsController {
     return this.tournaments.complete(id);
   }
 
+  @Delete(':id')
+  @RequireRoles('admin', 'superadmin')
+  @ApiResponse({ status: 200 })
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.tournaments.deleteTournament({ userId: user.userId, role: user.role }, id);
+  }
+
   // ─── Registrations — admin+ remove individual entries / teams ─────────────
 
   @Delete(':id/entries/:playerId')

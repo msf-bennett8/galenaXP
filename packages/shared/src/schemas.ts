@@ -102,6 +102,9 @@ export const recordMatchSchema = z.object({
   player2Id: z.string().uuid(),
   stationId: z.string().uuid(),
   result: matchResultSchema,
+  /** Optional scoreline (0–99). Omit for a result-only record (legacy behaviour). */
+  player1Score: z.number().int().min(0).max(99).optional(),
+  player2Score: z.number().int().min(0).max(99).optional(),
 });
 export type RecordMatchInput = z.infer<typeof recordMatchSchema>;
 

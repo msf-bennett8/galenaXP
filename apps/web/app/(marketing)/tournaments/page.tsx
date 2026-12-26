@@ -94,6 +94,23 @@ export default function TournamentsPage() {
 
   useEffect(() => { queueMicrotask(() => void load()); }, [load]);
 
+  async function deleteTournament(t: TournamentRow) {
+    if (!window.confirm(`Delete "${t.name}"? It will be removed from lists and can no longer accept entries.`)) return;
+    setError(null);
+    try {
+      const client = createApiClient();
+      const res = await client.DELETE('/api/v1/tournaments/{id}', { params: { path: { id: t.id } } });
+      const apiError: unknown = res.error;
+      if (apiError) {
+        setError('Failed to delete the tournament.');
+        return;
+      }
+      await load();
+    } catch {
+      setError('Failed to delete the tournament.');
+    }
+  }
+
   const related = otherPlayersPages('tournaments').map((p) => ({
     href: p.href,
     title: p.title,
@@ -234,6 +251,7 @@ export default function TournamentsPage() {
                         notes: t.notes ?? null,
                       })
                     }
+                    onDelete={() => void deleteTournament(t)}
                     onOpenRegistrations={() => setRegistrationsFor(t)}
                   />
                 </li>

@@ -50,10 +50,21 @@ export class PlayerSearchResponse {
 export class LeaderboardEntryResponse {
   @ApiProperty() id!: string;
   @ApiProperty() username!: string;
+  // Legacy fields — kept for backward compatibility.
   @ApiProperty() wins!: number;
   @ApiProperty() losses!: number;
   @ApiProperty() draws!: number;
   @ApiProperty() total!: number;
+  // Standings fields — industry-standard football-style columns.
+  @ApiProperty() played!: number;
+  @ApiProperty() won!: number;
+  @ApiProperty() lost!: number;
+  @ApiProperty() drawn!: number;
+  @ApiProperty({ nullable: true, type: Number }) goalsFor!: number | null;
+  @ApiProperty({ nullable: true, type: Number }) goalsAgainst!: number | null;
+  @ApiProperty({ nullable: true, type: Number }) goalDifference!: number | null;
+  @ApiProperty() points!: number;
+  @ApiProperty({ type: [String], description: 'Last 5 results, most recent last' }) form!: string[];
 }
 
 export class PlayerResponse {

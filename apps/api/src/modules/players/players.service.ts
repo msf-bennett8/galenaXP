@@ -376,31 +376,104 @@ export class PlayersService {
       select: { id: true, username: true },
     });
 
-    const withStats = await Promise.all(
-      players.map(async (p) => {
-        const [winsAsP1, winsAsP2, lossesAsP1, lossesAsP2, drawsAsP1, drawsAsP2] =
-          await Promise.all([
-            prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p1win', player1Id: p.id } }),
-            prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p2win', player2Id: p.id } }),
-            prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p2win', player1Id: p.id } }),
-            prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p1win', player2Id: p.id } }),
-            prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'draw', player1Id: p.id } }),
-            prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'draw', player2Id: p.id } }),
-          ]);
-        const wins = winsAsP1 + winsAsP2;
-        const losses = lossesAsP1 + lossesAsP2;
-        const draws = drawsAsP1 + drawsAsP2;
-        return { ...p, wins, losses, draws, total: wins + losses + draws };
-      }),
-    );
+    // Fetch every match once, then aggregate per player in JS. One query vs
+    // the old 6 per-player counts — also lets us compute GF/GA/GD + form.
+    const matches = await prisma.match.findMany({
+      where: { tenantId: PILOT_TENANT_ID },
+      orderBy: { playedAt: 'asc' },
+      select: {
+        player1Id: true,
+        player2Id: true,
+        result: true,
+        player1Score: true,
+        player2Score: true,
+        playedAt: true,
+      },
+    });
 
-    return withStats
-      .filter((p) => p.total > 0)
-      .sort((a, b) => {
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        return b.total - a.total;
-      })
-      .slice(0, limit);
+    type Row = {
+      id: string;
+      username: string;
+      wins: number;
+      losses: number;
+      draws: number;
+      total: number;
+      played: number;
+      won: number;
+      lost: number;
+      drawn: number;
+      goalsFor: number | null;
+      goalsAgainst: number | null;
+      goalDifference: number | null;
+      points: number;
+      form: Array<'W' | 'D' | 'L'>;
+    };
+
+    const byId = new Map<string, Row>();
+    for (const p of players) {
+      byId.set(p.id, {
+        id: p.id,
+        username: p.username,
+        wins: 0, losses: 0, draws: 0, total: 0,
+        played: 0, won: 0, lost: 0, drawn: 0,
+        goalsFor: null, goalsAgainst: null, goalDifference: null,
+        points: 0,
+        form: [],
+      });
+    }
+
+    const addGoals = (row: Row, gf: number, ga: number) => {
+      row.goalsFor = (row.goalsFor ?? 0) + gf;
+      row.goalsAgainst = (row.goalsAgainst ?? 0) + ga;
+      row.goalDifference = (row.goalsFor ?? 0) - (row.goalsAgainst ?? 0);
+    };
+
+    const pushForm = (row: Row, r: 'W' | 'D' | 'L') => {
+      row.form.push(r);
+      if (row.form.length > 5) row.form.shift();
+    };
+
+    for (const m of matches) {
+      const p1 = byId.get(m.player1Id);
+      const p2 = byId.get(m.player2Id);
+      const hasScore = m.player1Score != null && m.player2Score != null;
+
+      // Player 1
+      if (p1) {
+        p1.played += 1;
+        p1.total += 1;
+        if (m.result === 'p1win') { p1.won += 1; p1.wins += 1; p1.points += 3; pushForm(p1, 'W'); }
+        else if (m.result === 'p2win') { p1.lost += 1; p1.losses += 1; pushForm(p1, 'L'); }
+        else if (m.result === 'draw') { p1.drawn += 1; p1.draws += 1; p1.points += 1; pushForm(p1, 'D'); }
+        if (hasScore) addGoals(p1, m.player1Score as number, m.player2Score as number);
+      }
+      // Player 2
+      if (p2) {
+        p2.played += 1;
+        p2.total += 1;
+        if (m.result === 'p2win') { p2.won += 1; p2.wins += 1; p2.points += 3; pushForm(p2, 'W'); }
+        else if (m.result === 'p1win') { p2.lost += 1; p2.losses += 1; pushForm(p2, 'L'); }
+        else if (m.result === 'draw') { p2.drawn += 1; p2.draws += 1; p2.points += 1; pushForm(p2, 'D'); }
+        if (hasScore) addGoals(p2, m.player2Score as number, m.player1Score as number);
+      }
+    }
+
+    const rows = Array.from(byId.values()).filter((r) => r.played > 0);
+
+    // Industry-standard standings sort: Pts → GD → GF → wins → name.
+    rows.sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points;
+      const gdA = a.goalDifference ?? -9999;
+      const gdB = b.goalDifference ?? -9999;
+      if (gdB !== gdA) return gdB - gdA;
+      const gfA = a.goalsFor ?? -9999;
+      const gfB = b.goalsFor ?? -9999;
+      if (gfB !== gfA) return gfB - gfA;
+      if (b.won !== a.won) return b.won - a.won;
+      return a.username.localeCompare(b.username);
+    });
+
+    return rows.slice(0, limit);
   }
 
   async recentMatches(playerId: string, limit = 5) {

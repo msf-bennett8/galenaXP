@@ -12,6 +12,8 @@ export class MatchesService {
     player2Id: string;
     stationId: string;
     result: MatchResult;
+    player1Score?: number;
+    player2Score?: number;
   }) {
     if (input.player1Id === input.player2Id) {
       throw new BadRequestException('A player cannot play against themselves');
@@ -33,6 +35,8 @@ export class MatchesService {
         player2Id: input.player2Id,
         stationId: input.stationId,
         result: input.result,
+        player1Score: input.player1Score ?? null,
+        player2Score: input.player2Score ?? null,
       },
       include: {
         player1: { select: { id: true, username: true } },

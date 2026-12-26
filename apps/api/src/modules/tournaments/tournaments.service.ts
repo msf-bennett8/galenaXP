@@ -79,9 +79,26 @@ export class TournamentsService {
     });
   }
 
+  /**
+   * Admin+ soft-deletes a tournament. Hidden from lists/get; entry is refused.
+   * Bracket history + entries are preserved for audit (recoverable via DB if needed).
+   */
+  async deleteTournament(actor: Actor, id: string) {
+    const t = await prisma.tournament.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id, deletedAt: null },
+      select: { id: true },
+    });
+    if (!t) throw new NotFoundException('Tournament not found');
+    await prisma.tournament.update({
+      where: { id },
+      data: { deletedAt: new Date(), status: 'archived' },
+    });
+    return { ok: true };
+  }
+
   async list() {
     return prisma.tournament.findMany({
-      where: { tenantId: PILOT_TENANT_ID },
+      where: { tenantId: PILOT_TENANT_ID, deletedAt: null },
       orderBy: [{ lastActivityAt: 'desc' }, { createdAt: 'desc' }],
       take: 50,
       include: {
@@ -93,7 +110,7 @@ export class TournamentsService {
 
   async get(id: string) {
     const t = await prisma.tournament.findFirst({
-      where: { tenantId: PILOT_TENANT_ID, id },
+      where: { tenantId: PILOT_TENANT_ID, id, deletedAt: null },
       include: {
         entries: { include: { player: { select: { id: true, username: true } } } },
         teamEntries: { include: { team: { select: { id: true, name: true, tag: true } } } },
@@ -104,7 +121,7 @@ export class TournamentsService {
   }
 
   async enter(input: { tournamentId: string; playerId: string; paidEntryFee?: boolean }) {
-    const t = await prisma.tournament.findFirst({ where: { tenantId: PILOT_TENANT_ID, id: input.tournamentId } });
+    const t = await prisma.tournament.findFirst({ where: { tenantId: PILOT_TENANT_ID, id: input.tournamentId, deletedAt: null } });
     if (!t) throw new NotFoundException('Tournament not found');
     if (t.status !== 'upcoming') throw new BadRequestException('Tournament is not open for entry');
     if (t.entrantType === 'team') {
@@ -146,7 +163,7 @@ export class TournamentsService {
    * upcoming. Idempotent on (tournamentId, teamId).
    */
   async enterTeam(actor: Actor, tournamentId: string, teamId: string, paidEntryFee?: boolean) {
-    const t = await prisma.tournament.findFirst({ where: { tenantId: PILOT_TENANT_ID, id: tournamentId } });
+    const t = await prisma.tournament.findFirst({ where: { tenantId: PILOT_TENANT_ID, id: tournamentId, deletedAt: null } });
     if (!t) throw new NotFoundException('Tournament not found');
     if (t.status !== 'upcoming') throw new BadRequestException('Tournament is not open for entry');
     if (t.entrantType === 'player') {
@@ -241,7 +258,7 @@ export class TournamentsService {
    */
   async removePlayerEntry(actor: Actor, tournamentId: string, playerId: string) {
     const t = await prisma.tournament.findFirst({
-      where: { tenantId: PILOT_TENANT_ID, id: tournamentId },
+      where: { tenantId: PILOT_TENANT_ID, id: tournamentId, deletedAt: null },
       select: { id: true },
     });
     if (!t) throw new NotFoundException('Tournament not found');
@@ -433,7 +450,7 @@ export class TournamentsService {
   /** List the bracket with resolved entrant names. */
   async listBracket(tournamentId: string) {
     const t = await prisma.tournament.findFirst({
-      where: { tenantId: PILOT_TENANT_ID, id: tournamentId },
+      where: { tenantId: PILOT_TENANT_ID, id: tournamentId, deletedAt: null },
       select: { id: true, entries: { select: { playerId: true } }, teamEntries: { select: { teamId: true } } },
     });
     if (!t) throw new NotFoundException('Tournament not found');

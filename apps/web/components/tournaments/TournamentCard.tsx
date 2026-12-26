@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronRight, Clock, Pencil } from 'lucide-react';
+import { ChevronRight, Clock, Pencil, Trash2 } from 'lucide-react';
 import { Badge, Button } from '@galena-xp/ui';
 import {
   entrantTypeLabel,
@@ -38,11 +38,13 @@ export function TournamentCard({
   t,
   canEdit,
   onEdit,
+  onDelete,
   onOpenRegistrations,
 }: {
   t: TournamentCardRow;
   canEdit?: boolean;
   onEdit?: () => void;
+  onDelete?: () => void;
   onOpenRegistrations?: () => void;
 }) {
   const players = t._count?.entries ?? 0;
@@ -139,10 +141,25 @@ export function TournamentCard({
         <Link href={`/fixtures?view=tournaments&tournament=${t.id}`} className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           Fixtures <ChevronRight className="h-3 w-3" aria-hidden />
         </Link>
-        {canEdit && onEdit ? (
-          <Button size="sm" variant="outline" onClick={onEdit} className="ms-auto min-h-[44px]">
-            <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
-          </Button>
+        {canEdit && (onEdit || onDelete) ? (
+          <div className="ms-auto flex items-center gap-1">
+            {onDelete ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={onDelete}
+                className="min-h-[44px] text-destructive hover:bg-destructive/10"
+                aria-label={`Delete ${t.name}`}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              </Button>
+            ) : null}
+            {onEdit ? (
+              <Button size="sm" variant="outline" onClick={onEdit} className="min-h-[44px]">
+                <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </article>
