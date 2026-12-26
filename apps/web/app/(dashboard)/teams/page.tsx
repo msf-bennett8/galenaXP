@@ -1325,7 +1325,7 @@ export default function TeamsPage() {
                                 <Badge variant="default">{MEMBER_ROLE_LABEL.CAPTAIN}</Badge>
                               ) : null}
                               {isVice ? (
-                                <Badge variant="outline">{MEMBER_ROLE_LABEL.VICE_CAPTAIN}</Badge>
+                                <Badge variant="muted">{MEMBER_ROLE_LABEL.VICE_CAPTAIN}</Badge>
                               ) : null}
                             </span>
                             <span className="flex shrink-0 items-center gap-0.5">
