@@ -1310,7 +1310,7 @@ export default function TeamsPage() {
                         return (
                           <li
                             key={m.id}
-                            className="flex items-center justify-between gap-2 px-3 py-1.5 text-fluid-sm"
+                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-fluid-sm"
                           >
                             <span className="flex min-w-0 items-center gap-2 text-foreground">
                               {isCap ? (
@@ -1328,53 +1328,54 @@ export default function TeamsPage() {
                                 <Badge variant="muted">{MEMBER_ROLE_LABEL.VICE_CAPTAIN}</Badge>
                               ) : null}
                             </span>
-                            <span className="flex shrink-0 items-center gap-0.5">
+                            <span className="flex flex-wrap items-center gap-1.5">
                               {canSetVice ? (
-                                <button
-                                  type="button"
+                                <Button
+                                  variant="outline"
+                                  size="sm"
                                   onClick={() => void setViceCaptain(m.playerId)}
-                                  title={`Make ${m.username} vice-captain`}
+                                  className="min-h-[44px] border-primary/50 bg-primary/10 text-primary hover:bg-primary/20"
                                   aria-label={`Make ${m.username} vice-captain`}
-                                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
-                                  <Star className="h-4 w-4" aria-hidden />
-                                </button>
+                                  <Star className="h-3.5 w-3.5" aria-hidden /> Make vice-captain
+                                </Button>
                               ) : null}
                               {canManage && isVice ? (
-                                <button
-                                  type="button"
+                                <Button
+                                  variant="outline"
+                                  size="sm"
                                   onClick={() => void clearViceCaptain(m.playerId)}
-                                  title={`Clear vice-captain ${m.username}`}
+                                  className="min-h-[44px] border-warning/50 bg-warning/10 text-warning hover:bg-warning/20"
                                   aria-label={`Clear vice-captain ${m.username}`}
-                                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-warning focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
-                                  <StarOff className="h-4 w-4" aria-hidden />
-                                </button>
+                                  <StarOff className="h-3.5 w-3.5" aria-hidden /> Clear vice-captain
+                                </Button>
                               ) : null}
                               {canManage && !isCap ? (
-                                <button
-                                  type="button"
+                                <Button
+                                  variant="outline"
+                                  size="sm"
                                   onClick={() => {
                                     setTransferTargetId(m.playerId);
                                     setTransferOpen(true);
                                   }}
-                                  title={`Make ${m.username} captain`}
+                                  className="min-h-[44px] border-primary/50 bg-primary/10 text-primary hover:bg-primary/20"
                                   aria-label={`Transfer captaincy to ${m.username}`}
-                                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
-                                  <Crown className="h-4 w-4" aria-hidden />
-                                </button>
+                                  <Crown className="h-3.5 w-3.5" aria-hidden /> Make captain
+                                </Button>
                               ) : null}
                               {canManage || isSelf ? (
-                                <button
-                                  type="button"
+                                <Button
+                                  variant="outline"
+                                  size="sm"
                                   onClick={() => void removeMember(m.playerId, isSelf, m.username)}
-                                  title={isSelf ? 'Leave team' : `Remove ${m.username}`}
+                                  className="min-h-[44px] border-destructive/50 bg-destructive/10 text-destructive hover:bg-destructive/20"
                                   aria-label={isSelf ? 'Leave team' : `Remove ${m.username}`}
-                                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
-                                  <LogOut className="h-4 w-4" aria-hidden />
-                                </button>
+                                  <LogOut className="h-3.5 w-3.5" aria-hidden />
+                                  {isSelf ? 'Leave' : 'Remove'}
+                                </Button>
                               ) : null}
                             </span>
                           </li>
