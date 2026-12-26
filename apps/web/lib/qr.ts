@@ -31,10 +31,10 @@ function isNonEmptyString(v: unknown): v is string {
 }
 
 function toBase64Url(input: string): string {
-  const bytes = new TextEncoder().encode(input);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  // UTF-8 → percent-encoded bytes → base64url. Avoids TextEncoder so this works
+  // in jsdom/Jest (which doesn't polyfill TextEncoder) as well as browsers/Node.
+  const utf8 = unescape(encodeURIComponent(input));
+  return btoa(utf8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 function fromBase64Url(input: string): string | null {
@@ -42,8 +42,7 @@ function fromBase64Url(input: string): string | null {
     const pad = input.length % 4 === 0 ? '' : '='.repeat(4 - (input.length % 4));
     const b64 = input.replace(/-/g, '+').replace(/_/g, '/') + pad;
     const binary = atob(b64);
-    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-    return new TextDecoder().decode(bytes);
+    return decodeURIComponent(escape(binary));
   } catch {
     return null;
   }
