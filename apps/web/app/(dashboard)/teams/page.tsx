@@ -400,6 +400,15 @@ export default function TeamsPage() {
     return tournaments.filter((t) => t.teamEntries?.some((e) => e.teamId === selected.id));
   }, [tournaments, selected]);
 
+  const enteredActiveOrUpcoming = useMemo(
+    () => selectedTournaments.filter((t) => t.status !== 'completed'),
+    [selectedTournaments],
+  );
+  const enteredPast = useMemo(
+    () => selectedTournaments.filter((t) => t.status === 'completed'),
+    [selectedTournaments],
+  );
+
   const detailViewer: TeamViewer | null = detail?.viewer ?? null;
   const canManage = detailViewer?.canManage ?? (isCaptainFallback(detail, user?.id) || isAdmin);
   const isMember = detailViewer?.isMember ?? (!!detail && !!user && detail.members.some((m) => m.playerId === user.id));
@@ -1494,63 +1503,163 @@ export default function TeamsPage() {
                   ) : null}
 
                   {/* Tournaments */}
-                  <div>
-                    <h3 className="mb-2 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">Tournaments</h3>
-                    {selectedTournaments.length === 0 ? (
-                      <p className="text-fluid-sm text-muted-foreground">
-                        Not entered in any tournament yet.{' '}
-                        <Link href="/tournaments" className="text-primary hover:underline">Browse tournaments</Link>.
-                      </p>
-                    ) : (
-                      <ul className="space-y-1">
-                        {selectedTournaments.map((t) => (
-                          <li key={t.id} className="flex items-center justify-between gap-2 rounded-md border border-border/60 px-3 py-2 text-fluid-sm">
-                            <span className="min-w-0 flex-1 truncate text-foreground">{t.name}</span>
-                            <span className="flex items-center gap-2 text-fluid-xs text-muted-foreground">
-                              <Badge variant={t.status === 'completed' ? 'muted' : t.status === 'active' ? 'warning' : 'default'}>
-                                {t.status}
-                              </Badge>
-                              <Link
-                                href={`/tournaments/${t.id}/bracket`}
-                                className="inline-flex min-h-[44px] items-center text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              >
-                                Bracket
-                              </Link>
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                  <div className="space-y-4">
+                    <h3 className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Tournaments
+                    </h3>
 
+                    {/* League */}
+                    {detail.leagueId ? (
+                      <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <h4 className="text-fluid-sm font-semibold text-foreground">
+                              {detail.league?.name ?? 'League competition'}
+                            </h4>
+                            <p className="mt-0.5 text-fluid-xs text-muted-foreground">
+                              This team competes in a persistent league. View upcoming fixtures and standings.
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={`/fixtures?view=leagues&league=${detail.leagueId}&when=upcoming`}
+                              className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              Upcoming fixtures
+                            </Link>
+                            <Link
+                              href="/leaderboard"
+                              className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              Standings
+                            </Link>
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {/* Active & upcoming (entered) */}
+                    <div>
+                      <h4 className="mb-1 text-fluid-xs font-semibold text-muted-foreground">
+                        Active &amp; upcoming
+                      </h4>
+                      {enteredActiveOrUpcoming.length === 0 ? (
+                        <p className="text-fluid-sm text-muted-foreground">
+                          Not entered in any active or upcoming tournament yet.{' '}
+                          <Link href="/tournaments" className="text-primary hover:underline">
+                            Browse tournaments
+                          </Link>
+                          .
+                        </p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {enteredActiveOrUpcoming.map((t) => (
+                            <li
+                              key={t.id}
+                              className="flex items-center justify-between gap-2 rounded-md border border-border/60 px-3 py-2 text-fluid-sm"
+                            >
+                              <span className="min-w-0 flex-1 truncate text-foreground">{t.name}</span>
+                              <span className="flex items-center gap-2 text-fluid-xs text-muted-foreground">
+                                <Badge variant={t.status === 'active' ? 'warning' : 'default'}>
+                                  {t.status}
+                                </Badge>
+                                <Link
+                                  href={`/tournaments/${t.id}/bracket`}
+                                  className="inline-flex min-h-[44px] items-center text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  Bracket
+                                </Link>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    {/* Past / completed (entered) */}
+                    {enteredPast.length > 0 ? (
+                      <details className="rounded-md border border-border/60 bg-background/40 p-3">
+                        <summary className="cursor-pointer text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Past tournaments ({enteredPast.length})
+                        </summary>
+                        <ul className="mt-2 space-y-1">
+                          {enteredPast.map((t) => (
+                            <li
+                              key={t.id}
+                              className="flex items-center justify-between gap-2 rounded-md border border-border/60 px-3 py-2 text-fluid-sm"
+                            >
+                              <span className="min-w-0 flex-1 truncate text-muted-foreground">{t.name}</span>
+                              <span className="flex items-center gap-2 text-fluid-xs text-muted-foreground">
+                                <Badge variant="muted">completed</Badge>
+                                <Link
+                                  href={`/tournaments/${t.id}/bracket`}
+                                  className="inline-flex min-h-[44px] items-center text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  Bracket
+                                </Link>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : null}
+
+                    {/* Enter an upcoming tournament (managers only) */}
                     {canManage ? (
-                      <div className="mt-3">
-                        <h4 className="mb-1 text-fluid-xs font-semibold text-muted-foreground">Enter an upcoming tournament</h4>
+                      <div>
+                        <h4 className="mb-1 text-fluid-xs font-semibold text-muted-foreground">
+                          Enter an upcoming tournament
+                        </h4>
                         {tournaments.filter((t) => t.status === 'upcoming').length === 0 ? (
-                          <p className="text-fluid-xs italic text-muted-foreground">No upcoming tournaments.</p>
+                          <p className="text-fluid-xs italic text-muted-foreground">
+                            No upcoming tournaments.
+                          </p>
                         ) : (
                           <ul className="space-y-1">
-                            {tournaments.filter((t) => t.status === 'upcoming').map((t) => {
-                              const entered = t.teamEntries?.some((e) => e.teamId === selected?.id);
-                              return (
-                                <li key={t.id} className="flex items-center justify-between gap-2 rounded-md border border-border/60 px-3 py-2">
-                                  <span className="min-w-0 flex-1 truncate text-fluid-sm text-foreground">{t.name}</span>
-                                  {entered ? (
-                                    <Badge variant="success">Entered</Badge>
-                                  ) : !teamCanEnter(t.entrantType) ? (
-                                    <Badge variant="muted">Players only</Badge>
-                                  ) : (() => {
-                                    const elig = teamEligibility(detail.memberCount, t.playersPerTeam);
-                                    return elig.ok ? (
-                                      <Button size="sm" variant="outline" onClick={() => void enterTournament(t.id)} loading={busy} className="min-h-[44px]">
-                                        <Swords className="h-3.5 w-3.5" aria-hidden /> Enter
-                                      </Button>
+                            {tournaments
+                              .filter((t) => t.status === 'upcoming')
+                              .map((t) => {
+                                const entered = t.teamEntries?.some(
+                                  (e) => e.teamId === selected?.id,
+                                );
+                                return (
+                                  <li
+                                    key={t.id}
+                                    className="flex items-center justify-between gap-2 rounded-md border border-border/60 px-3 py-2"
+                                  >
+                                    <span className="min-w-0 flex-1 truncate text-fluid-sm text-foreground">
+                                      {t.name}
+                                    </span>
+                                    {entered ? (
+                                      <Badge variant="success">Entered</Badge>
+                                    ) : !teamCanEnter(t.entrantType) ? (
+                                      <Badge variant="muted">Players only</Badge>
                                     ) : (
-                                      <span className="text-fluid-xs text-muted-foreground">{elig.reason}</span>
-                                    );
-                                  })()}
-                                </li>
-                              );
-                            })}
+                                      (() => {
+                                        const elig = teamEligibility(
+                                          detail.memberCount,
+                                          t.playersPerTeam,
+                                        );
+                                        return elig.ok ? (
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => void enterTournament(t.id)}
+                                            loading={busy}
+                                            className="min-h-[44px]"
+                                          >
+                                            <Swords className="h-3.5 w-3.5" aria-hidden /> Enter
+                                          </Button>
+                                        ) : (
+                                          <span className="text-fluid-xs text-muted-foreground">
+                                            {elig.reason}
+                                          </span>
+                                        );
+                                      })()
+                                    )}
+                                  </li>
+                                );
+                              })}
                           </ul>
                         )}
                       </div>

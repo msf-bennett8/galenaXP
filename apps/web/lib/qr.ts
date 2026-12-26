@@ -30,14 +30,63 @@ function isNonEmptyString(v: unknown): v is string {
   return typeof v === 'string' && v.length > 0;
 }
 
+function toBase64Url(input: string): string {
+  const bytes = new TextEncoder().encode(input);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(input: string): string | null {
+  try {
+    const pad = input.length % 4 === 0 ? '' : '='.repeat(4 - (input.length % 4));
+    const b64 = input.replace(/-/g, '+').replace(/_/g, '/') + pad;
+    const binary = atob(b64);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Encodes a QR payload as a clickable same-origin URL so native phone cameras
+ * open the app instead of treating `{...}` as a search query.
+ *
+ * Format: `${origin}/scan?qr=<base64url(JSON)>` (relative when no origin —
+ * e.g. during SSR/tests).
+ */
 export function encodeQrPayload(payload: QrPayload): string {
-  return JSON.stringify(payload);
+  const token = toBase64Url(JSON.stringify(payload));
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+      ? window.location.origin
+      : '';
+  return `${origin}/scan?qr=${token}`;
 }
 
 export function parseQrPayload(text: string): QrPayload | null {
+  const trimmed = text.trim();
+
+  // 1. New URL form: `/scan?qr=<base64url(JSON)>` or full `https://…/scan?qr=…`
+  let candidate = trimmed;
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/')) {
+    try {
+      const url = new URL(trimmed, 'https://placeholder.local');
+      const token = url.searchParams.get('qr');
+      if (token) {
+        const decoded = fromBase64Url(token);
+        if (!decoded) return null;
+        candidate = decoded;
+      }
+    } catch {
+      /* fall through to raw JSON attempt */
+    }
+  }
+
   let raw: unknown;
   try {
-    raw = JSON.parse(text);
+    raw = JSON.parse(candidate);
   } catch {
     return null;
   }
