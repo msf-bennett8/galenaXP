@@ -125,6 +125,9 @@ export class TournamentsService {
     const t = await prisma.tournament.findFirst({ where: { tenantId: PILOT_TENANT_ID, id: tournamentId } });
     if (!t) throw new NotFoundException('Tournament not found');
     if (t.status !== 'upcoming') throw new BadRequestException('Tournament is not open for entry');
+    if (t.entrantType === 'player') {
+      throw new BadRequestException('This tournament accepts individual players only');
+    }
 
     const team = await prisma.team.findFirst({
       where: { tenantId: PILOT_TENANT_ID, id: teamId, status: 'ACTIVE', deletedAt: null },
