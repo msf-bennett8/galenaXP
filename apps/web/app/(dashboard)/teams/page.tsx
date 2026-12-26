@@ -857,8 +857,11 @@ export default function TeamsPage() {
         params: { path: { id: tournamentId } },
         body: { teamId: selected.id, paidEntryFee: false },
       });
-      if (res.error) {
-        setError(pickMessage(res.error) ?? 'Could not enter tournament.');
+      // Capture before narrowing — openapi-fetch narrows res.error to never
+      // inside a branch guarded by `if (res.error)`.
+      const apiError: unknown = res.error;
+      if (apiError || !res.data) {
+        setError(pickMessage(apiError) ?? 'Could not enter tournament.');
         return;
       }
       await loadTeams();

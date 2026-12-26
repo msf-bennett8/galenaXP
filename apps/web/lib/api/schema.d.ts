@@ -2348,14 +2348,14 @@ export interface components {
              * Format: date-time
              * @description Set for a multi-day tournament; null/omit for single-day
              */
-            endDate?: Record<string, never> | null;
+            endDate?: string | null;
             /** @description ISO weekdays 1–7 (empty → single-day) */
             matchDays?: number[];
             entryFee: number;
             /** @description Target/capacity — badge + hint only; not enforced */
-            numberOfTeams?: Record<string, never> | null;
+            numberOfTeams?: number | null;
             /** @description Minimum roster size a team must have to enter */
-            playersPerTeam?: Record<string, never> | null;
+            playersPerTeam?: number | null;
             /**
              * @default both
              * @enum {string}
@@ -2386,7 +2386,7 @@ export interface components {
             /** Format: date-time */
             date?: string;
             /** Format: date-time */
-            endDate?: Record<string, never> | null;
+            endDate?: string | null;
             matchDays?: number[];
             entryFee?: number;
             numberOfTeams?: number | null;
@@ -2484,7 +2484,7 @@ export interface components {
             /** Format: date-time */
             date: string;
             /** Format: date-time */
-            endDate?: Record<string, never> | null;
+            endDate?: string | null;
             matchDays?: number[];
             entryFee: number;
             numberOfTeams?: number | null;
@@ -2499,6 +2499,8 @@ export interface components {
         TournamentRequestResponse: {
             id: string;
             requesterId: string;
+            /** @description Resolved requester username (players first, then staff) */
+            requesterName?: string | null;
             requesterRole: string;
             name: string;
             /** Format: date-time */

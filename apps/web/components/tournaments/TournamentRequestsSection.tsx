@@ -64,7 +64,8 @@ export function TournamentRequestsSection({ onChanged }: { onChanged: () => void
       const res = await client.POST('/api/v1/tournament-requests/{id}/approve', {
         params: { path: { id: r.id } },
       });
-      if (res.error) { setError(pickMessage(res.error) ?? 'Failed to approve.'); return; }
+      const apiError: unknown = res.error;
+      if (apiError || !res.data) { setError(pickMessage(apiError) ?? 'Failed to approve.'); return; }
       await load();
       await onChanged();
     } catch {
@@ -85,7 +86,8 @@ export function TournamentRequestsSection({ onChanged }: { onChanged: () => void
         params: { path: { id: rejecting.id } },
         body: { reason: reason.trim() },
       });
-      if (res.error) { setError(pickMessage(res.error) ?? 'Failed to reject.'); return; }
+      const apiError: unknown = res.error;
+      if (apiError || !res.data) { setError(pickMessage(apiError) ?? 'Failed to reject.'); return; }
       setRejecting(null);
       setReason('');
       await load();

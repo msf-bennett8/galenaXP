@@ -3,14 +3,14 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 export class CreateTournamentBody {
   @ApiProperty() name!: string;
   @ApiProperty({ format: 'date-time' }) date!: string;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true, description: 'Set for a multi-day tournament; null/omit for single-day' })
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true, description: 'Set for a multi-day tournament; null/omit for single-day' })
   endDate?: string | null;
   @ApiPropertyOptional({ type: [Number], description: 'ISO weekdays 1–7 (empty → single-day)' })
   matchDays?: number[];
   @ApiProperty() entryFee!: number;
-  @ApiPropertyOptional({ minimum: 2, maximum: 128, nullable: true, description: 'Target/capacity — badge + hint only; not enforced' })
+  @ApiPropertyOptional({ type: Number, minimum: 2, maximum: 128, nullable: true, description: 'Target/capacity — badge + hint only; not enforced' })
   numberOfTeams?: number | null;
-  @ApiPropertyOptional({ minimum: 1, maximum: 15, nullable: true, description: 'Minimum roster size a team must have to enter' })
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 15, nullable: true, description: 'Minimum roster size a team must have to enter' })
   playersPerTeam?: number | null;
   @ApiPropertyOptional({ enum: ['player', 'team', 'both'], default: 'both' })
   entrantType?: 'player' | 'team' | 'both';
@@ -21,11 +21,11 @@ export class CreateTournamentBody {
 export class UpdateTournamentBody {
   @ApiPropertyOptional() name?: string;
   @ApiPropertyOptional({ format: 'date-time' }) date?: string;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) endDate?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true }) endDate?: string | null;
   @ApiPropertyOptional({ type: [Number] }) matchDays?: number[];
   @ApiPropertyOptional() entryFee?: number;
-  @ApiPropertyOptional({ nullable: true, type: Number }) numberOfTeams?: number | null;
-  @ApiPropertyOptional({ nullable: true, type: Number }) playersPerTeam?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true }) numberOfTeams?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true }) playersPerTeam?: number | null;
   @ApiPropertyOptional({ enum: ['player', 'team', 'both'] }) entrantType?: 'player' | 'team' | 'both';
   @ApiPropertyOptional({ nullable: true, type: String }) notes?: string | null;
   @ApiPropertyOptional({ enum: ['upcoming', 'active', 'completed'] }) status?: string;
@@ -34,11 +34,11 @@ export class UpdateTournamentBody {
 export class CreateTournamentRequestBody {
   @ApiProperty() name!: string;
   @ApiProperty({ format: 'date-time' }) date!: string;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) endDate?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true }) endDate?: string | null;
   @ApiPropertyOptional({ type: [Number] }) matchDays?: number[];
   @ApiProperty() entryFee!: number;
-  @ApiPropertyOptional({ nullable: true, type: Number }) numberOfTeams?: number | null;
-  @ApiPropertyOptional({ nullable: true, type: Number }) playersPerTeam?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true }) numberOfTeams?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true }) playersPerTeam?: number | null;
   @ApiPropertyOptional({ enum: ['player', 'team', 'both'], default: 'both' }) entrantType?: 'player' | 'team' | 'both';
   @ApiPropertyOptional({ nullable: true, type: String }) notes?: string | null;
 }

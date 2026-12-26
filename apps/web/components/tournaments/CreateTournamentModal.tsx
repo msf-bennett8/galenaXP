@@ -93,8 +93,11 @@ export function CreateTournamentModal({
       const res = isRequest
         ? await client.POST('/api/v1/tournament-requests', { body })
         : await client.POST('/api/v1/tournaments', { body });
-      if (res.error || !res.data) {
-        setError(pickMessage(res.error) ?? 'Could not save the tournament.');
+      // Capture the raw error before the guard — openapi-fetch narrows res.error
+      // to `never` in the branch after `if (res.error || !res.data)`.
+      const apiError: unknown = res.error;
+      if (apiError || !res.data) {
+        setError(pickMessage(apiError) ?? 'Could not save the tournament.');
         return;
       }
       reset();

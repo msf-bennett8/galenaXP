@@ -111,8 +111,9 @@ export default function RegisterTournamentPage() {
         params: { path: { id } },
         body: { playerId: user.id, paidEntryFee: false },
       });
-      if (res.error) {
-        setError(pickMessage(res.error) ?? 'Failed to register — try again or ask staff.');
+      const apiError: unknown = res.error;
+      if (apiError || !res.data) {
+        setError(pickMessage(apiError) ?? 'Failed to register — try again or ask staff.');
         return;
       }
       setSuccessId(id);
