@@ -6265,6 +6265,11 @@
           "paidEntryFee": {
             "type": "boolean"
           },
+          "enteredBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Staff user id when entered on behalf; null for captain self-entry"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"

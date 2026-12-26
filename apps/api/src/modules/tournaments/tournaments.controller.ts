@@ -87,7 +87,7 @@ export class TournamentsController {
   }
 
   @Post(':id/enter')
-  @RequireRoles('player', 'admin', 'superadmin')
+  @RequireRoles('player', 'attendant', 'admin', 'superadmin')
   @ApiBody({ type: EnterTournamentBody })
   enter(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthUser) {
     const input = enterSchema.parse(body);

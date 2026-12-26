@@ -2404,6 +2404,8 @@ export interface components {
             teamName: string | null;
             status: string;
             paidEntryFee: boolean;
+            /** @description Staff user id when entered on behalf; null for captain self-entry */
+            enteredBy?: string | null;
             /** Format: date-time */
             createdAt: string;
         };

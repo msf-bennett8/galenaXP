@@ -747,6 +747,9 @@ model TournamentTeamEntry {
   teamId       String
   status       String   @default("confirmed")
   paidEntryFee Boolean  @default(false)
+  /// Set when staff (attendant/admin/superadmin) entered the team on behalf;
+  /// null when the captain entered their own team.
+  enteredBy    String?
   createdAt    DateTime @default(now())
 
   tenant     Tenant     @relation(fields: [tenantId], references: [id])

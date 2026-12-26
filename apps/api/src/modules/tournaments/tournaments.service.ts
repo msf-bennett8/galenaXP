@@ -185,24 +185,32 @@ export class TournamentsService {
       }
     }
 
-    const isAdmin = actor.role === 'admin' || actor.role === 'superadmin';
-    if (!isAdmin) {
+    // Staff (attendant / admin / superadmin) can enter a team on behalf — this
+    // is the counter flow. A regular player must be the team's captain.
+    const isOperator =
+      actor.role === 'attendant' || actor.role === 'admin' || actor.role === 'superadmin';
+    if (!isOperator) {
       const captain = await prisma.teamMember.findFirst({
         where: { tenantId: PILOT_TENANT_ID, teamId, playerId: actor.userId, role: 'CAPTAIN' },
         select: { id: true },
       });
-      if (!captain) throw new ForbiddenException('Only the team captain or an admin can enter a team');
+      if (!captain) throw new ForbiddenException('Only the team captain or staff can enter a team');
     }
 
+    const isOnBehalf = isOperator && !(actor.role === 'player');
     return prisma.tournamentTeamEntry.upsert({
       where: { tournamentId_teamId: { tournamentId, teamId } },
-      update: { paidEntryFee: paidEntryFee ?? false },
+      update: {
+        paidEntryFee: paidEntryFee ?? false,
+        ...(isOnBehalf ? { enteredBy: actor.userId } : {}),
+      },
       create: {
         tenantId: PILOT_TENANT_ID,
         tournamentId,
         teamId,
         status: 'confirmed',
         paidEntryFee: paidEntryFee ?? false,
+        enteredBy: isOnBehalf ? actor.userId : null,
       },
       include: { team: { select: { id: true, name: true, tag: true } } },
     });
