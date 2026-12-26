@@ -239,6 +239,31 @@ export function TournamentRegistrationsModal({
     setPendingTeamChecks((cur) => ({ ...cur, [id]: !cur[id] }));
   }
 
+  // "Select all" / "Deselect all" for the currently-visible (filtered) rows.
+  // Matches the bulk-select behaviour used elsewhere — operates on the
+  // filtered set, not the whole directory.
+  function setVisiblePlayers(next: boolean) {
+    if (!isOperator || busy) return;
+    setPendingPlayerChecks((cur) => {
+      const copy = { ...cur };
+      for (const p of filteredPlayers) copy[p.id] = next;
+      return copy;
+    });
+  }
+
+  function setVisibleTeams(next: boolean) {
+    if (!isOperator || busy) return;
+    setPendingTeamChecks((cur) => {
+      const copy = { ...cur };
+      for (const tm of filteredTeams) {
+        // Only selectable teams — ineligible + uncommitted can't be ticked.
+        if (next && !registeredTeamIds[tm.id] && !tm.ok) continue;
+        copy[tm.id] = next;
+      }
+      return copy;
+    });
+  }
+
   async function applyDiff() {
     if (busy || pendingChanges === 0) return;
     setBusy(true);
@@ -366,11 +391,25 @@ export function TournamentRegistrationsModal({
 
         {effectiveTab === 'players' && showPlayers ? (
           <div className="mt-3">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Players — tick to register
               </h3>
-              {!isOperator ? <Badge variant="muted">View only</Badge> : null}
+              {!isOperator ? (
+                <Badge variant="muted">View only</Badge>
+              ) : filteredPlayers.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const allVisibleTicked = filteredPlayers.every((p) => !!pendingPlayerChecks[p.id]);
+                    setVisiblePlayers(!allVisibleTicked);
+                  }}
+                  disabled={busy}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {filteredPlayers.every((p) => !!pendingPlayerChecks[p.id]) ? 'Deselect all' : 'Select all'}
+                </button>
+              ) : null}
             </div>
             {loading ? (
               <p className="text-fluid-sm text-muted-foreground">Loading players…</p>
@@ -422,11 +461,31 @@ export function TournamentRegistrationsModal({
 
         {effectiveTab === 'teams' && showTeams ? (
           <div className="mt-3">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Teams — tick to register
               </h3>
-              {!isOperator ? <Badge variant="muted">View only</Badge> : null}
+              {!isOperator ? (
+                <Badge variant="muted">View only</Badge>
+              ) : filteredTeams.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    // "Deselect all" when every *selectable* visible team is ticked.
+                    const selectable = filteredTeams.filter((tm) => registeredTeamIds[tm.id] || tm.ok);
+                    const allTicked = selectable.length > 0 && selectable.every((tm) => !!pendingTeamChecks[tm.id]);
+                    setVisibleTeams(!allTicked);
+                  }}
+                  disabled={busy}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {(() => {
+                    const selectable = filteredTeams.filter((tm) => registeredTeamIds[tm.id] || tm.ok);
+                    const allTicked = selectable.length > 0 && selectable.every((tm) => !!pendingTeamChecks[tm.id]);
+                    return allTicked ? 'Deselect all' : 'Select all';
+                  })()}
+                </button>
+              ) : null}
             </div>
             {filteredTeams.length === 0 ? (
               <p className="text-fluid-sm italic text-muted-foreground">
