@@ -7,28 +7,27 @@ import { AdminJwtGuard } from '../iam/admin-jwt.guard';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
 import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
+  CreateTournamentBody,
+  UpdateTournamentBody,
   EnterTournamentBody,
   EnterTournamentTeamBody,
   TournamentTeamEntryResponse,
+  TournamentResponse,
   GenerateBracketBody,
   UpdateBracketMatchBody,
   RecordBracketResultBody,
   BracketResponse,
 } from './tournaments.dto';
 import {
+  createTournamentSchema,
   enterTournamentTeamSchema,
   generateBracketSchema,
   updateBracketMatchSchema,
+  updateTournamentSchema,
 } from '@galena-xp/shared';
 
 const recordBracketResultSchema = z.object({
   winnerId: z.string().uuid(),
-});
-
-const createSchema = z.object({
-  name: z.string().min(1).max(100),
-  date: z.coerce.date(),
-  entryFee: z.number().int().nonnegative(),
 });
 
 const enterSchema = z.object({
@@ -50,8 +49,22 @@ export class TournamentsController {
 
   @Post()
   @RequireRoles('admin', 'superadmin')
+  @ApiBody({ type: CreateTournamentBody })
+  @ApiResponse({ status: 201, type: TournamentResponse })
   create(@Body() body: unknown) {
-    return this.tournaments.create(createSchema.parse(body));
+    return this.tournaments.create(createTournamentSchema.parse(body));
+  }
+
+  @Patch(':id')
+  @RequireRoles('admin', 'superadmin')
+  @ApiBody({ type: UpdateTournamentBody })
+  @ApiResponse({ status: 200, type: TournamentResponse })
+  update(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthUser) {
+    return this.tournaments.update(
+      { userId: user.userId, role: user.role },
+      id,
+      updateTournamentSchema.parse(body),
+    );
   }
 
   @Get()

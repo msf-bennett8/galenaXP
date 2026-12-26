@@ -1,8 +1,11 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
 import type {
+  CreateTournamentInput,
   GenerateBracketInput,
+  RequestTournamentInput,
   UpdateBracketMatchInput,
+  UpdateTournamentInput,
 } from '@galena-xp/shared';
 import { planBracket, roundLabelFor, type BracketEntrant } from './bracket';
 import {
@@ -17,15 +20,51 @@ type Actor = { userId: string; role: string };
 
 @Injectable()
 export class TournamentsService {
-  async create(input: { name: string; date: Date; entryFee: number }) {
+  async create(input: CreateTournamentInput) {
     return prisma.tournament.create({
       data: {
         tenantId: PILOT_TENANT_ID,
         name: input.name,
         date: input.date,
+        endDate: input.endDate ?? null,
+        matchDays: input.matchDays ?? [],
         entryFee: input.entryFee,
+        numberOfTeams: input.numberOfTeams ?? null,
+        playersPerTeam: input.playersPerTeam ?? null,
+        entrantType: input.entrantType ?? 'both',
+        notes: input.notes ?? null,
         bracketJson: { rounds: [] },
         status: 'upcoming',
+      },
+    });
+  }
+
+  /** Admin edits a tournament. The bracket is unaffected — regenerate separately. */
+  async update(actor: Actor, id: string, input: UpdateTournamentInput) {
+    const t = await prisma.tournament.findFirst({ where: { tenantId: PILOT_TENANT_ID, id } });
+    if (!t) throw new NotFoundException('Tournament not found');
+
+    if (input.name !== undefined) {
+      const clash = await prisma.tournament.findFirst({
+        where: { tenantId: PILOT_TENANT_ID, name: input.name, id: { not: id } },
+        select: { id: true },
+      });
+      if (clash) throw new ConflictException('Tournament name already taken');
+    }
+
+    return prisma.tournament.update({
+      where: { id },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.date !== undefined ? { date: input.date } : {}),
+        ...(input.endDate !== undefined ? { endDate: input.endDate } : {}),
+        ...(input.matchDays !== undefined ? { matchDays: input.matchDays } : {}),
+        ...(input.entryFee !== undefined ? { entryFee: input.entryFee } : {}),
+        ...(input.numberOfTeams !== undefined ? { numberOfTeams: input.numberOfTeams } : {}),
+        ...(input.playersPerTeam !== undefined ? { playersPerTeam: input.playersPerTeam } : {}),
+        ...(input.entrantType !== undefined ? { entrantType: input.entrantType } : {}),
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
       },
     });
   }
@@ -58,6 +97,12 @@ export class TournamentsService {
     const t = await prisma.tournament.findFirst({ where: { tenantId: PILOT_TENANT_ID, id: input.tournamentId } });
     if (!t) throw new NotFoundException('Tournament not found');
     if (t.status !== 'upcoming') throw new BadRequestException('Tournament is not open for entry');
+    if (t.entrantType === 'team') {
+      throw new BadRequestException('This tournament accepts teams only');
+    }
+    if (t.entrantType === 'player') {
+      throw new BadRequestException('This tournament accepts individual players only');
+    }
 
     return prisma.tournamentEntry.upsert({
       where: { tournamentId_playerId: { tournamentId: input.tournamentId, playerId: input.playerId } },
@@ -83,9 +128,17 @@ export class TournamentsService {
 
     const team = await prisma.team.findFirst({
       where: { tenantId: PILOT_TENANT_ID, id: teamId, status: 'ACTIVE', deletedAt: null },
-      select: { id: true },
+      select: { id: true, _count: { select: { members: true } } },
     });
     if (!team) throw new NotFoundException('Team not found');
+
+    // Enforce playersPerTeam (minimum only). Fuller squads are allowed — only
+    // playersPerTeam start on the field for formats like 5-a-side.
+    if (t.playersPerTeam && team._count.members < t.playersPerTeam) {
+      throw new BadRequestException(
+        `Team has ${team._count.members} of ${t.playersPerTeam} required players — add a member before entering`,
+      );
+    }
 
     const isAdmin = actor.role === 'admin' || actor.role === 'superadmin';
     if (!isAdmin) {
@@ -476,6 +529,107 @@ export class TournamentsService {
         },
       });
     }
+  }
+
+  // ─── Tournament requests (player/attendant request → admin approve) ───────
+
+  async requestCreate(actor: Actor, input: RequestTournamentInput) {
+    // Players and attendants can request; admin+ creates directly (see create()).
+    if (actor.role !== 'player' && actor.role !== 'attendant') {
+      throw new ForbiddenException('Only players and attendants can request a tournament');
+    }
+    return prisma.tournamentRequest.create({
+      data: {
+        tenantId: PILOT_TENANT_ID,
+        requesterId: actor.userId,
+        requesterRole: actor.role,
+        name: input.name,
+        date: input.date,
+        endDate: input.endDate ?? null,
+        matchDays: input.matchDays ?? [],
+        entryFee: input.entryFee,
+        numberOfTeams: input.numberOfTeams ?? null,
+        playersPerTeam: input.playersPerTeam ?? null,
+        entrantType: input.entrantType ?? 'both',
+        notes: input.notes ?? null,
+      },
+    });
+  }
+
+  async listRequests(actor: Actor) {
+    const isAdmin = actor.role === 'admin' || actor.role === 'superadmin';
+    if (isAdmin) {
+      return prisma.tournamentRequest.findMany({
+        where: { tenantId: PILOT_TENANT_ID },
+        orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+        take: 200,
+      });
+    }
+    // Non-admins see their own requests only.
+    return prisma.tournamentRequest.findMany({
+      where: { tenantId: PILOT_TENANT_ID, requesterId: actor.userId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  async approveRequest(actor: Actor, requestId: string) {
+    const req = await prisma.tournamentRequest.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: requestId },
+    });
+    if (!req) throw new NotFoundException('Tournament request not found');
+    if (req.status !== 'PENDING') {
+      throw new ConflictException(`Request already ${req.status.toLowerCase()}`);
+    }
+
+    const created = await prisma.$transaction(async (tx) => {
+      const t = await tx.tournament.create({
+        data: {
+          tenantId: PILOT_TENANT_ID,
+          name: req.name,
+          date: req.date,
+          endDate: req.endDate,
+          matchDays: req.matchDays,
+          entryFee: req.entryFee,
+          numberOfTeams: req.numberOfTeams,
+          playersPerTeam: req.playersPerTeam,
+          entrantType: req.entrantType,
+          notes: req.notes,
+          bracketJson: { rounds: [] },
+          status: 'upcoming',
+        },
+      });
+      await tx.tournamentRequest.update({
+        where: { id: requestId },
+        data: {
+          status: 'APPROVED',
+          decidedAt: new Date(),
+          decidedBy: actor.userId,
+          tournamentId: t.id,
+        },
+      });
+      return t;
+    });
+    return created;
+  }
+
+  async rejectRequest(actor: Actor, requestId: string, reason: string) {
+    const req = await prisma.tournamentRequest.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: requestId },
+    });
+    if (!req) throw new NotFoundException('Tournament request not found');
+    if (req.status !== 'PENDING') {
+      throw new ConflictException(`Request already ${req.status.toLowerCase()}`);
+    }
+    return prisma.tournamentRequest.update({
+      where: { id: requestId },
+      data: {
+        status: 'REJECTED',
+        decidedAt: new Date(),
+        decidedBy: actor.userId,
+        rejectionReason: reason,
+      },
+    });
   }
 }
 

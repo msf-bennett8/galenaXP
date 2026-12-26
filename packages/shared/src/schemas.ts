@@ -314,6 +314,60 @@ export const updateBracketMatchSchema = z.object({
 });
 export type UpdateBracketMatchInput = z.infer<typeof updateBracketMatchSchema>;
 
+// ─── Tournaments (create / update / request) ────────────────────────────────
+
+export const tournamentEntrantTypeSchema = z.enum(['player', 'team', 'both']);
+export type TournamentEntrantType = z.infer<typeof tournamentEntrantTypeSchema>;
+
+const isoWeekdayArray = z
+  .array(z.number().int().min(1).max(7))
+  .max(7)
+  .optional();
+
+/** Fields shared by create/update/request — the shape of a tournament. */
+const tournamentShape = {
+  name: z.string().min(2).max(100),
+  date: z.coerce.date(),
+  endDate: z.coerce.date().nullable().optional(),
+  matchDays: isoWeekdayArray,
+  entryFee: z.number().int().min(0).max(1_000_000),
+  numberOfTeams: z.number().int().min(2).max(128).nullable().optional(),
+  playersPerTeam: z.number().int().min(1).max(15).nullable().optional(),
+  entrantType: tournamentEntrantTypeSchema.optional().default('both'),
+  notes: z.string().max(1000).nullable().optional(),
+};
+
+/** Admin creates a tournament directly. */
+export const createTournamentSchema = z.object(tournamentShape);
+export type CreateTournamentInput = z.infer<typeof createTournamentSchema>;
+
+/** Admin edits an existing tournament. Partial — any subset of the shape. */
+export const updateTournamentSchema = z
+  .object({
+    name: z.string().min(2).max(100).optional(),
+    date: z.coerce.date().optional(),
+    endDate: z.coerce.date().nullable().optional(),
+    matchDays: isoWeekdayArray,
+    entryFee: z.number().int().min(0).max(1_000_000).optional(),
+    numberOfTeams: z.number().int().min(2).max(128).nullable().optional(),
+    playersPerTeam: z.number().int().min(1).max(15).nullable().optional(),
+    entrantType: tournamentEntrantTypeSchema.optional(),
+    notes: z.string().max(1000).nullable().optional(),
+    status: z.enum(['upcoming', 'active', 'completed']).optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'At least one field is required' });
+export type UpdateTournamentInput = z.infer<typeof updateTournamentSchema>;
+
+/** Player/attendant requests a tournament — same shape as create. */
+export const requestTournamentSchema = z.object(tournamentShape);
+export type RequestTournamentInput = z.infer<typeof requestTournamentSchema>;
+
+/** Admin rejects a request with a reason. */
+export const rejectTournamentRequestSchema = z.object({
+  reason: z.string().min(2).max(300),
+});
+export type RejectTournamentRequestInput = z.infer<typeof rejectTournamentRequestSchema>;
+
 // ─── Lounge status ──────────────────────────────────────────────────────────
 
 export const loungeStateSchema = z.enum(['OPEN', 'CLOSED', 'OPENING_SOON', 'CLOSING_SOON']);

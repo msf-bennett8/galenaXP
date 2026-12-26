@@ -69,6 +69,7 @@ model Tenant {
   issues         Issue[]
   matches        Match[]
   tournaments    Tournament[]
+  tournamentRequests TournamentRequest[]
   notes          Note[]
   hubNotes       HubNote[]
   threads        Thread[]
@@ -377,6 +378,21 @@ model Tournament {
   bracketJson Json
   entryFee    Int      @default(0)
   status      String   @default("upcoming")
+
+  // T1: tournament shape — additive, defaulted/nullable (expand-only).
+  /// Entry mode: player | team | both. Defaults to both so existing rows behave as before.
+  entrantType    String   @default("both")
+  /// Minimum roster size a TEAM must have to enter (team-entrant tournaments only).
+  playersPerTeam Int?
+  /// Target/capacity — badge + hint only; not enforced.
+  numberOfTeams  Int?
+  /// Multi-day tournament window: endDate set → runs across [date, endDate]; null → single-day.
+  endDate        DateTime?
+  /// ISO weekday numbers 1–7 (empty → single-day).
+  matchDays      Int[]    @default([])
+  /// Free-text notes shown on the tournament page.
+  notes          String?
+
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -856,6 +872,40 @@ model TournamentBracketMatch {
   @@index([tenantId, tournamentId, roundIndex])
   @@index([tenantId, status])
   @@map("tournament_bracket_matches")
+}
+
+// ─── Tournament requests (player/attendant request → admin approve) ────────
+
+model TournamentRequest {
+  id             String   @id @default(uuid())
+  tenantId       String   @default("galena-xp-pilot")
+  requesterId    String
+  requesterRole  String
+  name           String
+  date           DateTime
+  endDate        DateTime?
+  matchDays      Int[]    @default([])
+  entryFee       Int      @default(0)
+  numberOfTeams  Int?
+  playersPerTeam Int?
+  /// player | team | both
+  entrantType    String   @default("both")
+  notes          String?
+  /// PENDING | APPROVED | REJECTED
+  status         String   @default("PENDING")
+  decidedAt      DateTime?
+  decidedBy      String?
+  rejectionReason String?
+  /// Set when approved: the created Tournament id.
+  tournamentId   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, requesterId])
+  @@map("tournament_requests")
 }
 
 // ─── Lounge status ──────────────────────────────────────────────────────────

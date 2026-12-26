@@ -1428,9 +1428,26 @@
       "post": {
         "operationId": "TournamentsController_create",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTournamentBody"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -1445,6 +1462,41 @@
       }
     },
     "/api/v1/tournaments/{id}": {
+      "patch": {
+        "operationId": "TournamentsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTournamentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "operationId": "TournamentsController_get",
         "parameters": [
@@ -1753,6 +1805,149 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/tournament-requests": {
+      "post": {
+        "operationId": "TournamentRequestsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTournamentRequestBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentRequestResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tournament-requests"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "TournamentRequestsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TournamentRequestResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tournament-requests"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tournament-requests/{id}/approve": {
+      "post": {
+        "operationId": "TournamentRequestsController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tournament-requests"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tournament-requests/{id}/reject": {
+      "post": {
+        "operationId": "TournamentRequestsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectTournamentRequestBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentRequestResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tournament-requests"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/matches": {
@@ -5864,6 +6059,190 @@
           "paymentMethod"
         ]
       },
+      "CreateTournamentBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "object",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set for a multi-day tournament; null/omit for single-day"
+          },
+          "matchDays": {
+            "description": "ISO weekdays 1–7 (empty → single-day)",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "entryFee": {
+            "type": "number"
+          },
+          "numberOfTeams": {
+            "type": "object",
+            "minimum": 2,
+            "maximum": 128,
+            "nullable": true,
+            "description": "Target/capacity — badge + hint only; not enforced"
+          },
+          "playersPerTeam": {
+            "type": "object",
+            "minimum": 1,
+            "maximum": 15,
+            "nullable": true,
+            "description": "Minimum roster size a team must have to enter"
+          },
+          "entrantType": {
+            "type": "string",
+            "enum": [
+              "player",
+              "team",
+              "both"
+            ],
+            "default": "both"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "date",
+          "entryFee"
+        ]
+      },
+      "TournamentResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "matchDays": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "entryFee": {
+            "type": "number"
+          },
+          "numberOfTeams": {
+            "type": "number",
+            "nullable": true
+          },
+          "playersPerTeam": {
+            "type": "number",
+            "nullable": true
+          },
+          "entrantType": {
+            "type": "string",
+            "enum": [
+              "player",
+              "team",
+              "both"
+            ]
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "date",
+          "endDate",
+          "matchDays",
+          "entryFee",
+          "numberOfTeams",
+          "playersPerTeam",
+          "entrantType",
+          "notes",
+          "status",
+          "createdAt"
+        ]
+      },
+      "UpdateTournamentBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "object",
+            "format": "date-time",
+            "nullable": true
+          },
+          "matchDays": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "entryFee": {
+            "type": "number"
+          },
+          "numberOfTeams": {
+            "type": "number",
+            "nullable": true
+          },
+          "playersPerTeam": {
+            "type": "number",
+            "nullable": true
+          },
+          "entrantType": {
+            "type": "string",
+            "enum": [
+              "player",
+              "team",
+              "both"
+            ]
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "upcoming",
+              "active",
+              "completed"
+            ]
+          }
+        }
+      },
       "TournamentTeamEntryResponse": {
         "type": "object",
         "properties": {
@@ -6147,6 +6526,174 @@
         },
         "required": [
           "winnerId"
+        ]
+      },
+      "CreateTournamentRequestBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "object",
+            "format": "date-time",
+            "nullable": true
+          },
+          "matchDays": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "entryFee": {
+            "type": "number"
+          },
+          "numberOfTeams": {
+            "type": "number",
+            "nullable": true
+          },
+          "playersPerTeam": {
+            "type": "number",
+            "nullable": true
+          },
+          "entrantType": {
+            "type": "string",
+            "enum": [
+              "player",
+              "team",
+              "both"
+            ],
+            "default": "both"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "date",
+          "entryFee"
+        ]
+      },
+      "TournamentRequestResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "requesterId": {
+            "type": "string"
+          },
+          "requesterRole": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "matchDays": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "entryFee": {
+            "type": "number"
+          },
+          "numberOfTeams": {
+            "type": "number",
+            "nullable": true
+          },
+          "playersPerTeam": {
+            "type": "number",
+            "nullable": true
+          },
+          "entrantType": {
+            "type": "string",
+            "enum": [
+              "player",
+              "team",
+              "both"
+            ]
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "decidedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "decidedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "tournamentId": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "requesterId",
+          "requesterRole",
+          "name",
+          "date",
+          "endDate",
+          "matchDays",
+          "entryFee",
+          "numberOfTeams",
+          "playersPerTeam",
+          "entrantType",
+          "notes",
+          "status",
+          "decidedAt",
+          "decidedBy",
+          "rejectionReason",
+          "tournamentId",
+          "createdAt"
+        ]
+      },
+      "RejectTournamentRequestBody": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Date clashes with the weekly league"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "CreateNoteBody": {
@@ -6661,6 +7208,14 @@
             "type": "string",
             "format": "uuid",
             "description": "Captain Player id. Required for staff actors (attendant/admin/superadmin); players omit it (they are the captain)."
+          },
+          "initialMemberIds": {
+            "description": "Additional roster at creation time. Deduped against the captain; every id must be an active Player; capped by the team kind (7 TOURNAMENT / 12 LEAGUE).",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [

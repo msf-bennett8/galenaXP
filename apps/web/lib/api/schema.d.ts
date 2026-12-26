@@ -721,7 +721,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["TournamentsController_update"];
         trace?: never;
     };
     "/api/v1/tournaments/{id}/teams": {
@@ -862,6 +862,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["TournamentsController_recordBracketResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournament-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TournamentRequestsController_list"];
+        put?: never;
+        post: operations["TournamentRequestsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournament-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TournamentRequestsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournament-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TournamentRequestsController_reject"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2292,6 +2340,63 @@ export interface components {
             endTime: string | null;
             paymentMethod: string;
         };
+        CreateTournamentBody: {
+            name: string;
+            /** Format: date-time */
+            date: string;
+            /**
+             * Format: date-time
+             * @description Set for a multi-day tournament; null/omit for single-day
+             */
+            endDate?: Record<string, never> | null;
+            /** @description ISO weekdays 1–7 (empty → single-day) */
+            matchDays?: number[];
+            entryFee: number;
+            /** @description Target/capacity — badge + hint only; not enforced */
+            numberOfTeams?: Record<string, never> | null;
+            /** @description Minimum roster size a team must have to enter */
+            playersPerTeam?: Record<string, never> | null;
+            /**
+             * @default both
+             * @enum {string}
+             */
+            entrantType: "player" | "team" | "both";
+            notes?: string | null;
+        };
+        TournamentResponse: {
+            id: string;
+            name: string;
+            /** Format: date-time */
+            date: string;
+            /** Format: date-time */
+            endDate: string | null;
+            matchDays: number[];
+            entryFee: number;
+            numberOfTeams: number | null;
+            playersPerTeam: number | null;
+            /** @enum {string} */
+            entrantType: "player" | "team" | "both";
+            notes: string | null;
+            status: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        UpdateTournamentBody: {
+            name?: string;
+            /** Format: date-time */
+            date?: string;
+            /** Format: date-time */
+            endDate?: Record<string, never> | null;
+            matchDays?: number[];
+            entryFee?: number;
+            numberOfTeams?: number | null;
+            playersPerTeam?: number | null;
+            /** @enum {string} */
+            entrantType?: "player" | "team" | "both";
+            notes?: string | null;
+            /** @enum {string} */
+            status?: "upcoming" | "active" | "completed";
+        };
         TournamentTeamEntryResponse: {
             id: string;
             tournamentId: string;
@@ -2373,6 +2478,53 @@ export interface components {
              * @description Winner entrant id (must be one of the two entrants)
              */
             winnerId: string;
+        };
+        CreateTournamentRequestBody: {
+            name: string;
+            /** Format: date-time */
+            date: string;
+            /** Format: date-time */
+            endDate?: Record<string, never> | null;
+            matchDays?: number[];
+            entryFee: number;
+            numberOfTeams?: number | null;
+            playersPerTeam?: number | null;
+            /**
+             * @default both
+             * @enum {string}
+             */
+            entrantType: "player" | "team" | "both";
+            notes?: string | null;
+        };
+        TournamentRequestResponse: {
+            id: string;
+            requesterId: string;
+            requesterRole: string;
+            name: string;
+            /** Format: date-time */
+            date: string;
+            /** Format: date-time */
+            endDate: string | null;
+            matchDays: number[];
+            entryFee: number;
+            numberOfTeams: number | null;
+            playersPerTeam: number | null;
+            /** @enum {string} */
+            entrantType: "player" | "team" | "both";
+            notes: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED";
+            /** Format: date-time */
+            decidedAt: string | null;
+            decidedBy: string | null;
+            rejectionReason: string | null;
+            tournamentId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RejectTournamentRequestBody: {
+            /** @example Date clashes with the weekly league */
+            reason: string;
         };
         CreateNoteBody: {
             /** @enum {string} */
@@ -2531,6 +2683,8 @@ export interface components {
              * @description Captain Player id. Required for staff actors (attendant/admin/superadmin); players omit it (they are the captain).
              */
             captainPlayerId?: string;
+            /** @description Additional roster at creation time. Deduped against the captain; every id must be an active Player; capped by the team kind (7 TOURNAMENT / 12 LEAGUE). */
+            initialMemberIds?: string[];
         };
         TeamLeagueRefResponse: {
             id: string;
@@ -3922,13 +4076,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTournamentBody"];
+            };
+        };
         responses: {
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TournamentResponse"];
+                };
             };
         };
     };
@@ -3948,6 +4108,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    TournamentsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTournamentBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentResponse"];
+                };
             };
         };
     };
@@ -4152,6 +4337,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BracketResponse"];
+                };
+            };
+        };
+    };
+    TournamentRequestsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentRequestResponse"][];
+                };
+            };
+        };
+    };
+    TournamentRequestsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTournamentRequestBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentRequestResponse"];
+                };
+            };
+        };
+    };
+    TournamentRequestsController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentResponse"];
+                };
+            };
+        };
+    };
+    TournamentRequestsController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectTournamentRequestBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TournamentRequestResponse"];
                 };
             };
         };
