@@ -226,4 +226,17 @@ describe('TournamentsService — create / update / requests / enterTeam guard', 
     (prisma.tournamentEntry.findFirst as jest.Mock).mockResolvedValueOnce(null);
     await expect(svc.removePlayerEntry(admin, 't1', 'p1')).rejects.toThrow(/not found/i);
   });
+
+    it('enter() touches the tournament lastActivityAt so it floats to the top', async () => {
+    (prisma.tournament.findFirst as jest.Mock).mockResolvedValueOnce({
+      id: 't1', status: 'upcoming', entrantType: 'player', playersPerTeam: null,
+    });
+    (prisma.tournamentEntry.upsert as jest.Mock).mockResolvedValueOnce({ id: 'e1' });
+    (prisma.tournament.update as jest.Mock).mockResolvedValue({});
+    await svc.enter({ tournamentId: 't1', playerId: 'p-1' });
+    expect(prisma.tournament.update).toHaveBeenCalledWith({
+      where: { id: 't1' },
+      data: { lastActivityAt: expect.any(Date) },
+    });
+  });
 });

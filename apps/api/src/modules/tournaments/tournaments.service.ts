@@ -20,6 +20,15 @@ type Actor = { userId: string; role: string };
 
 @Injectable()
 export class TournamentsService {
+  /** Bump the sort key so this tournament floats to the top of the list. */
+  private async touchTournament(id: string) {
+    try {
+      await prisma.tournament.update({ where: { id }, data: { lastActivityAt: new Date() } });
+    } catch {
+      /* ignore — the row was deleted between the write and the touch */
+    }
+  }
+
   async create(input: CreateTournamentInput) {
     return prisma.tournament.create({
       data: {
@@ -55,6 +64,7 @@ export class TournamentsService {
     return prisma.tournament.update({
       where: { id },
       data: {
+        lastActivityAt: new Date(),
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.date !== undefined ? { date: input.date } : {}),
         ...(input.endDate !== undefined ? { endDate: input.endDate } : {}),
@@ -72,7 +82,7 @@ export class TournamentsService {
   async list() {
     return prisma.tournament.findMany({
       where: { tenantId: PILOT_TENANT_ID },
-      orderBy: { date: 'desc' },
+      orderBy: [{ lastActivityAt: 'desc' }, { createdAt: 'desc' }],
       take: 50,
       include: {
         teamEntries: { include: { team: { select: { id: true, name: true, tag: true } } } },
@@ -102,7 +112,7 @@ export class TournamentsService {
     }
 
     try {
-      return await prisma.tournamentEntry.upsert({
+      const entry = await prisma.tournamentEntry.upsert({
         where: { tournamentId_playerId: { tournamentId: input.tournamentId, playerId: input.playerId } },
         update: { paidEntryFee: input.paidEntryFee },
         create: {
@@ -112,6 +122,8 @@ export class TournamentsService {
           paidEntryFee: input.paidEntryFee ?? false,
         },
       });
+      await this.touchTournament(input.tournamentId);
+      return entry;
     } catch (err: unknown) {
       const code =
         err && typeof err === 'object' && 'code' in err
@@ -195,7 +207,7 @@ export class TournamentsService {
     }
 
     const isOnBehalf = isOperator && !(actor.role === 'player');
-    return prisma.tournamentTeamEntry.upsert({
+    const entry = await prisma.tournamentTeamEntry.upsert({
       where: { tournamentId_teamId: { tournamentId, teamId } },
       update: {
         paidEntryFee: paidEntryFee ?? false,
@@ -211,6 +223,8 @@ export class TournamentsService {
       },
       include: { team: { select: { id: true, name: true, tag: true } } },
     });
+    await this.touchTournament(tournamentId);
+    return entry;
   }
 
   async listTeams(tournamentId: string) {
@@ -249,6 +263,7 @@ export class TournamentsService {
     if (!entry) throw new NotFoundException('Player entry not found');
 
     await prisma.tournamentEntry.delete({ where: { id: entry.id } });
+    await this.touchTournament(tournamentId);
     return { ok: true };
   }
 
@@ -280,6 +295,7 @@ export class TournamentsService {
     if (!entry) throw new NotFoundException('Team entry not found');
 
     await prisma.tournamentTeamEntry.delete({ where: { id: entry.id } });
+    await this.touchTournament(tournamentId);
     return { ok: true };
   }
 

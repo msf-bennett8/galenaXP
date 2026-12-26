@@ -1,9 +1,9 @@
 jest.mock('@galena-xp/database', () => ({
   prisma: {
     player: { findFirst: jest.fn(), findMany: jest.fn() },
-    team: { findFirst: jest.fn(), create: jest.fn() },
+    team: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
     teamApprovalLog: { create: jest.fn() },
-    teamMember: { count: jest.fn() },
+    teamMember: { count: jest.fn(), upsert: jest.fn(), findFirst: jest.fn() },
     $transaction: jest.fn(),
   },
 }));

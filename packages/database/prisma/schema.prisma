@@ -393,6 +393,10 @@ model Tournament {
   /// Free-text notes shown on the tournament page.
   notes          String?
 
+  /// Bumped on every activity that should move this tournament to the top of
+  /// the list: create, edit, entry add/remove. Defaults to now() on insert.
+  lastActivityAt DateTime @default(now())
+
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -403,6 +407,7 @@ model Tournament {
 
   @@index([tenantId, date])
   @@index([tenantId, status])
+  @@index([tenantId, lastActivityAt])
   @@map("tournaments")
 }
 
@@ -679,6 +684,11 @@ model Team {
   maxMembers      Int       @default(7)
   homeStationId   String?
 
+  /// Bumped on every activity that should move this team to the top of the
+  /// list: create, edit, approval, save, captaincy/vice changes, member
+  /// add/remove, join requests. Defaults to now() on insert.
+  lastActivityAt DateTime @default(now())
+
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
@@ -699,6 +709,7 @@ model Team {
   @@index([tenantId, kind])
   @@index([tenantId, approvalStatus])
   @@index([tenantId, leagueId])
+  @@index([tenantId, lastActivityAt])
   @@map("teams")
 }
 

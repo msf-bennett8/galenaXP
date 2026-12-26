@@ -142,6 +142,15 @@ export class TeamsService {
 
   // ─── Create ───────────────────────────────────────────────────────────────
 
+  /** Bump the sort key so this team floats to the top of the list. */
+  private async touchTeam(id: string) {
+    try {
+      await prisma.team.update({ where: { id }, data: { lastActivityAt: new Date() } });
+    } catch {
+      /* ignore — the row was deleted between the write and the touch */
+    }
+  }
+
   async create(actor: Actor, input: CreateTeamInput) {
     // Resolve the captain. Players create their own team (captain = self, and
     // they must be an active Player). Staff (attendant/admin/superadmin) must
@@ -293,7 +302,7 @@ export class TeamsService {
               ],
             }),
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ lastActivityAt: 'desc' }, { createdAt: 'desc' }],
       take: 200,
       include: {
         creator: { select: { username: true } },
@@ -426,6 +435,7 @@ export class TeamsService {
     return prisma.team.update({
       where: { id },
       data: {
+        lastActivityAt: new Date(),
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.tag !== undefined ? { tag: input.tag.toUpperCase() } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
@@ -449,7 +459,7 @@ export class TeamsService {
     await this.assertCaptainOrAdmin(actor, id);
     await prisma.team.update({
       where: { id },
-      data: { status: 'DISBANDED', deletedAt: new Date() },
+      data: { status: 'DISBANDED', deletedAt: new Date(), lastActivityAt: new Date() },
     });
     return { ok: true };
   }
@@ -468,7 +478,7 @@ export class TeamsService {
     await prisma.$transaction(async (tx) => {
       await tx.team.update({
         where: { id },
-        data: { approvalStatus: 'APPROVED', approvedAt: new Date(), approvedBy: actor.userId, rejectionReason: null },
+        data: { approvalStatus: 'APPROVED', approvedAt: new Date(), approvedBy: actor.userId, rejectionReason: null, lastActivityAt: new Date() },
       });
       await tx.teamApprovalLog.create({
         data: {
@@ -493,7 +503,7 @@ export class TeamsService {
     await prisma.$transaction(async (tx) => {
       await tx.team.update({
         where: { id },
-        data: { approvalStatus: 'REJECTED', rejectionReason: reason, approvedAt: null, approvedBy: null },
+        data: { approvalStatus: 'REJECTED', rejectionReason: reason, approvedAt: null, approvedBy: null, lastActivityAt: new Date() },
       });
       await tx.teamApprovalLog.create({
         data: {
@@ -574,6 +584,7 @@ export class TeamsService {
           expiresAt: null,
           savedAt: now,
           maxMembers: Math.max(team.maxMembers, this.maxMembersForKind('LEAGUE')),
+          lastActivityAt: new Date(),
           ...(input.leagueId ? { leagueId: input.leagueId } : {}),
         },
       });
@@ -621,7 +632,7 @@ export class TeamsService {
       });
       await tx.team.update({
         where: { id },
-        data: { creatorId: input.playerId },
+        data: { creatorId: input.playerId, lastActivityAt: new Date() },
       });
     });
 
@@ -649,6 +660,10 @@ export class TeamsService {
         where: { id: target.id },
         data: { role: 'VICE_CAPTAIN' },
       });
+      await tx.team.update({
+        where: { id: teamId },
+        data: { lastActivityAt: new Date() },
+      });
     });
     return { ok: true };
   }
@@ -662,6 +677,7 @@ export class TeamsService {
     if (!target) throw new NotFoundException('Target player is not a member of this team');
     if (target.role !== 'VICE_CAPTAIN') return { ok: true };
     await prisma.teamMember.update({ where: { id: target.id }, data: { role: 'MEMBER' } });
+    await this.touchTeam(teamId);
     return { ok: true };
   }
 
@@ -699,7 +715,7 @@ export class TeamsService {
     }
 
     try {
-      return await prisma.teamJoinRequest.create({
+      const req = await prisma.teamJoinRequest.create({
         data: {
           tenantId: PILOT_TENANT_ID,
           teamId,
@@ -707,6 +723,8 @@ export class TeamsService {
           message: input.message ?? null,
         },
       });
+      await this.touchTeam(teamId);
+      return req;
     } catch (err: unknown) {
       const code =
         err && typeof err === 'object' && 'code' in err
@@ -759,12 +777,17 @@ export class TeamsService {
           where: { id: requestId },
           data: { status: 'APPROVED', decidedAt: new Date(), decidedBy: actor.userId },
         });
+        await tx.team.update({
+          where: { id: teamId },
+          data: { lastActivityAt: new Date() },
+        });
       });
     } else {
       await prisma.teamJoinRequest.update({
         where: { id: requestId },
         data: { status: 'REJECTED', decidedAt: new Date(), decidedBy: actor.userId },
       });
+      await this.touchTeam(teamId);
     }
     return { ok: true };
   }
@@ -790,6 +813,7 @@ export class TeamsService {
       update: {},
       create: { tenantId: PILOT_TENANT_ID, teamId, playerId: input.playerId, role: 'MEMBER' },
     });
+    await this.touchTeam(teamId);
     return { ok: true };
   }
 
@@ -820,12 +844,13 @@ export class TeamsService {
       await prisma.$transaction(async (tx) => {
         await tx.teamMember.delete({ where: { id: member.id } });
         await tx.teamMember.update({ where: { id: successor.id }, data: { role: 'CAPTAIN' } });
-        await tx.team.update({ where: { id: teamId }, data: { creatorId: successor.playerId } });
+        await tx.team.update({ where: { id: teamId }, data: { creatorId: successor.playerId, lastActivityAt: new Date() } });
       });
       return { ok: true };
     }
 
     await prisma.teamMember.delete({ where: { id: member.id } });
+    await this.touchTeam(teamId);
     return { ok: true };
   }
 
