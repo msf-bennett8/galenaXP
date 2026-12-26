@@ -99,7 +99,7 @@ export function allowedModes(
   return { individual: canIndividual, team: canTeam };
 }
 
-/** Label for a mode + quick sanity-check message. */
+/** Label for a mode (shown on the Register-as toggle). */
 export function modeLabel(mode: 'individual' | 'team'): string {
-  return mode === 'team' ? 'A team' : 'Myself (individual)';
+  return mode === 'team' ? 'Team' : 'Individual';
 }

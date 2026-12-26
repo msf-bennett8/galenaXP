@@ -14,7 +14,9 @@ jest.mock('@galena-xp/database', () => ({
     },
     team: { findFirst: jest.fn() },
     teamMember: { findFirst: jest.fn(), findMany: jest.fn() },
-    tournamentTeamEntry: { upsert: jest.fn(), findFirst: jest.fn() },
+    tournamentTeamEntry: { upsert: jest.fn(), findFirst: jest.fn(), delete: jest.fn() },
+    tournamentEntry: { upsert: jest.fn(), findFirst: jest.fn(), delete: jest.fn() },
+    tournamentBracketMatch: { findFirst: jest.fn() },
     $transaction: jest.fn(),
   },
 }));
@@ -186,5 +188,42 @@ describe('TournamentsService — create / update / requests / enterTeam guard', 
     (prisma.tournamentTeamEntry.upsert as jest.Mock).mockResolvedValue({ id: 'entry1' });
     await svc.enterTeam(admin, 't1', 'team1');
     expect(prisma.tournamentTeamEntry.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('removePlayerEntry deletes the entry when no bracket exists', async () => {
+    (prisma.tournament.findFirst as jest.Mock).mockResolvedValueOnce({ id: 't1' });
+    (prisma.tournamentBracketMatch.findFirst as jest.Mock).mockResolvedValueOnce(null);
+    (prisma.tournamentEntry.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'e1' });
+    (prisma.tournamentEntry.delete as jest.Mock).mockResolvedValue({});
+    await svc.removePlayerEntry(admin, 't1', 'p1');
+    expect(prisma.tournamentEntry.delete).toHaveBeenCalledWith({ where: { id: 'e1' } });
+  });
+
+  it('removePlayerEntry refuses when a bracket exists (409)', async () => {
+    (prisma.tournament.findFirst as jest.Mock).mockResolvedValueOnce({ id: 't1' });
+    (prisma.tournamentBracketMatch.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'bm1' });
+    await expect(svc.removePlayerEntry(admin, 't1', 'p1')).rejects.toThrow(/regenerate the bracket/i);
+  });
+
+  it('removeTeamEntry deletes the team entry when no bracket exists', async () => {
+    (prisma.tournament.findFirst as jest.Mock).mockResolvedValueOnce({ id: 't1' });
+    (prisma.tournamentBracketMatch.findFirst as jest.Mock).mockResolvedValueOnce(null);
+    (prisma.tournamentTeamEntry.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'te1' });
+    (prisma.tournamentTeamEntry.delete as jest.Mock).mockResolvedValue({});
+    await svc.removeTeamEntry(admin, 't1', 'team1');
+    expect(prisma.tournamentTeamEntry.delete).toHaveBeenCalledWith({ where: { id: 'te1' } });
+  });
+
+  it('removeTeamEntry refuses when a bracket exists (409)', async () => {
+    (prisma.tournament.findFirst as jest.Mock).mockResolvedValueOnce({ id: 't1' });
+    (prisma.tournamentBracketMatch.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'bm1' });
+    await expect(svc.removeTeamEntry(admin, 't1', 'team1')).rejects.toThrow(/regenerate the bracket/i);
+  });
+
+  it('removePlayerEntry 404 when the entry does not exist', async () => {
+    (prisma.tournament.findFirst as jest.Mock).mockResolvedValueOnce({ id: 't1' });
+    (prisma.tournamentBracketMatch.findFirst as jest.Mock).mockResolvedValueOnce(null);
+    (prisma.tournamentEntry.findFirst as jest.Mock).mockResolvedValueOnce(null);
+    await expect(svc.removePlayerEntry(admin, 't1', 'p1')).rejects.toThrow(/not found/i);
   });
 });

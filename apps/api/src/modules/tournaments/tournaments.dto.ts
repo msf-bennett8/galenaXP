@@ -114,6 +114,24 @@ export class TournamentTeamEntryResponse {
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
 
+export class TournamentEntryResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() tournamentId!: string;
+  @ApiProperty() playerId!: string;
+  @ApiProperty({ nullable: true, type: String }) username!: string | null;
+  @ApiProperty() paidEntryFee!: boolean;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+}
+
+/**
+ * Full detail shape returned by GET /tournaments/:id — same fields as
+ * TournamentResponse plus the two entry lists (with resolved names).
+ */
+export class TournamentDetailResponse extends TournamentResponse {
+  @ApiProperty({ type: [TournamentEntryResponse] }) entries!: TournamentEntryResponse[];
+  @ApiProperty({ type: [TournamentTeamEntryResponse] }) teamEntries!: TournamentTeamEntryResponse[];
+}
+
 // ─── Bracket (Phase D) ───────────────────────────────────────────────────────
 
 export class GenerateBracketBody {

@@ -63,7 +63,7 @@ describe('register-helpers', () => {
   });
 
   it('modeLabel', () => {
-    expect(modeLabel('individual')).toBe('Myself (individual)');
-    expect(modeLabel('team')).toBe('A team');
+    expect(modeLabel('individual')).toBe('Individual');
+    expect(modeLabel('team')).toBe('Team');
   });
 });

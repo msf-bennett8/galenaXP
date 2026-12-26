@@ -205,7 +205,7 @@ export function RegisterTournamentModal({
                       ].join(' ')}
                     >
                       {m === 'team' ? <Users className="me-1 inline h-4 w-4" aria-hidden /> : null}
-                      {modeLabel(m)}
+                      {m === 'team' ? 'Team' : 'Individual'}
                     </button>
                   );
                 })}
@@ -357,7 +357,7 @@ export function RegisterTournamentModal({
                   (!modes.individual || (isOperator && !playerPicked))) ||
                 (mode === 'team' && (!modes.team || !teamId))
               }
-              className="min-h-[44px]"
+              className="min-h-[44px] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Register
             </Button>

@@ -224,6 +224,68 @@ export class TournamentsService {
     });
   }
 
+  /**
+   * Admin+ removes an individual player entry from a tournament.
+   * Refused with 409 once a bracket exists (regenerate the bracket first).
+   */
+  async removePlayerEntry(actor: Actor, tournamentId: string, playerId: string) {
+    const t = await prisma.tournament.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: tournamentId },
+      select: { id: true },
+    });
+    if (!t) throw new NotFoundException('Tournament not found');
+
+    const bracket = await prisma.tournamentBracketMatch.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, tournamentId },
+      select: { id: true },
+    });
+    if (bracket) {
+      throw new ConflictException(
+        'Cannot remove an entry after the bracket has been generated — regenerate the bracket first',
+      );
+    }
+
+    const entry = await prisma.tournamentEntry.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, tournamentId, playerId },
+      select: { id: true },
+    });
+    if (!entry) throw new NotFoundException('Player entry not found');
+
+    await prisma.tournamentEntry.delete({ where: { id: entry.id } });
+    return { ok: true };
+  }
+
+  /**
+   * Admin+ removes a team entry from a tournament.
+   * Refused with 409 once a bracket exists (regenerate the bracket first).
+   */
+  async removeTeamEntry(actor: Actor, tournamentId: string, teamId: string) {
+    const t = await prisma.tournament.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: tournamentId },
+      select: { id: true },
+    });
+    if (!t) throw new NotFoundException('Tournament not found');
+
+    const bracket = await prisma.tournamentBracketMatch.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, tournamentId },
+      select: { id: true },
+    });
+    if (bracket) {
+      throw new ConflictException(
+        'Cannot remove an entry after the bracket has been generated — regenerate the bracket first',
+      );
+    }
+
+    const entry = await prisma.tournamentTeamEntry.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, tournamentId, teamId },
+      select: { id: true },
+    });
+    if (!entry) throw new NotFoundException('Team entry not found');
+
+    await prisma.tournamentTeamEntry.delete({ where: { id: entry.id } });
+    return { ok: true };
+  }
+
   async recordResult(input: { tournamentId: string; roundIndex: number; player1Id: string; player2Id: string; winnerId: string }) {
     const t = await prisma.tournament.findFirst({ where: { tenantId: PILOT_TENANT_ID, id: input.tournamentId } });
     if (!t) throw new NotFoundException('Tournament not found');

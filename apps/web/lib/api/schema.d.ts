@@ -804,6 +804,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tournaments/{id}/entries/{playerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["TournamentsController_removePlayerEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{id}/teams/{teamId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["TournamentsController_removeTeamEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tournaments/{id}/bracket/generate": {
         parameters: {
             query?: never;
@@ -2397,6 +2429,15 @@ export interface components {
             /** @enum {string} */
             status?: "upcoming" | "active" | "completed";
         };
+        TournamentEntryResponse: {
+            id: string;
+            tournamentId: string;
+            playerId: string;
+            username: string | null;
+            paidEntryFee: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
         TournamentTeamEntryResponse: {
             id: string;
             tournamentId: string;
@@ -2408,6 +2449,26 @@ export interface components {
             enteredBy?: string | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        TournamentDetailResponse: {
+            id: string;
+            name: string;
+            /** Format: date-time */
+            date: string;
+            /** Format: date-time */
+            endDate: string | null;
+            matchDays: number[];
+            entryFee: number;
+            numberOfTeams: number | null;
+            playersPerTeam: number | null;
+            /** @enum {string} */
+            entrantType: "player" | "team" | "both";
+            notes: string | null;
+            status: string;
+            /** Format: date-time */
+            createdAt: string;
+            entries: components["schemas"]["TournamentEntryResponse"][];
+            teamEntries: components["schemas"]["TournamentTeamEntryResponse"][];
         };
         EnterTournamentBody: {
             /** Format: uuid */
@@ -4121,7 +4182,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TournamentDetailResponse"];
+                };
             };
         };
     };
@@ -4250,6 +4313,46 @@ export interface operations {
         requestBody?: never;
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TournamentsController_removePlayerEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                playerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TournamentsController_removeTeamEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

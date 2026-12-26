@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../iam/current-user.decorator';
 import type { AuthUser } from '../iam/roles';
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import {
   EnterTournamentTeamBody,
   TournamentTeamEntryResponse,
   TournamentResponse,
+  TournamentDetailResponse,
   GenerateBracketBody,
   UpdateBracketMatchBody,
   RecordBracketResultBody,
@@ -75,6 +76,7 @@ export class TournamentsController {
 
   @Get(':id')
   @RequireRoles('player', 'attendant', 'admin', 'superadmin')
+  @ApiResponse({ status: 200, type: TournamentDetailResponse })
   get(@Param('id') id: string) {
     return this.tournaments.get(id);
   }
@@ -126,6 +128,38 @@ export class TournamentsController {
   @RequireRoles('admin', 'superadmin')
   complete(@Param('id') id: string) {
     return this.tournaments.complete(id);
+  }
+
+  // ─── Registrations — admin+ remove individual entries / teams ─────────────
+
+  @Delete(':id/entries/:playerId')
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiResponse({ status: 200 })
+  removePlayerEntry(
+    @Param('id') id: string,
+    @Param('playerId') playerId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.tournaments.removePlayerEntry(
+      { userId: user.userId, role: user.role },
+      id,
+      playerId,
+    );
+  }
+
+  @Delete(':id/teams/:teamId')
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiResponse({ status: 200 })
+  removeTeamEntry(
+    @Param('id') id: string,
+    @Param('teamId') teamId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.tournaments.removeTeamEntry(
+      { userId: user.userId, role: user.role },
+      id,
+      teamId,
+    );
   }
 
   // ─── Bracket (Phase D) ────────────────────────────────────────────────────

@@ -1511,7 +1511,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TournamentDetailResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1648,6 +1655,62 @@
         ],
         "responses": {
           "201": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/tournaments/{id}/entries/{playerId}": {
+      "delete": {
+        "operationId": "TournamentsController_removePlayerEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "playerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/tournaments/{id}/teams/{teamId}": {
+      "delete": {
+        "operationId": "TournamentsController_removeTeamEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
             "description": ""
           }
         }
@@ -6243,6 +6306,39 @@
           }
         }
       },
+      "TournamentEntryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tournamentId": {
+            "type": "string"
+          },
+          "playerId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string",
+            "nullable": true
+          },
+          "paidEntryFee": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tournamentId",
+          "playerId",
+          "username",
+          "paidEntryFee",
+          "createdAt"
+        ]
+      },
       "TournamentTeamEntryResponse": {
         "type": "object",
         "properties": {
@@ -6283,6 +6379,90 @@
           "status",
           "paidEntryFee",
           "createdAt"
+        ]
+      },
+      "TournamentDetailResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "matchDays": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "entryFee": {
+            "type": "number"
+          },
+          "numberOfTeams": {
+            "type": "number",
+            "nullable": true
+          },
+          "playersPerTeam": {
+            "type": "number",
+            "nullable": true
+          },
+          "entrantType": {
+            "type": "string",
+            "enum": [
+              "player",
+              "team",
+              "both"
+            ]
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TournamentEntryResponse"
+            }
+          },
+          "teamEntries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TournamentTeamEntryResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "date",
+          "endDate",
+          "matchDays",
+          "entryFee",
+          "numberOfTeams",
+          "playersPerTeam",
+          "entrantType",
+          "notes",
+          "status",
+          "createdAt",
+          "entries",
+          "teamEntries"
         ]
       },
       "EnterTournamentBody": {
