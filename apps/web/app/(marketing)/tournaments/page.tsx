@@ -26,6 +26,7 @@ import {
   type TournamentCardRow,
 } from '@/components/tournaments/TournamentCard';
 import { CreateTournamentModal } from '@/components/tournaments/CreateTournamentModal';
+import { ConfirmModal } from '@/components/ConfirmModal';
 import { EditTournamentModal, type EditableTournament } from '@/components/tournaments/EditTournamentModal';
 import { TournamentRequestsSection } from '@/components/tournaments/TournamentRequestsSection';
 import { TournamentRegistrationsModal } from '@/components/tournaments/TournamentRegistrationsModal';
@@ -56,6 +57,10 @@ export default function TournamentsPage() {
   const [requestOpen, setRequestOpen] = useState(false);
   const [editing, setEditing] = useState<EditableTournament | null>(null);
   const [registrationsFor, setRegistrationsFor] = useState<TournamentRow | null>(null);
+  /** Tournament pending delete confirmation — non-null opens the ConfirmModal. */
+  const [deleting, setDeleting] = useState<TournamentRow | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [myTeams, setMyTeams] = useState<MyTeamRow[]>([]);
   const isSignedIn = !!user;
   const isAdmin = isAdminRole(user?.role);
@@ -94,21 +99,40 @@ export default function TournamentsPage() {
 
   useEffect(() => { queueMicrotask(() => void load()); }, [load]);
 
-  async function deleteTournament(t: TournamentRow) {
-    if (!window.confirm(`Delete "${t.name}"? It will be removed from lists and can no longer accept entries.`)) return;
-    setError(null);
+  /** Runs the DELETE for the tournament currently held in `deleting`. */
+  async function confirmDelete() {
+    if (!deleting || deleteBusy) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
     try {
       const client = createApiClient();
-      const res = await client.DELETE('/api/v1/tournaments/{id}', { params: { path: { id: t.id } } });
-      const apiError: unknown = res.error;
-      if (apiError) {
-        setError('Failed to delete the tournament.');
+      const res = await client.DELETE('/api/v1/tournaments/{id}', {
+        params: { path: { id: deleting.id } },
+      });
+      if (res.error) {
+        setDeleteError('Failed to delete the tournament. Please try again.');
         return;
       }
+      setDeleting(null);
       await load();
     } catch {
-      setError('Failed to delete the tournament.');
+      setDeleteError('Failed to delete the tournament. Please try again.');
+    } finally {
+      setDeleteBusy(false);
     }
+  }
+
+  /** Opens the confirm modal (replaces the old window.confirm). */
+  function requestDelete(t: TournamentRow) {
+    setDeleteError(null);
+    setDeleting(t);
+  }
+
+  /** Closes the confirm modal unless a delete is in flight. */
+  function closeDelete() {
+    if (deleteBusy) return;
+    setDeleting(null);
+    setDeleteError(null);
   }
 
   const related = otherPlayersPages('tournaments').map((p) => ({
@@ -251,7 +275,7 @@ export default function TournamentsPage() {
                         notes: t.notes ?? null,
                       })
                     }
-                    onDelete={() => void deleteTournament(t)}
+                    onDelete={() => requestDelete(t)}
                     onOpenRegistrations={() => setRegistrationsFor(t)}
                   />
                 </li>
