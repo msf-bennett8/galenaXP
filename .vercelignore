@@ -8,3 +8,5 @@ promptfiles
 **/.next
 **/node_modules
 **/.turbo
+.env
+**/.env
