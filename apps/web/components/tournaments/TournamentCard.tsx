@@ -38,10 +38,12 @@ export function TournamentCard({
   t,
   canEdit,
   onEdit,
+  onOpenRegistrations,
 }: {
   t: TournamentCardRow;
   canEdit?: boolean;
   onEdit?: () => void;
+  onOpenRegistrations?: () => void;
 }) {
   const players = t._count?.entries ?? 0;
   const teams = t._count?.teamEntries ?? t.teamEntries?.length ?? 0;
@@ -76,10 +78,16 @@ export function TournamentCard({
       </p>
 
       {cap ? (
-        <p className="mt-2 flex flex-wrap items-center gap-2 text-fluid-xs">
-          <span className="text-muted-foreground">{cap}</span>
+        <button
+          type="button"
+          onClick={onOpenRegistrations}
+          disabled={!onOpenRegistrations}
+          className="mt-2 flex w-full flex-wrap items-center gap-2 rounded-md px-2 py-1 text-left text-fluid-xs transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
+          aria-label="View registrations"
+        >
+          <span className="text-muted-foreground underline decoration-dotted underline-offset-2">{cap}</span>
           {targetReached ? <Badge variant="warning">Target reached</Badge> : null}
-        </p>
+        </button>
       ) : null}
 
       {t.notes ? (
@@ -89,7 +97,14 @@ export function TournamentCard({
       ) : null}
 
       <div className="mt-4">
-        <p className="mb-1 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">Teams entered</p>
+        <button
+          type="button"
+          onClick={onOpenRegistrations}
+          disabled={!onOpenRegistrations}
+          className="mb-1 w-full text-left text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:text-muted-foreground"
+        >
+          Teams entered {onOpenRegistrations ? '→' : ''}
+        </button>
         {t.teamEntries && t.teamEntries.length > 0 ? (
           <ul className="space-y-1">
             {t.teamEntries.map((e) => (
@@ -100,7 +115,14 @@ export function TournamentCard({
             ))}
           </ul>
         ) : (
-          <p className="text-fluid-xs italic text-muted-foreground">No teams entered yet — be the first.</p>
+          <button
+            type="button"
+            onClick={onOpenRegistrations}
+            disabled={!onOpenRegistrations}
+            className="w-full text-left text-fluid-xs italic text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:text-muted-foreground"
+          >
+            No teams entered yet — be the first.
+          </button>
         )}
       </div>
 

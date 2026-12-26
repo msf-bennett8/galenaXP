@@ -28,6 +28,7 @@ import {
 import { CreateTournamentModal } from '@/components/tournaments/CreateTournamentModal';
 import { EditTournamentModal, type EditableTournament } from '@/components/tournaments/EditTournamentModal';
 import { TournamentRequestsSection } from '@/components/tournaments/TournamentRequestsSection';
+import { TournamentRegistrationsModal } from '@/components/tournaments/TournamentRegistrationsModal';
 
 const LEFT_NAV = [
   { id: 'upcoming', label: 'Upcoming & live' },
@@ -53,6 +54,7 @@ export default function TournamentsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [requestOpen, setRequestOpen] = useState(false);
   const [editing, setEditing] = useState<EditableTournament | null>(null);
+  const [registrationsFor, setRegistrationsFor] = useState<TournamentRow | null>(null);
   const isSignedIn = !!user;
   const isAdmin = isAdminRole(user?.role);
   const canRequest = canRequestRole(user?.role);
@@ -61,12 +63,18 @@ export default function TournamentsPage() {
     setLoading(true);
     try {
       const client = createApiClient();
-      const res = await client.GET('/api/v1/tournaments');
-      if (res.data) {
-        setTournaments(res.data as unknown as TournamentRow[]);
+      const [tournamentsRes, mineTeamsRes] = await Promise.all([
+        client.GET('/api/v1/tournaments'),
+        client.GET('/api/v1/teams', { params: { query: { mine: true } } }),
+      ]);
+      if (tournamentsRes.data) {
+        setTournaments(tournamentsRes.data as unknown as TournamentRow[]);
         setError(null);
       } else {
         setError('Failed to load tournaments.');
+      }
+      if (mineTeamsRes.data) {
+        setMyTeams(mineTeamsRes.data as unknown as Array<{ id: string; name: string; tag: string; status: string; kind: string; approvalStatus: string; memberCount: number; viewerRole?: 'CAPTAIN' | 'VICE_CAPTAIN' | 'MEMBER' | null }>);
       }
     } catch {
       setError('Failed to load tournaments.');
@@ -217,6 +225,7 @@ export default function TournamentsPage() {
                         notes: t.notes ?? null,
                       })
                     }
+                    onOpenRegistrations={() => setRegistrationsFor(t)}
                   />
                 </li>
               ))}
@@ -336,6 +345,25 @@ export default function TournamentsPage() {
         tournament={editing}
         onClose={() => setEditing(null)}
         onSaved={async () => { setEditing(null); await load(); }}
+      />
+      <TournamentRegistrationsModal
+        open={!!registrationsFor}
+        tournament={
+          registrationsFor
+            ? {
+                id: registrationsFor.id,
+                name: registrationsFor.name,
+                entrantType: registrationsFor.entrantType,
+                playersPerTeam: registrationsFor.playersPerTeam,
+                numberOfTeams: registrationsFor.numberOfTeams,
+                teamEntries: registrationsFor.teamEntries,
+              }
+            : null
+        }
+        isOperator={isAdmin || user?.role === 'attendant'}
+        myTeams={[]}
+        onClose={() => setRegistrationsFor(null)}
+        onChanged={load}
       />
     </>
   );
