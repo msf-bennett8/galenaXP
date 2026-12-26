@@ -65,6 +65,8 @@ export class TournamentResponse {
 export class TournamentRequestResponse {
   @ApiProperty() id!: string;
   @ApiProperty() requesterId!: string;
+  @ApiPropertyOptional({ nullable: true, type: String, description: 'Resolved requester username (players first, then staff)' })
+  requesterName?: string | null;
   @ApiProperty() requesterRole!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ format: 'date-time' }) date!: string;

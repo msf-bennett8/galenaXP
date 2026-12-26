@@ -13,13 +13,21 @@ import {
   ShieldCheck,
   ArrowRight,
   Medal,
+  Plus,
 } from 'lucide-react';
-import { Badge } from '@galena-xp/ui';
+import { Badge, Button } from '@galena-xp/ui';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { otherPlayersPages } from '@/lib/players-pages';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { createApiClient } from '@/lib/api/client';
+import {
+  TournamentCard,
+  type TournamentCardRow,
+} from '@/components/tournaments/TournamentCard';
+import { CreateTournamentModal } from '@/components/tournaments/CreateTournamentModal';
+import { EditTournamentModal, type EditableTournament } from '@/components/tournaments/EditTournamentModal';
+import { TournamentRequestsSection } from '@/components/tournaments/TournamentRequestsSection';
 
 const LEFT_NAV = [
   { id: 'upcoming', label: 'Upcoming & live' },
@@ -28,19 +36,13 @@ const LEFT_NAV = [
   { id: 'fair-play', label: 'Fair play & disputes' },
 ];
 
-interface TournamentTeamEntry {
-  id: string;
-  teamId: string;
-  team: { id: string; name: string; tag: string } | null;
-}
+type TournamentRow = TournamentCardRow;
 
-interface TournamentRow {
-  id: string;
-  name: string;
-  date: string;
-  entryFee: number;
-  status: string;
-  teamEntries?: TournamentTeamEntry[];
+function isAdminRole(role: string | undefined): boolean {
+  return role === 'admin' || role === 'superadmin';
+}
+function canRequestRole(role: string | undefined): boolean {
+  return role === 'player' || role === 'attendant';
 }
 
 export default function TournamentsPage() {
@@ -48,7 +50,12 @@ export default function TournamentsPage() {
   const [tournaments, setTournaments] = useState<TournamentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
+  const [editing, setEditing] = useState<EditableTournament | null>(null);
   const isSignedIn = !!user;
+  const isAdmin = isAdminRole(user?.role);
+  const canRequest = canRequestRole(user?.role);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,6 +92,16 @@ export default function TournamentsPage() {
         description="Friday and Sunday EA Sports FC knockouts. Register, check the bracket, follow results — and see how your match history feeds the leaderboard."
         actions={
           <>
+            {isAdmin ? (
+              <Button variant="primary" size="lg" onClick={() => setCreateOpen(true)} className="min-h-[44px] font-semibold">
+                <Plus className="h-4 w-4" aria-hidden /> New tournament
+              </Button>
+            ) : null}
+            {canRequest ? (
+              <Button variant="outline" size="lg" onClick={() => setRequestOpen(true)} className="min-h-[44px] font-semibold">
+                <Plus className="h-4 w-4" aria-hidden /> Request tournament
+              </Button>
+            ) : null}
             <Link
               href="/tournaments/register"
               className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-5 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -97,6 +114,20 @@ export default function TournamentsPage() {
               className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-5 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Your teams
+              <ChevronRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link
+              href="/fixtures?view=tournaments"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-5 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Fixtures
+              <ChevronRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link
+              href="/fixtures?view=leagues"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-5 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              League fixtures
               <ChevronRight className="h-4 w-4" aria-hidden />
             </Link>
           </>
@@ -153,6 +184,12 @@ export default function TournamentsPage() {
             </div>
           ) : null}
 
+          {isAdmin ? (
+            <div className="mb-6">
+              <TournamentRequestsSection onChanged={load} />
+            </div>
+          ) : null}
+
           {loading ? (
             <p className="text-fluid-sm text-muted-foreground">Loading tournaments…</p>
           ) : tournaments.length === 0 ? (
@@ -163,56 +200,24 @@ export default function TournamentsPage() {
             <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {tournaments.map((t) => (
                 <li key={t.id}>
-                  <article className="flex h-full flex-col rounded-xl border border-border/60 bg-background/50 p-5">
-                    <header className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-fluid-lg font-semibold text-foreground">{t.name}</h3>
-                        <p className="mt-0.5 text-fluid-xs text-muted-foreground">KSh {t.entryFee} entry</p>
-                      </div>
-                      <Badge variant={t.status === 'completed' ? 'muted' : t.status === 'active' ? 'warning' : 'default'}>
-                        {t.status}
-                      </Badge>
-                    </header>
-
-                    <p className="mt-3 flex items-center gap-2 text-fluid-sm text-muted-foreground">
-                      <Clock className="h-4 w-4" aria-hidden />
-                      {new Date(t.date).toLocaleString(undefined, {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </p>
-
-                    <div className="mt-4">
-                      <p className="mb-1 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">Teams entered</p>
-                      {t.teamEntries && t.teamEntries.length > 0 ? (
-                        <ul className="space-y-1">
-                          {t.teamEntries.map((e) => (
-                            <li key={e.id} className="flex items-center justify-between gap-2 text-fluid-sm">
-                              <span className="truncate text-foreground">{e.team?.name ?? e.teamId}</span>
-                              {e.team?.tag ? <Badge variant="default">{e.team.tag}</Badge> : null}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="text-fluid-xs italic text-muted-foreground">No teams entered yet — be the first.</p>
-                      )}
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-center gap-3">
-                      <Link href="/teams" className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        View teams <ChevronRight className="h-3 w-3" aria-hidden />
-                      </Link>
-                      <Link href="/tournaments/register" className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        Register <ChevronRight className="h-3 w-3" aria-hidden />
-                      </Link>
-                      <Link href={`/tournaments/${t.id}/bracket`} className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        View bracket <ChevronRight className="h-3 w-3" aria-hidden />
-                      </Link>
-                    </div>
-                  </article>
+                  <TournamentCard
+                    t={t}
+                    canEdit={isAdmin}
+                    onEdit={() =>
+                      setEditing({
+                        id: t.id,
+                        name: t.name,
+                        date: t.date,
+                        endDate: t.endDate ?? null,
+                        matchDays: t.matchDays ?? [],
+                        entryFee: t.entryFee,
+                        numberOfTeams: t.numberOfTeams ?? null,
+                        playersPerTeam: t.playersPerTeam ?? null,
+                        entrantType: t.entrantType ?? 'both',
+                        notes: t.notes ?? null,
+                      })
+                    }
+                  />
                 </li>
               ))}
             </ul>
@@ -314,6 +319,24 @@ export default function TournamentsPage() {
           </ul>
         </SectionCard>
       </PageShell>
+
+      <CreateTournamentModal
+        open={createOpen}
+        mode="create"
+        onClose={() => setCreateOpen(false)}
+        onDone={async () => { setCreateOpen(false); await load(); }}
+      />
+      <CreateTournamentModal
+        open={requestOpen}
+        mode="request"
+        onClose={() => setRequestOpen(false)}
+        onDone={async () => { setRequestOpen(false); await load(); }}
+      />
+      <EditTournamentModal
+        tournament={editing}
+        onClose={() => setEditing(null)}
+        onSaved={async () => { setEditing(null); await load(); }}
+      />
     </>
   );
 }

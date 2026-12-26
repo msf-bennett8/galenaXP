@@ -1,0 +1,128 @@
+'use client';
+
+import Link from 'next/link';
+import { ChevronRight, Clock, Pencil } from 'lucide-react';
+import { Badge, Button } from '@galena-xp/ui';
+import {
+  entrantTypeLabel,
+  entrantTypeBadgeVariant,
+  playersPerTeamLabel,
+  daysLabel,
+  capacityLabel,
+  isTargetReached,
+} from '@/lib/tournaments-helpers';
+
+export interface TournamentTeamEntry {
+  id: string;
+  teamId: string;
+  team: { id: string; name: string; tag: string } | null;
+}
+
+export interface TournamentCardRow {
+  id: string;
+  name: string;
+  date: string;
+  endDate?: string | null;
+  entryFee: number;
+  status: string;
+  numberOfTeams?: number | null;
+  playersPerTeam?: number | null;
+  entrantType?: string | null;
+  matchDays?: number[];
+  notes?: string | null;
+  teamEntries?: TournamentTeamEntry[];
+  _count?: { entries: number; teamEntries: number };
+}
+
+export function TournamentCard({
+  t,
+  canEdit,
+  onEdit,
+}: {
+  t: TournamentCardRow;
+  canEdit?: boolean;
+  onEdit?: () => void;
+}) {
+  const players = t._count?.entries ?? 0;
+  const teams = t._count?.teamEntries ?? t.teamEntries?.length ?? 0;
+  const cap = capacityLabel(t.entrantType, t.numberOfTeams, { players, teams });
+  const targetReached = isTargetReached(t.entrantType, t.numberOfTeams, { players, teams });
+  const ppt = playersPerTeamLabel(t.playersPerTeam);
+
+  return (
+    <article className="flex h-full flex-col rounded-xl border border-border/60 bg-background/50 p-5">
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="truncate text-fluid-lg font-semibold text-foreground">{t.name}</h3>
+          <p className="mt-0.5 text-fluid-xs text-muted-foreground">KSh {t.entryFee} entry</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Badge variant={entrantTypeBadgeVariant(t.entrantType)}>{entrantTypeLabel(t.entrantType)}</Badge>
+          <Badge variant={t.status === 'completed' ? 'muted' : t.status === 'active' ? 'warning' : 'default'}>
+            {t.status}
+          </Badge>
+        </div>
+      </header>
+
+      <p className="mt-3 flex items-center gap-2 text-fluid-sm text-muted-foreground">
+        <Clock className="h-4 w-4" aria-hidden />
+        {new Date(t.date).toLocaleString(undefined, {
+          weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+        })}
+      </p>
+
+      <p className="mt-1 text-fluid-xs text-muted-foreground">
+        {daysLabel(t.matchDays, t.endDate)} · {ppt ? ppt : 'No minimum roster'}
+      </p>
+
+      {cap ? (
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-fluid-xs">
+          <span className="text-muted-foreground">{cap}</span>
+          {targetReached ? <Badge variant="warning">Target reached</Badge> : null}
+        </p>
+      ) : null}
+
+      {t.notes ? (
+        <p className="mt-2 rounded-md border border-border/60 bg-background/40 px-3 py-2 text-fluid-xs text-muted-foreground">
+          {t.notes}
+        </p>
+      ) : null}
+
+      <div className="mt-4">
+        <p className="mb-1 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">Teams entered</p>
+        {t.teamEntries && t.teamEntries.length > 0 ? (
+          <ul className="space-y-1">
+            {t.teamEntries.map((e) => (
+              <li key={e.id} className="flex items-center justify-between gap-2 text-fluid-sm">
+                <span className="truncate text-foreground">{e.team?.name ?? e.teamId}</span>
+                {e.team?.tag ? <Badge variant="default">{e.team.tag}</Badge> : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-fluid-xs italic text-muted-foreground">No teams entered yet — be the first.</p>
+        )}
+      </div>
+
+      <div className="mt-auto flex flex-wrap items-center gap-3 pt-4">
+        <Link href="/teams" className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          View teams <ChevronRight className="h-3 w-3" aria-hidden />
+        </Link>
+        <Link href="/tournaments/register" className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Register <ChevronRight className="h-3 w-3" aria-hidden />
+        </Link>
+        <Link href={`/tournaments/${t.id}/bracket`} className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          View bracket <ChevronRight className="h-3 w-3" aria-hidden />
+        </Link>
+        <Link href={`/fixtures?view=tournaments&tournament=${t.id}`} className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Fixtures <ChevronRight className="h-3 w-3" aria-hidden />
+        </Link>
+        {canEdit && onEdit ? (
+          <Button size="sm" variant="outline" onClick={onEdit} className="ms-auto min-h-[44px]">
+            <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+          </Button>
+        ) : null}
+      </div>
+    </article>
+  );
+}

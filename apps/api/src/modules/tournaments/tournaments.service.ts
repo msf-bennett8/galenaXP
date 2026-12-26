@@ -561,19 +561,37 @@ export class TournamentsService {
 
   async listRequests(actor: Actor) {
     const isAdmin = actor.role === 'admin' || actor.role === 'superadmin';
-    if (isAdmin) {
-      return prisma.tournamentRequest.findMany({
-        where: { tenantId: PILOT_TENANT_ID },
-        orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
-        take: 200,
-      });
+    const rows = isAdmin
+      ? await prisma.tournamentRequest.findMany({
+          where: { tenantId: PILOT_TENANT_ID },
+          orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+          take: 200,
+        })
+      : await prisma.tournamentRequest.findMany({
+          where: { tenantId: PILOT_TENANT_ID, requesterId: actor.userId },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+        });
+
+    // Resolve requester names (players first, then staff). Mirrors listBracket.
+    const ids = Array.from(new Set(rows.map((r) => r.requesterId)));
+    if (ids.length === 0) return rows;
+    const [players, staff] = await Promise.all([
+      prisma.player.findMany({
+        where: { tenantId: PILOT_TENANT_ID, id: { in: ids } },
+        select: { id: true, username: true },
+      }),
+      prisma.staffUser.findMany({
+        where: { tenantId: PILOT_TENANT_ID, id: { in: ids } },
+        select: { id: true, username: true, displayName: true },
+      }),
+    ]);
+    const nameMap = new Map<string, string | null>();
+    for (const p of players) nameMap.set(p.id, p.username ?? null);
+    for (const s of staff) {
+      if (!nameMap.has(s.id)) nameMap.set(s.id, s.username ?? s.displayName ?? null);
     }
-    // Non-admins see their own requests only.
-    return prisma.tournamentRequest.findMany({
-      where: { tenantId: PILOT_TENANT_ID, requesterId: actor.userId },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-    });
+    return rows.map((r) => ({ ...r, requesterName: nameMap.get(r.requesterId) ?? null }));
   }
 
   async approveRequest(actor: Actor, requestId: string) {

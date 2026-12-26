@@ -38,6 +38,8 @@ import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { createApiClient } from '@/lib/api/client';
 import { QrDisplay } from '@/components/marketing/QrDisplay';
+import { pickMessage } from '@/lib/api-error';
+import { teamEligibility, teamCanEnter } from '@/lib/tournaments-helpers';
 import {
   KIND_LABEL,
   APPROVAL_LABEL,
@@ -129,6 +131,8 @@ interface TournamentRow {
   date: string;
   entryFee: number;
   status: string;
+  entrantType?: string | null;
+  playersPerTeam?: number | null;
   teamEntries?: Array<{ id: string; teamId: string; team?: { id: string; name: string; tag: string } | null }>;
 }
 
@@ -427,18 +431,6 @@ export default function TeamsPage() {
         // The NestJS GlobalHttpExceptionFilter wraps the HttpException body
         // under `.message` → the real string sits at `error.message.message`
         // (or `error.message` when the filter isn't wrapped). Unwrap both.
-        const pickMessage = (err: unknown): string | undefined => {
-          if (!err || typeof err !== 'object') return undefined;
-          const m = (err as { message?: unknown }).message;
-          if (typeof m === 'string') return m;
-          if (Array.isArray(m)) return m.map(String).join(', ');
-          if (m && typeof m === 'object' && 'message' in m) {
-            const inner = (m as { message?: unknown }).message;
-            if (typeof inner === 'string') return inner;
-            if (Array.isArray(inner)) return inner.map(String).join(', ');
-          }
-          return undefined;
-        };
         const msg = pickMessage(apiError);
         setError(msg && msg.length > 0 ? msg : 'Failed to create team — name may be taken.');
         return;
@@ -866,7 +858,7 @@ export default function TeamsPage() {
         body: { teamId: selected.id, paidEntryFee: false },
       });
       if (res.error) {
-        setError('Could not enter tournament.');
+        setError(pickMessage(res.error) ?? 'Could not enter tournament.');
         return;
       }
       await loadTeams();
@@ -1380,11 +1372,18 @@ export default function TeamsPage() {
                                   <span className="min-w-0 flex-1 truncate text-fluid-sm text-foreground">{t.name}</span>
                                   {entered ? (
                                     <Badge variant="success">Entered</Badge>
-                                  ) : (
-                                    <Button size="sm" variant="outline" onClick={() => void enterTournament(t.id)} loading={busy} className="min-h-[44px]">
-                                      <Swords className="h-3.5 w-3.5" aria-hidden /> Enter
-                                    </Button>
-                                  )}
+                                  ) : !teamCanEnter(t.entrantType) ? (
+                                    <Badge variant="muted">Players only</Badge>
+                                  ) : (() => {
+                                    const elig = teamEligibility(detail.memberCount, t.playersPerTeam);
+                                    return elig.ok ? (
+                                      <Button size="sm" variant="outline" onClick={() => void enterTournament(t.id)} loading={busy} className="min-h-[44px]">
+                                        <Swords className="h-3.5 w-3.5" aria-hidden /> Enter
+                                      </Button>
+                                    ) : (
+                                      <span className="text-fluid-xs text-muted-foreground">{elig.reason}</span>
+                                    );
+                                  })()}
                                 </li>
                               );
                             })}

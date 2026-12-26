@@ -20,13 +20,25 @@ import { otherPlayerActionPages } from '@/lib/player-actions-pages';
 import { createApiClient } from '@/lib/api/client';
 import { QrDisplay } from '@/components/marketing/QrDisplay';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
+import { pickMessage } from '@/lib/api-error';
+import {
+  entrantTypeLabel,
+  entrantTypeBadgeVariant,
+  playersPerTeamLabel,
+  playerCanEnter,
+} from '@/lib/tournaments-helpers';
 
 interface Tournament {
   id: string;
   name: string;
   date: string;
+  endDate?: string | null;
+  matchDays?: number[];
   entryFee: number;
   status: string;
+  entrantType?: string | null;
+  playersPerTeam?: number | null;
+  numberOfTeams?: number | null;
 }
 
 const LEFT_NAV = [
@@ -100,7 +112,7 @@ export default function RegisterTournamentPage() {
         body: { playerId: user.id, paidEntryFee: false },
       });
       if (res.error) {
-        setError('Failed to register — try again or ask staff.');
+        setError(pickMessage(res.error) ?? 'Failed to register — try again or ask staff.');
         return;
       }
       setSuccessId(id);
@@ -278,12 +290,21 @@ export default function RegisterTournamentPage() {
                         minute: '2-digit',
                       })}
                     </p>
-                    <div className="mt-4 flex items-center gap-3">
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <Badge variant={entrantTypeBadgeVariant(t.entrantType)}>
+                        {entrantTypeLabel(t.entrantType)}
+                      </Badge>
+                      {playersPerTeamLabel(t.playersPerTeam) ? (
+                        <Badge variant="muted">{playersPerTeamLabel(t.playersPerTeam)}</Badge>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-3">
                       {successId === t.id ? (
                         <Badge variant="success">
                           <CheckCircle2 className="h-3 w-3" aria-hidden /> Registered
                         </Badge>
-                      ) : (
+                      ) : playerCanEnter(t.entrantType) ? (
                         <Button
                           variant="primary"
                           size="md"
@@ -293,7 +314,23 @@ export default function RegisterTournamentPage() {
                           <Trophy className="h-4 w-4" aria-hidden />
                           Register
                         </Button>
-                      )}
+                      ) : null}
+                      {t.entrantType === 'team' ? (
+                        <Link
+                          href="/teams"
+                          className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-4 text-fluid-sm font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          Enter with your team <ArrowRight className="h-3 w-3" aria-hidden />
+                        </Link>
+                      ) : null}
+                      {t.entrantType === 'both' ? (
+                        <Link
+                          href="/teams"
+                          className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          or enter with your team <ArrowRight className="h-3 w-3" aria-hidden />
+                        </Link>
+                      ) : null}
                       <Link
                         href="/tournaments"
                         className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
