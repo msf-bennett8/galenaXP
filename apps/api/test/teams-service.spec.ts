@@ -168,3 +168,35 @@ describe('TeamsService.create — captain resolution', () => {
     ).rejects.toThrow(/not active players/i);
   });
 });
+
+describe('TeamsService.addMember — lastActivityAt bump', () => {
+  const svc = new TeamsService();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    // requireTeam → team.findFirst (minimal shape for assertCanManage/assertHasCapacity)
+    (prisma.team.findFirst as jest.Mock).mockResolvedValue({
+      id: 'team1',
+      name: 'Estate XI',
+      kind: 'TOURNAMENT',
+      status: 'ACTIVE',
+      approvalStatus: 'APPROVED',
+      maxMembers: 7,
+      leagueId: null,
+      expiresAt: null,
+      creatorId: 'p1',
+    });
+    (prisma.teamMember.count as jest.Mock).mockResolvedValue(1); // below cap
+    (prisma.player.findFirst as jest.Mock).mockResolvedValue({ id: 'p1' });
+    (prisma.teamMember.upsert as jest.Mock).mockResolvedValue({});
+    (prisma.team.update as jest.Mock).mockResolvedValue({});
+  });
+
+  it('addMember touches lastActivityAt so the team floats to the top', async () => {
+    await svc.addMember(STAFF, 'team1', { playerId: 'p1' });
+    expect(prisma.team.update).toHaveBeenCalledWith({
+      where: { id: 'team1' },
+      data: { lastActivityAt: expect.any(Date) },
+    });
+  });
+});
