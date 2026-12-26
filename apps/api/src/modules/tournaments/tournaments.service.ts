@@ -100,9 +100,6 @@ export class TournamentsService {
     if (t.entrantType === 'team') {
       throw new BadRequestException('This tournament accepts teams only');
     }
-    if (t.entrantType === 'player') {
-      throw new BadRequestException('This tournament accepts individual players only');
-    }
 
     try {
       return await prisma.tournamentEntry.upsert({
