@@ -23,6 +23,7 @@ import { UsersTable, type UserRow } from '@/components/users/UsersTable';
 import { UserFilters } from '@/components/users/UserFilters';
 import { UserDrawer, type UserDetail, type AuditRow } from '@/components/users/UserDrawer';
 import { CopyUserInfoModal } from '@/components/users/CopyUserInfoModal';
+import { ConfirmModal } from '@/components/ConfirmModal';
 import { CreateManagedPlayerModal } from '@/components/users/CreateManagedPlayerModal';
 
 interface ListResponse {
@@ -70,6 +71,19 @@ export default function UsersPage() {
     return new URLSearchParams(window.location.search).get('new') === '1';
   });
   const [copyUser, setCopyUser] = useState<UserDetail | null>(null);
+
+  // ─── Confirm modal state (replaces window.confirm) ─────────────────────────
+  type UserConfirmKind = 'deactivate' | 'compromise-password';
+  interface UserConfirmState {
+    kind: UserConfirmKind;
+    title: string;
+    description: string;
+    confirmLabel: string;
+    user: UserDetail;
+  }
+  const [userConfirm, setUserConfirm] = useState<UserConfirmState | null>(null);
+  const [userConfirmBusy, setUserConfirmBusy] = useState(false);
+  const [userConfirmError, setUserConfirmError] = useState<string | null>(null);
 
   const applyFilters = useCallback(
     (patch: Partial<UsersFilterState>) => {
@@ -156,14 +170,31 @@ export default function UsersPage() {
     await loadAudit(u.id);
   }
 
-  async function deactivate(u: UserDetail) {
-    if (!caps.canDelete) return;
-    if (!window.confirm(`Deactivate ${u.username}? They will be soft-deleted and cannot sign in.`)) return;
+  /** Performs the DELETE. Called by the confirm modal. */
+  async function performDeactivate(u: UserDetail): Promise<boolean> {
     const client = createApiClient();
     const { error: err } = await client.DELETE('/api/v1/players/managed/{id}', { params: { path: { id: u.id } } });
-    if (err) { setError('Failed to deactivate user.'); return; }
+    if (err) {
+      setError('Failed to deactivate user.');
+      return false;
+    }
     setSelected(null);
     await load();
+    return true;
+  }
+
+  /** Soft-delete button handler — opens the confirmation modal. */
+  function requestDeactivate(u: UserDetail) {
+    if (!caps.canDelete) return;
+    setUserConfirmError(null);
+    setUserConfirm({
+      kind: 'deactivate',
+      title: `Soft-delete ${u.username}?`,
+      description:
+        'The account will be deactivated and hidden from active lists. The player will not be able to sign in. An admin can restore it later.',
+      confirmLabel: 'Soft-delete user',
+      user: u,
+    });
   }
 
   async function restore(u: UserDetail) {
@@ -175,19 +206,42 @@ export default function UsersPage() {
     await load();
   }
 
-  async function compromisePassword(row: UserRow) {
-    if (!caps.canChangeStatus) return;
-    if (!window.confirm(`Mark ${row.username}'s password as compromised and suspend the account? They will not be able to sign in until reset.`)) return;
+  /** Performs the status PATCH. Called by the confirm modal. */
+  async function performCompromisePassword(rowId: string, username: string): Promise<boolean> {
     const client = createApiClient();
     const { error: err } = await client.PATCH('/api/v1/players/{id}/status', {
-      params: { path: { id: row.id } },
+      params: { path: { id: rowId } },
       body: { status: 'SUSPENDED', reason: 'Password compromised — password reset required' },
     });
-    if (err) { setError('Failed to mark password compromised.'); return; }
+    if (err) {
+      setError('Failed to mark password compromised.');
+      return false;
+    }
     await load();
-    if (selected?.id === row.id) {
+    if (selected?.id === rowId) {
       setSelected({ ...selected, status: 'SUSPENDED', statusReason: 'Password compromised — password reset required' });
     }
+    return true;
+  }
+
+  /** Compromise-password handler — opens the confirmation modal. */
+  function requestCompromisePassword(row: UserRow) {
+    if (!caps.canChangeStatus) return;
+    // row is a UserRow (id + username); coerce to the UserDetail shape we need for the modal state.
+    const u = (selected?.id === row.id ? selected : ({ ...row } as unknown as UserDetail));
+    setUserConfirmError(null);
+    setUserConfirm({
+      kind: 'compromise-password',
+      title: `Mark ${usernameOf(row)}'s password as compromised?`,
+      description:
+        'The account will be suspended immediately and the player will not be able to sign in until an admin resets the password.',
+      confirmLabel: 'Suspend account',
+      user: u,
+    });
+  }
+
+  function usernameOf(u: { username?: string }): string {
+    return u.username ?? 'this user';
   }
 
   if (status === 'loading') {
@@ -334,10 +388,10 @@ export default function UsersPage() {
           onClose={() => setSelected(null)}
           onResetPin={resetPin}
           onChangeStatus={changeStatus}
-          onDelete={(u) => void deactivate(u)}
+          onDelete={(u) => requestDeactivate(u)}
           onRestore={(u) => void restore(u)}
           onCopy={(u) => setCopyUser(u)}
-          onCompromisePassword={(u) => void compromisePassword(u)}
+          onCompromisePassword={(u) => requestCompromisePassword(u as unknown as UserRow)}
         />
 
         <CreateManagedPlayerModal
@@ -355,6 +409,41 @@ export default function UsersPage() {
           user={copyUser}
           open={!!copyUser}
           onClose={() => setCopyUser(null)}
+        />
+
+        <ConfirmModal
+          open={userConfirm !== null}
+          title={userConfirm?.title ?? ''}
+          description={userConfirmError ? userConfirmError : (userConfirm?.description ?? '')}
+          confirmLabel={userConfirmBusy ? 'Working…' : (userConfirm?.confirmLabel ?? 'Confirm')}
+          cancelLabel="Cancel"
+          destructive
+          busy={userConfirmBusy}
+          onConfirm={() => {
+            void (async () => {
+              if (!userConfirm || userConfirmBusy) return;
+              setUserConfirmBusy(true);
+              setUserConfirmError(null);
+              let ok = false;
+              if (userConfirm.kind === 'deactivate') {
+                ok = await performDeactivate(userConfirm.user);
+              } else if (userConfirm.kind === 'compromise-password') {
+                ok = await performCompromisePassword(userConfirm.user.id, userConfirm.user.username);
+              }
+              setUserConfirmBusy(false);
+              if (ok) {
+                setUserConfirm(null);
+                setUserConfirmError(null);
+              } else {
+                setUserConfirmError('The action failed. Please try again.');
+              }
+            })();
+          }}
+          onClose={() => {
+            if (userConfirmBusy) return;
+            setUserConfirm(null);
+            setUserConfirmError(null);
+          }}
         />
       </PageShell>
     </TenantLayout>

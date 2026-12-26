@@ -38,6 +38,7 @@ import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { createApiClient } from '@/lib/api/client';
 import { QrDisplay } from '@/components/marketing/QrDisplay';
+import { ConfirmModal } from '@/components/ConfirmModal';
 import { pickMessage } from '@/lib/api-error';
 import { teamEligibility, teamCanEnter } from '@/lib/tournaments-helpers';
 import {
@@ -165,6 +166,27 @@ export default function TeamsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // ─── Confirm modal state (replaces window.confirm) ─────────────────────────
+  // One shared ConfirmModal drives three destructive/irreversible actions:
+  //   - delete team (was Disband)
+  //   - remove member (was alert)
+  //   - save as league team (was alert)
+  type ConfirmKind = 'delete-team' | 'remove-member' | 'save-league';
+  interface ConfirmState {
+    kind: ConfirmKind;
+    title: string;
+    description: string;
+    confirmLabel: string;
+    destructive: boolean;
+    /** Payload for the action — shape depends on `kind`. */
+    teamId?: string;
+    playerId?: string;
+    playerName?: string;
+  }
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   // Create modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -565,50 +587,87 @@ export default function TeamsPage() {
     }
   }
 
-  async function removeMember(playerId: string, self: boolean) {
-    if (!selected) return;
-    if (!self && !window.confirm('Remove this member from the team?')) return;
+  /** Performs the DELETE for a member. Called by the confirm modal or directly for self-leave. */
+  async function performRemoveMember(teamId: string, playerId: string) {
     setBusy(true);
     setError(null);
     try {
       const client = createApiClient();
       const res = await client.DELETE('/api/v1/teams/{id}/members/{playerId}', {
-        params: { path: { id: selected.id, playerId } },
+        params: { path: { id: teamId, playerId } },
       });
       if (res.error) {
         setError('Failed to remove member.');
-        return;
+        return false;
       }
-      await loadDetail(selected.id);
+      await loadDetail(teamId);
       await loadTeams();
+      return true;
     } catch {
       setError('Failed to remove member.');
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
-  // ─── Disband ───────────────────────────────────────────────────────────────
-
-  async function disband() {
+  /** Roster Remove button. Self-leave goes straight through; removing someone else opens the modal. */
+  async function removeMember(playerId: string, self: boolean, username?: string) {
     if (!selected) return;
-    if (!window.confirm(`Disband ${selected.name}? This soft-deletes the team.`)) return;
+    if (self) {
+      await performRemoveMember(selected.id, playerId);
+      return;
+    }
+    setConfirmError(null);
+    setConfirm({
+      kind: 'remove-member',
+      title: `Remove ${username ?? 'this player'}?`,
+      description: `They will lose access to ${selected.name} and be removed from its roster. Past match results are unaffected.`,
+      confirmLabel: 'Remove player',
+      destructive: true,
+      teamId: selected.id,
+      playerId,
+      playerName: username,
+    });
+  }
+
+  // ─── Delete team (was Disband) ─────────────────────────────────────────────
+
+  /** Runs the DELETE for the team. Called by the confirm modal. */
+  async function performDeleteTeam(teamId: string) {
     setBusy(true);
     setError(null);
     try {
       const client = createApiClient();
-      const res = await client.DELETE('/api/v1/teams/{id}', { params: { path: { id: selected.id } } });
+      const res = await client.DELETE('/api/v1/teams/{id}', { params: { path: { id: teamId } } });
       if (res.error) {
-        setError('Failed to disband team.');
-        return;
+        setError('Failed to delete team.');
+        return false;
       }
       setSelectedId(null);
       await loadTeams();
+      return true;
     } catch {
-      setError('Failed to disband team.');
+      setError('Failed to delete team.');
+      return false;
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Delete button handler — opens the confirmation modal. */
+  function requestDeleteTeam() {
+    if (!selected) return;
+    setConfirmError(null);
+    setConfirm({
+      kind: 'delete-team',
+      title: `Delete "${selected.name}"?`,
+      description:
+        'This team will be removed from lists and can no longer accept join requests or tournament entries. Match history and past registrations are preserved for audit.',
+      confirmLabel: 'Delete team',
+      destructive: true,
+      teamId: selected.id,
+    });
   }
 
   // ─── Settings (old Edit + colours/crest/maxMembers) ────────────────────────
@@ -738,29 +797,45 @@ export default function TeamsPage() {
 
   // ─── Save as league (TOURNAMENT → LEAGUE) ──────────────────────────────────
 
-  async function saveAsLeague() {
-    if (!selected) return;
-    if (!window.confirm(`Save ${selected.name} as a league team? This cannot be undone.`)) return;
+  /** Performs the POST /save call. Called by the confirm modal. */
+  async function performSaveAsLeague(teamId: string) {
     setBusy(true);
     setError(null);
     try {
       const client = createApiClient();
       const res = await client.POST('/api/v1/teams/{id}/save', {
-        params: { path: { id: selected.id } },
+        params: { path: { id: teamId } },
         body: {},
       });
       if (res.error) {
         setError('Failed to save team as a league team.');
-        return;
+        return false;
       }
       await loadTeams();
-      await loadDetail(selected.id);
+      await loadDetail(teamId);
       flash('Saved as a league team.');
+      return true;
     } catch {
       setError('Failed to save team as a league team.');
+      return false;
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Save-as-league button handler — opens the confirmation modal (non-destructive, irreversible). */
+  function requestSaveAsLeague() {
+    if (!selected) return;
+    setConfirmError(null);
+    setConfirm({
+      kind: 'save-league',
+      title: `Save ${selected.name} as a league team?`,
+      description:
+        'This turns the approved tournament team into a persistent league team. This cannot be undone.',
+      confirmLabel: 'Save as league team',
+      destructive: false,
+      teamId: selected.id,
+    });
   }
 
   // ─── Transfer captaincy ────────────────────────────────────────────────────
@@ -1101,8 +1176,8 @@ export default function TeamsPage() {
                           </Button>
                         ) : null}
                         {detail.viewer.canDisband ? (
-                          <Button size="sm" variant="destructive" onClick={() => void disband()} loading={busy} className="min-h-[44px]">
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden /> Disband
+                          <Button size="sm" variant="destructive" onClick={requestDeleteTeam} loading={busy} className="min-h-[44px]">
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden /> Delete
                           </Button>
                         ) : null}
                       </>
@@ -1197,7 +1272,7 @@ export default function TeamsPage() {
                             Turn this approved tournament team into a persistent league team. This cannot be undone.
                           </p>
                         </div>
-                        <Button size="sm" variant="primary" onClick={() => void saveAsLeague()} loading={busy} className="min-h-[44px]">
+                        <Button size="sm" variant="primary" onClick={requestSaveAsLeague} loading={busy} className="min-h-[44px]">
                           <Save className="h-3.5 w-3.5" aria-hidden /> Save as league team
                         </Button>
                       </div>
@@ -1286,7 +1361,7 @@ export default function TeamsPage() {
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  onClick={() => void removeMember(m.playerId, isSelf)}
+                                  onClick={() => void removeMember(m.playerId, isSelf, m.username)}
                                   className="min-h-[44px]"
                                   aria-label={isSelf ? 'Leave team' : `Remove ${m.username}`}
                                 >
@@ -1927,6 +2002,44 @@ export default function TeamsPage() {
           </form>
         </Modal>
       ) : null}
+
+      {/* ── Shared confirm modal (delete team / remove member / save as league) ── */}
+      <ConfirmModal
+        open={confirm !== null}
+        title={confirm?.title ?? ''}
+        description={confirmError ? confirmError : (confirm?.description ?? '')}
+        confirmLabel={confirmBusy ? 'Working…' : (confirm?.confirmLabel ?? 'Confirm')}
+        cancelLabel="Cancel"
+        destructive={confirm?.destructive ?? false}
+        busy={confirmBusy}
+        onConfirm={() => {
+          void (async () => {
+            if (!confirm || confirmBusy) return;
+            setConfirmBusy(true);
+            setConfirmError(null);
+            let ok = false;
+            if (confirm.kind === 'delete-team' && confirm.teamId) {
+              ok = await performDeleteTeam(confirm.teamId);
+            } else if (confirm.kind === 'remove-member' && confirm.teamId && confirm.playerId) {
+              ok = await performRemoveMember(confirm.teamId, confirm.playerId);
+            } else if (confirm.kind === 'save-league' && confirm.teamId) {
+              ok = await performSaveAsLeague(confirm.teamId);
+            }
+            setConfirmBusy(false);
+            if (ok) {
+              setConfirm(null);
+              setConfirmError(null);
+            } else {
+              setConfirmError('The action failed. Please try again.');
+            }
+          })();
+        }}
+        onClose={() => {
+          if (confirmBusy) return;
+          setConfirm(null);
+          setConfirmError(null);
+        }}
+      />
     </TenantLayout>
   );
 }
