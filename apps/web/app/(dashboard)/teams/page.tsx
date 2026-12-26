@@ -1504,9 +1504,17 @@ export default function TeamsPage() {
 
                   {/* Tournaments */}
                   <div className="space-y-4">
-                    <h3 className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
-                      Tournaments
-                    </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        Tournaments
+                      </h3>
+                      <Link
+                        href="/tournaments"
+                        className="inline-flex min-h-[44px] items-center text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        All tournaments
+                      </Link>
+                    </div>
 
                     {/* League */}
                     {detail.leagueId ? (
@@ -1541,7 +1549,7 @@ export default function TeamsPage() {
                     {/* Active & upcoming (entered) */}
                     <div>
                       <h4 className="mb-1 text-fluid-xs font-semibold text-muted-foreground">
-                        Active &amp; upcoming
+                        Active &amp; upcoming ({enteredActiveOrUpcoming.length})
                       </h4>
                       {enteredActiveOrUpcoming.length === 0 ? (
                         <p className="text-fluid-sm text-muted-foreground">
@@ -1576,12 +1584,12 @@ export default function TeamsPage() {
                       )}
                     </div>
 
-                    {/* Past / completed (entered) */}
+                    {/* Past / completed (entered) — expanded so API-loaded history is visible */}
                     {enteredPast.length > 0 ? (
-                      <details className="rounded-md border border-border/60 bg-background/40 p-3">
-                        <summary className="cursor-pointer text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      <div className="rounded-md border border-border/60 bg-background/40 p-3">
+                        <h4 className="text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Past tournaments ({enteredPast.length})
-                        </summary>
+                        </h4>
                         <ul className="mt-2 space-y-1">
                           {enteredPast.map((t) => (
                             <li
@@ -1601,10 +1609,10 @@ export default function TeamsPage() {
                             </li>
                           ))}
                         </ul>
-                      </details>
+                      </div>
                     ) : null}
 
-                    {/* Enter an upcoming tournament (managers only) */}
+                    {/* Upcoming tournaments — enter list (managers only) */}
                     {canManage ? (
                       <div>
                         <h4 className="mb-1 text-fluid-xs font-semibold text-muted-foreground">
