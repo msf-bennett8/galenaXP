@@ -20,6 +20,7 @@ import {
   Save,
   Settings2,
   Star,
+  StarOff,
   Clock,
 } from 'lucide-react';
 import {
@@ -1307,67 +1308,73 @@ export default function TeamsPage() {
                         const isVice = m.role === 'VICE_CAPTAIN';
                         const canSetVice = canManage && !isCap && !isVice;
                         return (
-                          <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-fluid-sm">
+                          <li
+                            key={m.id}
+                            className="flex items-center justify-between gap-2 px-3 py-1.5 text-fluid-sm"
+                          >
                             <span className="flex min-w-0 items-center gap-2 text-foreground">
                               {isCap ? (
-                                <Crown className="h-3.5 w-3.5 text-primary" aria-hidden />
+                                <Crown className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
                               ) : isVice ? (
-                                <Star className="h-3.5 w-3.5 text-primary" aria-hidden />
+                                <Star className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
                               ) : (
-                                <Users className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                                <Users className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                               )}
                               <span className="truncate">{m.username}</span>
-                              {isCap ? <Badge variant="default">{MEMBER_ROLE_LABEL.CAPTAIN}</Badge> : null}
-                              {isVice ? <Badge variant="default">{MEMBER_ROLE_LABEL.VICE_CAPTAIN}</Badge> : null}
+                              {isCap ? (
+                                <Badge variant="default">{MEMBER_ROLE_LABEL.CAPTAIN}</Badge>
+                              ) : null}
+                              {isVice ? (
+                                <Badge variant="outline">{MEMBER_ROLE_LABEL.VICE_CAPTAIN}</Badge>
+                              ) : null}
                             </span>
-                            <span className="flex flex-wrap items-center gap-1">
+                            <span className="flex shrink-0 items-center gap-0.5">
                               {canSetVice ? (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
+                                <button
+                                  type="button"
                                   onClick={() => void setViceCaptain(m.playerId)}
-                                  className="min-h-[44px]"
+                                  title={`Make ${m.username} vice-captain`}
                                   aria-label={`Make ${m.username} vice-captain`}
+                                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
-                                  <Star className="h-3.5 w-3.5" aria-hidden /> Make vice-captain
-                                </Button>
+                                  <Star className="h-4 w-4" aria-hidden />
+                                </button>
                               ) : null}
                               {canManage && isVice ? (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
+                                <button
+                                  type="button"
                                   onClick={() => void clearViceCaptain(m.playerId)}
-                                  className="min-h-[44px]"
+                                  title={`Clear vice-captain ${m.username}`}
                                   aria-label={`Clear vice-captain ${m.username}`}
+                                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-warning focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
-                                  <Star className="h-3.5 w-3.5" aria-hidden /> Clear vice-captain
-                                </Button>
+                                  <StarOff className="h-4 w-4" aria-hidden />
+                                </button>
                               ) : null}
                               {canManage && !isCap ? (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
+                                <button
+                                  type="button"
                                   onClick={() => {
                                     setTransferTargetId(m.playerId);
                                     setTransferOpen(true);
                                   }}
-                                  className="min-h-[44px]"
+                                  title={`Make ${m.username} captain`}
                                   aria-label={`Transfer captaincy to ${m.username}`}
+                                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
-                                  <Crown className="h-3.5 w-3.5" aria-hidden /> Make captain
-                                </Button>
+                                  <Crown className="h-4 w-4" aria-hidden />
+                                </button>
                               ) : null}
                               {canManage || isSelf ? (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
+                                <button
+                                  type="button"
                                   onClick={() => void removeMember(m.playerId, isSelf, m.username)}
-                                  className="min-h-[44px]"
+                                  title={isSelf ? 'Leave team' : `Remove ${m.username}`}
                                   aria-label={isSelf ? 'Leave team' : `Remove ${m.username}`}
+                                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
-                                  <LogOut className="h-3.5 w-3.5" aria-hidden />
-                                  {isSelf ? 'Leave' : 'Remove'}
-                                </Button>
+                                  <LogOut className="h-4 w-4" aria-hidden />
+                                </button>
                               ) : null}
                             </span>
                           </li>
