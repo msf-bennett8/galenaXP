@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Pencil,
   Info,
+  ChevronRight,
 } from 'lucide-react';
 import {
   TenantLayout,

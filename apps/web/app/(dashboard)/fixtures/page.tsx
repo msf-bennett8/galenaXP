@@ -7,8 +7,6 @@ import {
   CalendarDays,
   RefreshCw,
   ChevronRight,
-  Trophy,
-  Users,
   Swords,
   Info,
   Clock,
@@ -50,7 +48,6 @@ import {
   statusLabel as bracketStatusLabel,
   statusVariant as bracketStatusVariant,
   entrantLabel,
-  type BracketMatch,
   type BracketResponse,
 } from '@/lib/bracket-helpers';
 
@@ -103,7 +100,6 @@ export default function FixturesPage() {
   const initialView = (searchParams.get('view') as FixturesView | null) ?? 'my';
   const initialLeague = searchParams.get('league');
   const initialTournament = searchParams.get('tournament');
-  const initialTeam = searchParams.get('team');
   const initialStatus = (searchParams.get('status') as FixtureStatus | null) ?? 'all';
   const initialWhen = (searchParams.get('when') as TimeWindow | null) ?? 'upcoming';
 
