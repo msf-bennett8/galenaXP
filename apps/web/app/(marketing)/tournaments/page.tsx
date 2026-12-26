@@ -392,6 +392,22 @@ export default function TournamentsPage() {
         onClose={() => setRequestOpen(false)}
         onDone={async () => { setRequestOpen(false); await load(); }}
       />
+      <ConfirmModal
+        open={deleting !== null}
+        title={deleting ? `Delete "${deleting.name}"?` : 'Delete tournament?'}
+        description={
+          deleteError
+            ? deleteError
+            : 'This tournament will be removed from lists and can no longer accept entries. Existing bracket history and entries are preserved for audit and can be restored by an admin.'
+        }
+        confirmLabel={deleteBusy ? 'Deleting…' : 'Delete tournament'}
+        cancelLabel="Cancel"
+        destructive
+        busy={deleteBusy}
+        onConfirm={() => void confirmDelete()}
+        onClose={closeDelete}
+      />
+
       <EditTournamentModal
         tournament={editing}
         onClose={() => setEditing(null)}
