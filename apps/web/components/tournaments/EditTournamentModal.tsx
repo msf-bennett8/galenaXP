@@ -93,8 +93,11 @@ export function EditTournamentModal({
           notes: notes.trim() || null,
         },
       });
-      if (res.error || !res.data) {
-        setError(pickMessage(res.error) ?? 'Could not update the tournament.');
+      // Capture before narrowing — openapi-fetch narrows res.error to `never`
+      // inside the branch after `if (res.error || !res.data)`.
+      const apiError: unknown = res.error;
+      if (apiError || !res.data) {
+        setError(pickMessage(apiError) ?? 'Could not update the tournament.');
         return;
       }
       await onSaved();
