@@ -26,6 +26,7 @@ import {
   playersPerTeamLabel,
 } from '@/lib/tournaments-helpers';
 import { RegisterTournamentModal } from '@/components/tournaments/RegisterTournamentModal';
+import { TournamentRegistrationsModal } from '@/components/tournaments/TournamentRegistrationsModal';
 import type { MyTeamRow } from '@/lib/register-helpers';
 
 interface Tournament {
@@ -78,6 +79,7 @@ export default function RegisterTournamentPage() {
   const [successId, setSuccessId] = useState<string | null>(null);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [registerTournament, setRegisterTournament] = useState<Tournament | null>(null);
+  const [registrationsFor, setRegistrationsFor] = useState<Tournament | null>(null);
 
   const isOperator =
     user?.role === 'attendant' || user?.role === 'admin' || user?.role === 'superadmin';
@@ -122,6 +124,12 @@ export default function RegisterTournamentPage() {
 
   function openRegister(t: Tournament) {
     setError(null);
+    // Operator+ opens the Registrations modal (list of registered players + Add
+    // player / Add team). A regular player opens the Register modal (Myself / Team).
+    if (isOperator) {
+      setRegistrationsFor(t);
+      return;
+    }
     setRegisterTournament(t);
     setRegisterOpen(true);
   }
@@ -400,6 +408,25 @@ export default function RegisterTournamentPage() {
         playerId={user?.id ?? null}
         onClose={() => { setRegisterOpen(false); setRegisterTournament(null); }}
         onDone={handleRegistered}
+      />
+      <TournamentRegistrationsModal
+        open={!!registrationsFor}
+        tournament={
+          registrationsFor
+            ? {
+                id: registrationsFor.id,
+                name: registrationsFor.name,
+                entrantType: registrationsFor.entrantType,
+                playersPerTeam: registrationsFor.playersPerTeam,
+                numberOfTeams: registrationsFor.numberOfTeams,
+                teamEntries: registrationsFor.teamEntries,
+              }
+            : null
+        }
+        isOperator={isOperator}
+        myTeams={myTeams}
+        onClose={() => setRegistrationsFor(null)}
+        onChanged={load}
       />
     </TenantLayout>
   );
