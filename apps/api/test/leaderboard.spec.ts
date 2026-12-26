@@ -23,9 +23,9 @@ describe('PlayersService.leaderboard', () => {
       { id: 'p3', username: 'carol' },
     ]);
 
-    // alice: 2 wins (p1win as p1, p2win as p2) → 6 pts, scored 3, conceded 1 → GD +2
-    // bob:   1 win, 2 losses → 3 pts, scored 2, conceded 2 → GD 0
-    // carol: 1 draw → 1 pt, no scores → GF/GA/GD null
+    // alice: 2 W, 1 D → 7 pts; scored 3, conceded 1 → GD +2
+    // bob:   2 W, 1 L → 6 pts; scored 4, conceded 4 → GD 0
+    // carol: 0 W, 1 D, 3 L → 1 pt; scored 1, conceded 3 → GD −2
     (prisma.match.findMany as jest.Mock).mockResolvedValue([
       { player1Id: 'p1', player2Id: 'p2', result: 'p1win', player1Score: 3, player2Score: 1, playedAt: new Date('2026-12-01') },
       { player1Id: 'p3', player2Id: 'p1', result: 'p2win', player1Score: null, player2Score: null, playedAt: new Date('2026-12-02') },
@@ -37,7 +37,7 @@ describe('PlayersService.leaderboard', () => {
     const rows = await svc.leaderboard(5);
     expect(rows.map((r) => r.username)).toEqual(['alice', 'bob', 'carol']);
 
-    // alice: 3 played, 2 W, 1 D, 0 L, 6 pts, GF 3, GA 1, GD +2, form [W, W, D]
+    // alice: 3 played, 2 W, 1 D, 0 L → 7 pts; GF 3, GA 1, GD +2; form [W, W, D]
     expect(rows[0]).toMatchObject({
       username: 'alice',
       played: 3,
@@ -51,30 +51,30 @@ describe('PlayersService.leaderboard', () => {
       form: ['W', 'W', 'D'],
     });
 
-    // bob: 3 played, 1 W, 0 D, 2 L, 3 pts, GF 3, GA 2, GD +1, form [L, W, L]
+    // bob: 3 played, 2 W, 0 D, 1 L → 6 pts; GF 4, GA 4, GD 0; form [L, W, W]
     expect(rows[1]).toMatchObject({
       username: 'bob',
       played: 3,
-      won: 1,
+      won: 2,
       drawn: 0,
-      lost: 2,
-      points: 3,
-      goalsFor: 3,
-      goalsAgainst: 2,
-      goalDifference: 1,
+      lost: 1,
+      points: 6,
+      goalsFor: 4,
+      goalsAgainst: 4,
+      goalDifference: 0,
     });
 
-    // carol: 3 played, 0 W, 2 D, 1 L, 2 pts, no scores → null goals, form [L, D, D]
+    // carol: 4 played, 0 W, 1 D, 3 L → 1 pt; GF 1, GA 3, GD −2; form [L, L, L, D]
     expect(rows[2]).toMatchObject({
       username: 'carol',
-      played: 3,
+      played: 4,
       won: 0,
-      drawn: 2,
-      lost: 1,
-      points: 2,
-      goalsFor: null,
-      goalsAgainst: null,
-      goalDifference: null,
+      drawn: 1,
+      lost: 3,
+      points: 1,
+      goalsFor: 1,
+      goalsAgainst: 3,
+      goalDifference: -2,
     });
   });
 
