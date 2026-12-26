@@ -1,3 +1,17 @@
+jest.mock('@galena-xp/database', () => ({
+  prisma: {
+    note: {
+      create: jest.fn(),
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+  },
+  PILOT_TENANT_ID: 'galena-xp-pilot',
+}));
+
+import { prisma } from '@galena-xp/database';
 import { NotesService } from '../src/modules/notes/notes.service';
 import type { AuthUser } from '../src/modules/iam/roles';
 
@@ -19,6 +33,20 @@ describe('NotesService role guards', () => {
     tenantId: 'galena-xp-pilot',
     role: 'attendant',
   };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (prisma.note.create as jest.Mock).mockResolvedValue({
+      id: 'note-1',
+      tenantId: 'galena-xp-pilot',
+      authorId: superadmin.userId,
+      roleScope: 'superadmin-private',
+      content: 'x',
+      tags: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  });
 
   it('blocks attendant from creating any note', async () => {
     await expect(
@@ -57,9 +85,8 @@ describe('NotesService role guards', () => {
   });
 
   it('does not throw Forbidden when superadmin creates a superadmin-private note', async () => {
-    // The guard must not block. If the DB is live, the call resolves.
-    // If the DB is unreachable, it rejects with a non-Forbidden error.
-    // Either way, it must not reject with the specific guard message.
+    // The guard must not block — the call reaches Prisma (mocked here so the
+    // test is deterministic and does not depend on a live DB connection).
     let guardThrew = false;
     try {
       await svc.create({
@@ -76,5 +103,7 @@ describe('NotesService role guards', () => {
       }
     }
     expect(guardThrew).toBe(false);
+    // Sanity: the create path actually ran — Prisma was called once.
+    expect(prisma.note.create).toHaveBeenCalledTimes(1);
   });
 });
