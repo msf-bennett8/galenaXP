@@ -216,17 +216,16 @@ export default function TeamsPage() {
   const [joinMessage, setJoinMessage] = useState('');
   const [joinOpen, setJoinOpen] = useState(false);
 
-  // Add member by player id
-  // Add-player modal: multi-select by username. `addSelected` maps playerId →
-  // username for the picked set (chip list + checked state); `addQuery` /
-  // `addMatches` drive the search input + results list.
+  // Add-player modal: auto-loaded directory + instant filter + select/deselect all.
+  // `addSelected` maps playerId → username for the picked set; `addDirectory`
+  // holds the active players fetched on open; `addQuery` filters client-side.
   const [addOpen, setAddOpen] = useState(false);
   const [addSelected, setAddSelected] = useState<Record<string, string>>({});
-  const [addQuery, setAddQuery] = useState('');
-  const [addMatches, setAddMatches] = useState<
-    Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>
+  const [addDirectory, setAddDirectory] = useState<
+    Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean; status?: string }>
   >([]);
-  const [addSearching, setAddSearching] = useState(false);
+  const [addQuery, setAddQuery] = useState('');
+  const [addLoading, setAddLoading] = useState(false);
 
   // Settings modal (replaces old Edit modal — same PATCH, more fields)
   const [editOpen, setEditOpen] = useState(false);
@@ -302,32 +301,42 @@ export default function TeamsPage() {
     return () => clearTimeout(t);
   }, [extraQuery, createOpen, needsCaptainPicker, captainPlayerId]);
 
-  // Debounced username search for the Add-player modal. Same endpoint the
-  // staff captain picker uses; only fires when the modal is open.
+  // Auto-load the active player directory when the Add-player modal opens.
+  // Same endpoint + filtering as TournamentRegistrationsModal (take=100, ACTIVE).
   useEffect(() => {
     if (!addOpen) return;
-    const q = addQuery.trim();
-    if (q.length === 0) {
-      setAddMatches([]);
-      setAddSearching(false);
-      return;
-    }
-    setAddSearching(true);
-    const t = setTimeout(async () => {
-      try {
-        const client = createApiClient();
-        const res = await client.GET('/api/v1/players/search', { params: { query: { q } } });
-        setAddMatches(
-          (res.data as unknown as Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>) ?? [],
-        );
-      } catch {
-        setAddMatches([]);
-      } finally {
-        setAddSearching(false);
-      }
-    }, 250);
-    return () => clearTimeout(t);
-  }, [addQuery, addOpen]);
+    let cancelled = false;
+    queueMicrotask(() => {
+      void (async () => {
+        setAddLoading(true);
+        try {
+          const client = createApiClient();
+          const res = await client.GET('/api/v1/players', {
+            params: { query: { take: 100, skip: 0 } },
+          });
+          if (cancelled) return;
+          const pData = res.data as unknown as
+            | { items?: Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean; status?: string }> }
+            | Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean; status?: string }>
+            | undefined;
+          const rows = Array.isArray(pData) ? pData : pData?.items ?? [];
+          setAddDirectory(
+            rows
+              .filter((p) => !p.status || p.status === 'ACTIVE')
+              .slice()
+              .sort((a, b) => a.username.localeCompare(b.username)),
+          );
+        } catch {
+          if (!cancelled) setAddDirectory([]);
+        } finally {
+          if (!cancelled) setAddLoading(false);
+        }
+      })();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [addOpen]);
 
   const tabs = isStaff ? TABS_FOR_STAFF : TABS_FOR_PLAYER;
 
@@ -557,15 +566,13 @@ export default function TeamsPage() {
     e.preventDefault();
     const ids = Object.keys(addSelected);
     if (!selected || ids.length === 0) {
-      setError('Search for a player and pick at least one.');
+      setError('Tick at least one player to add.');
       return;
     }
     setBusy(true);
     setError(null);
     try {
       const client = createApiClient();
-      // Add sequentially. Stop at the first failure so the user sees a
-      // meaningful message; earlier adds remain (they already succeeded).
       let added = 0;
       for (const playerId of ids) {
         const res = await client.POST('/api/v1/teams/{id}/members', {
@@ -579,7 +586,6 @@ export default function TeamsPage() {
               ? `Could not add ${msg} — the team may be full, or the player is already a member.`
               : `Added ${added} of ${ids.length}. Failed on ${msg}.`,
           );
-          // Refresh so the already-added members show.
           await loadDetail(selected.id);
           await loadTeams();
           return;
@@ -589,7 +595,6 @@ export default function TeamsPage() {
       setAddOpen(false);
       setAddSelected({});
       setAddQuery('');
-      setAddMatches([]);
       await loadDetail(selected.id);
       await loadTeams();
       flash(ids.length === 1 ? 'Player added.' : `${ids.length} players added.`);
@@ -1210,7 +1215,7 @@ export default function TeamsPage() {
                         onClick={() => {
                           setAddSelected({});
                           setAddQuery('');
-                          setAddMatches([]);
+                          setAddDirectory([]);
                           setAddOpen(true);
                         }}
                         className="min-h-[44px]"
@@ -1934,130 +1939,169 @@ export default function TeamsPage() {
       ) : null}
 
       {/* ── Add player modal ──────────────────────────────────────────────── */}
-      {addOpen && detail ? (
-        <Modal title={`Add player to ${detail.name}`} onClose={() => !busy && setAddOpen(false)}>
-          <p className="text-fluid-xs text-muted-foreground">
-            Search by username, pick one or more players. Can&apos;t find them?{' '}
-            <Link
-              href={addQuery.trim() ? `/users?q=${encodeURIComponent(addQuery.trim())}` : '/users'}
-              className="text-primary hover:underline"
-            >
-              Open Users
-            </Link>{' '}
-            for the full directory.
-          </p>
-          <form onSubmit={addMember} className="mt-3 space-y-3">
-            <div>
-              <label
-                htmlFor="add-player-search"
-                className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground"
+      {addOpen && detail ? (() => {
+        const memberIds = new Set(detail.members.map((m) => m.playerId));
+        const remainingSeats = Math.max(0, detail.maxMembers - detail.memberCount);
+        const q = addQuery.trim().toLowerCase();
+        const available = addDirectory.filter((p) => !memberIds.has(p.id));
+        const filtered = q
+          ? available.filter(
+              (p) => p.username.toLowerCase().includes(q) || p.id.toLowerCase().includes(q),
+            )
+          : available;
+        const selectedCount = Object.keys(addSelected).length;
+        // Select-all should never exceed remaining seats.
+        const bulkTarget = Math.min(filtered.length, remainingSeats);
+        const allSelected =
+          filtered.length > 0 &&
+          filtered.slice(0, bulkTarget).every((p) => !!addSelected[p.id]);
+
+        function toggle(id: string, username: string) {
+          setAddSelected((cur) => {
+            if (cur[id]) {
+              const next = { ...cur };
+              delete next[id];
+              return next;
+            }
+            if (Object.keys(cur).length >= remainingSeats) return cur;
+            return { ...cur, [id]: username };
+          });
+        }
+
+        function setVisible(next: boolean) {
+          setAddSelected((cur) => {
+            if (!next) {
+              const copy = { ...cur };
+              for (const p of filtered) delete copy[p.id];
+              return copy;
+            }
+            const copy = { ...cur };
+            let count = Object.keys(copy).length;
+            for (const p of filtered) {
+              if (count >= remainingSeats) break;
+              if (!copy[p.id]) {
+                copy[p.id] = p.username;
+                count += 1;
+              }
+            }
+            return copy;
+          });
+        }
+
+        return (
+          <Modal title={`Add player to ${detail.name}`} onClose={() => !busy && setAddOpen(false)}>
+            <p className="text-fluid-xs text-muted-foreground">
+              Pick one or more players to add to the roster.{' '}
+              <strong className="text-foreground">{remainingSeats}</strong> seat
+              {remainingSeats === 1 ? '' : 's'} remaining. Can&apos;t find them?{' '}
+              <Link
+                href={addQuery.trim() ? `/users?q=${encodeURIComponent(addQuery.trim())}` : '/users'}
+                className="text-primary hover:underline"
               >
-                Players
-              </label>
+                Open Users
+              </Link>{' '}
+              for the full directory.
+            </p>
 
-              {/* Picked-players chips */}
-              {Object.keys(addSelected).length > 0 ? (
-                <ul className="mt-1 flex flex-wrap gap-1">
-                  {Object.entries(addSelected).map(([id, username]) => (
-                    <li key={id}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setAddSelected((cur) => {
-                            const next = { ...cur };
-                            delete next[id];
-                            return next;
-                          })
-                        }
-                        className="inline-flex items-center gap-1 rounded-full border border-primary/50 bg-primary/10 px-2 py-1 text-fluid-xs text-primary hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-label={`Remove ${username}`}
-                      >
-                        {username} <span aria-hidden>×</span>
-                      </button>
-                    </li>
-                  ))}
+            <form onSubmit={addMember} className="mt-3 space-y-3">
+              {/* Search filter */}
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden>
+                  ⌕
+                </span>
+                <Input
+                  id="add-player-search"
+                  value={addQuery}
+                  onChange={(e) => setAddQuery(e.target.value)}
+                  placeholder="Filter by username…"
+                  autoComplete="off"
+                  className="min-h-[44px] pl-8"
+                />
+              </div>
+
+              {/* Header + Select/Deselect all */}
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Players — tick to add ({selectedCount}/{remainingSeats} seats)
+                </h3>
+                {filtered.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setVisible(!allSelected)}
+                    disabled={busy || remainingSeats === 0}
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {allSelected ? 'Deselect all' : 'Select all'}
+                  </button>
+                ) : null}
+              </div>
+
+              {/* Directory list */}
+              {addLoading ? (
+                <p className="text-fluid-sm text-muted-foreground">Loading players…</p>
+              ) : filtered.length === 0 ? (
+                <p className="text-fluid-sm italic text-muted-foreground">
+                  {q
+                    ? 'No players match your filter.'
+                    : remainingSeats === 0
+                      ? 'This team is already at its maximum member count.'
+                      : 'No active players available to add.'}
+                </p>
+              ) : (
+                <ul className="max-h-56 divide-y divide-border/60 overflow-y-auto rounded-md border border-border/60">
+                  {filtered.map((p) => {
+                    const picked = !!addSelected[p.id];
+                    const atCap = !picked && selectedCount >= remainingSeats;
+                    return (
+                      <li key={p.id}>
+                        <label
+                          className={[
+                            'flex items-center justify-between gap-2 px-3 py-2 text-fluid-sm transition-colors',
+                            atCap ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-secondary/40',
+                          ].join(' ')}
+                        >
+                          <span className="flex min-w-0 items-center gap-3">
+                            <input
+                              type="checkbox"
+                              checked={picked}
+                              disabled={busy || atCap}
+                              onChange={() => toggle(p.id, p.username)}
+                              className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
+                              aria-label={`${picked ? 'Uncheck' : 'Check'} ${p.username}`}
+                            />
+                            <span className="truncate font-medium text-foreground">{p.username}</span>
+                            {p.isManaged ? <Badge variant="default">Managed</Badge> : null}
+                            {p.isMinor ? <Badge variant="warning">Minor</Badge> : null}
+                          </span>
+                          <span className="flex shrink-0 items-center gap-2 text-fluid-xs text-muted-foreground">
+                            {picked ? <Badge variant="success">Will add</Badge> : null}
+                          </span>
+                        </label>
+                      </li>
+                    );
+                  })}
                 </ul>
-              ) : null}
+              )}
 
-              <Input
-                id="add-player-search"
-                value={addQuery}
-                onChange={(e) => setAddQuery(e.target.value)}
-                placeholder="Search username…"
-                autoComplete="off"
-                className="mt-1 min-h-[44px]"
-              />
-
-              {addQuery.trim().length > 0 ? (
-                <ul className="mt-1 max-h-48 overflow-y-auto rounded-md border border-border bg-background py-1 text-fluid-sm">
-                  {addSearching ? (
-                    <li className="px-3 py-2 text-fluid-xs text-muted-foreground">Searching…</li>
-                  ) : addMatches.length === 0 ? (
-                    <li className="px-3 py-2 text-fluid-xs italic text-muted-foreground">
-                      No players match. Try the Users page.
-                    </li>
-                  ) : (
-                    addMatches.map((m) => {
-                      const picked = !!addSelected[m.id];
-                      return (
-                        <li key={m.id}>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setAddSelected((cur) => {
-                                if (cur[m.id]) {
-                                  const next = { ...cur };
-                                  delete next[m.id];
-                                  return next;
-                                }
-                                return { ...cur, [m.id]: m.username };
-                              })
-                            }
-                            aria-pressed={picked}
-                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <span className="flex items-center gap-2">
-                              <span
-                                aria-hidden
-                                className={[
-                                  'inline-flex h-4 w-4 items-center justify-center rounded border',
-                                  picked ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
-                                ].join(' ')}
-                              >
-                                {picked ? '✓' : ''}
-                              </span>
-                              <span className="truncate">{m.username}</span>
-                            </span>
-                            <span className="flex items-center gap-1 text-fluid-xs text-muted-foreground">
-                              {m.isManaged ? <span>managed</span> : null}
-                              {m.isMinor ? <span>minor</span> : null}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })
-                  )}
-                </ul>
-              ) : null}
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={() => setAddOpen(false)} disabled={busy} className="min-h-[44px]">
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                loading={busy}
-                disabled={Object.keys(addSelected).length === 0}
-                className="min-h-[44px]"
-              >
-                Add {Object.keys(addSelected).length > 1 ? `${Object.keys(addSelected).length} players` : 'player'}
-              </Button>
-            </div>
-          </form>
-        </Modal>
-      ) : null}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setAddOpen(false)} disabled={busy} className="min-h-[44px]">
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  loading={busy}
+                  disabled={selectedCount === 0}
+                  className="min-h-[44px]"
+                >
+                  Add {selectedCount > 1 ? `${selectedCount} players` : 'player'}
+                </Button>
+              </div>
+            </form>
+          </Modal>
+        );
+      })() : null}
 
       {/* ── Team settings modal ───────────────────────────────────────────── */}
       {editOpen && detail ? (
