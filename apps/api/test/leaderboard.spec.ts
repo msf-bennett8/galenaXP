@@ -1,7 +1,7 @@
 jest.mock('@galena-xp/database', () => ({
   prisma: {
     player: { findMany: jest.fn() },
-    match: { count: jest.fn() },
+    match: { findMany: jest.fn() },
   },
 }));
 
@@ -13,68 +13,76 @@ describe('PlayersService.leaderboard', () => {
 
   beforeEach(() => {
     (prisma.player.findMany as jest.Mock).mockReset();
-    (prisma.match.count as jest.Mock).mockReset();
+    (prisma.match.findMany as jest.Mock).mockReset();
   });
 
-  it('ranks by wins across both player positions', async () => {
+  it('ranks by points, then GD, then GF, across both player positions', async () => {
     (prisma.player.findMany as jest.Mock).mockResolvedValue([
       { id: 'p1', username: 'alice' },
       { id: 'p2', username: 'bob' },
       { id: 'p3', username: 'carol' },
     ]);
 
-    // The service calls match.count with these where-clauses, in this order:
-    //   winsAsP1: { result: 'p1win', player1Id: X }
-    //   winsAsP2: { result: 'p2win', player2Id: X }
-    //   lossesAsP1: { result: 'p2win', player1Id: X }
-    //   lossesAsP2: { result: 'p1win', player2Id: X }
-    //   drawsAsP1: { result: 'draw', player1Id: X }
-    //   drawsAsP2: { result: 'draw', player2Id: X }
-    //
-    // Target stats (from the original E5 test intent):
-    //   alice: 3 wins (2 as p1, 1 as p2), 0 losses, 0 draws → 3 total
-    //   bob:   1 win (1 as p1, 0 as p2), 2 losses, 0 draws → 3 total
-    //   carol: 0 everywhere → filtered out
-    (prisma.match.count as jest.Mock).mockImplementation(async (args) => {
-      const w = args.where;
-      const id = w.player1Id ?? w.player2Id;
-      const side = w.player1Id ? 'p1' : 'p2';
-      const key = `${id}:${side}:${w.result}`;
-      const map: Record<string, number> = {
-        'p1:p1:p1win': 2, // alice wins as p1
-        'p1:p2:p2win': 1, // alice wins as p2
-        'p1:p1:p2win': 0, // alice losses as p1
-        'p1:p2:p1win': 0, // alice losses as p2
-        'p1:p1:draw': 0,
-        'p1:p2:draw': 0,
-        'p2:p1:p1win': 1, // bob wins as p1
-        'p2:p2:p2win': 0,
-        'p2:p1:p2win': 2, // bob losses as p1
-        'p2:p2:p1win': 0,
-        'p2:p1:draw': 0,
-        'p2:p2:draw': 0,
-        'p3:p1:p1win': 0,
-        'p3:p2:p2win': 0,
-        'p3:p1:p2win': 0,
-        'p3:p2:p1win': 0,
-        'p3:p1:draw': 0,
-        'p3:p2:draw': 0,
-      };
-      return map[key] ?? 0;
-    });
+    // alice: 2 wins (p1win as p1, p2win as p2) → 6 pts, scored 3, conceded 1 → GD +2
+    // bob:   1 win, 2 losses → 3 pts, scored 2, conceded 2 → GD 0
+    // carol: 1 draw → 1 pt, no scores → GF/GA/GD null
+    (prisma.match.findMany as jest.Mock).mockResolvedValue([
+      { player1Id: 'p1', player2Id: 'p2', result: 'p1win', player1Score: 3, player2Score: 1, playedAt: new Date('2026-12-01') },
+      { player1Id: 'p3', player2Id: 'p1', result: 'p2win', player1Score: null, player2Score: null, playedAt: new Date('2026-12-02') },
+      { player1Id: 'p2', player2Id: 'p3', result: 'p1win', player1Score: 2, player2Score: 1, playedAt: new Date('2026-12-03') },
+      { player1Id: 'p3', player2Id: 'p2', result: 'p2win', player1Score: 0, player2Score: 1, playedAt: new Date('2026-12-04') },
+      { player1Id: 'p1', player2Id: 'p3', result: 'draw', player1Score: null, player2Score: null, playedAt: new Date('2026-12-05') },
+    ]);
 
     const rows = await svc.leaderboard(5);
-    expect(rows.map((r) => r.username)).toEqual(['alice', 'bob']);
-    expect(rows[0].wins).toBe(3);
-    expect(rows[1].wins).toBe(1);
-    expect(rows[0].total).toBe(3);
+    expect(rows.map((r) => r.username)).toEqual(['alice', 'bob', 'carol']);
+
+    // alice: 3 played, 2 W, 1 D, 0 L, 6 pts, GF 3, GA 1, GD +2, form [W, W, D]
+    expect(rows[0]).toMatchObject({
+      username: 'alice',
+      played: 3,
+      won: 2,
+      drawn: 1,
+      lost: 0,
+      points: 7,
+      goalsFor: 3,
+      goalsAgainst: 1,
+      goalDifference: 2,
+      form: ['W', 'W', 'D'],
+    });
+
+    // bob: 3 played, 1 W, 0 D, 2 L, 3 pts, GF 3, GA 2, GD +1, form [L, W, L]
+    expect(rows[1]).toMatchObject({
+      username: 'bob',
+      played: 3,
+      won: 1,
+      drawn: 0,
+      lost: 2,
+      points: 3,
+      goalsFor: 3,
+      goalsAgainst: 2,
+      goalDifference: 1,
+    });
+
+    // carol: 3 played, 0 W, 2 D, 1 L, 2 pts, no scores → null goals, form [L, D, D]
+    expect(rows[2]).toMatchObject({
+      username: 'carol',
+      played: 3,
+      won: 0,
+      drawn: 2,
+      lost: 1,
+      points: 2,
+      goalsFor: null,
+      goalsAgainst: null,
+      goalDifference: null,
+    });
   });
 
   it('returns empty when all players have zero matches', async () => {
     (prisma.player.findMany as jest.Mock).mockResolvedValue([
       { id: 'p1', username: 'alice' },
     ]);
-    (prisma.match.count as jest.Mock).mockResolvedValue(0);
+    (prisma.match.findMany as jest.Mock).mockResolvedValue([]);
 
     const rows = await svc.leaderboard(5);
     expect(rows).toEqual([]);

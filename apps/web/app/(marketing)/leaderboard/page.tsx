@@ -30,6 +30,15 @@ interface LeaderboardEntry {
   losses: number;
   draws: number;
   total: number;
+  played: number;
+  won: number;
+  lost: number;
+  drawn: number;
+  goalsFor: number | null;
+  goalsAgainst: number | null;
+  goalDifference: number | null;
+  points: number;
+  form: string[];
 }
 
 interface PlayerSearchRow {
@@ -52,6 +61,38 @@ const LEFT_NAV = [
   { id: 'how-it-works', label: 'How the leaderboard works' },
   { id: 'fair-play', label: 'Fair play & disputes' },
 ];
+
+/** Form pills — last-5 results (W/D/L). Large screens only (the table). */
+function FormPills({ form }: { form: string[] }) {
+  if (!form || form.length === 0) return <span className="text-muted-foreground">—</span>;
+  return (
+    <span className="inline-flex items-center gap-1">
+      {form.map((r, i) => {
+        const cls =
+          r === 'W'
+            ? 'bg-[hsl(var(--pos-variance-positive))]/20 text-[hsl(var(--pos-variance-positive))] border-[hsl(var(--pos-variance-positive))]/40'
+            : r === 'L'
+              ? 'bg-destructive/20 text-destructive border-destructive/40'
+              : 'bg-secondary text-muted-foreground border-border';
+        return (
+          <span
+            key={i}
+            aria-label={r === 'W' ? 'Win' : r === 'L' ? 'Loss' : 'Draw'}
+            className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-bold ${cls}`}
+          >
+            {r}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** Goal column cell — renders a styled em-dash when the value is null (legacy match, no score). */
+function GoalCell({ value }: { value: number | null }) {
+  if (value == null) return <span className="text-muted-foreground" title="No scores recorded for this player's matches">—</span>;
+  return <span className="font-mono">{value}</span>;
+}
 
 export default function LeaderboardPage() {
   const { user, status } = useCurrentUser();
@@ -160,7 +201,7 @@ export default function LeaderboardPage() {
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Leaderboard' }]}
         eyebrow="Players"
         title="Leaderboard"
-        description="Top players by match wins across the lounge. Every recorded match feeds your rank — managed players appear by display name only."
+        description="Top players by points across the lounge. Every recorded match feeds your rank — managed players appear by display name only."
         actions={
           isSignedIn ? (
             <Link
@@ -209,8 +250,8 @@ export default function LeaderboardPage() {
               How ranking works
             </h2>
             <p className="mt-1 text-fluid-xs leading-relaxed text-muted-foreground">
-              Ranked by total wins; ties are broken by matches played. Only players with at least one
-              recorded match appear.
+              Ranked by points (3 for a win, 1 for a draw); ties break by goal difference, then goals
+              scored, then wins. Only players with at least one recorded match appear.
             </p>
           </div>
         }
@@ -233,7 +274,7 @@ export default function LeaderboardPage() {
           icon={<Trophy className="h-5 w-5" aria-hidden />}
           description={
             boardTab === 'players'
-              ? 'Ranked by match wins across the pilot lounge. Display name only — no personal data is shown.'
+              ? 'Ranked by points (3 for a win, 1 for a draw) across the pilot lounge. Display name only — no personal data is shown.'
               : 'Team standings computed from played league fixtures. Position, form and points update as results are recorded.'
           }
           action={
@@ -315,71 +356,144 @@ export default function LeaderboardPage() {
                 <table className="w-full text-fluid-sm">
                   <thead>
                     <tr className="border-b border-border/60 text-fluid-xs uppercase tracking-wider text-muted-foreground">
-                      <th scope="col" className="px-4 py-3 text-left w-20">Rank</th>
-                      <th scope="col" className="px-4 py-3 text-left">Player</th>
-                      <th scope="col" className="px-4 py-3 text-right">W</th>
-                      <th scope="col" className="px-4 py-3 text-right">L</th>
-                      <th scope="col" className="px-4 py-3 text-right">D</th>
-                      <th scope="col" className="px-4 py-3 text-right">Played</th>
+                      <th scope="col" className="px-3 py-3 text-left w-16">Pos</th>
+                      <th scope="col" className="px-3 py-3 text-left">Player</th>
+                      <th scope="col" className="px-2 py-3 text-right">Pl</th>
+                      <th scope="col" className="px-2 py-3 text-right">W</th>
+                      <th scope="col" className="px-2 py-3 text-right">D</th>
+                      <th scope="col" className="px-2 py-3 text-right">L</th>
+                      <th scope="col" className="px-2 py-3 text-right">GF</th>
+                      <th scope="col" className="px-2 py-3 text-right">GA</th>
+                      <th scope="col" className="px-2 py-3 text-right">GD</th>
+                      <th scope="col" className="px-2 py-3 text-right font-bold">Pts</th>
+                      <th scope="col" className="px-3 py-3 text-left">Form</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r, i) => (
-                      <tr key={r.id} className="border-b border-border/40 last:border-b-0">
-                        <td className="px-4 py-3">
-                          <Badge variant={i === 0 ? 'success' : i < 3 ? 'default' : 'muted'}>
-                            <span className="inline-flex items-center gap-1">
-                              {i === 0 ? <Crown className="h-3 w-3" aria-hidden /> : null}
-                              #{i + 1}
-                            </span>
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3 font-semibold text-foreground">{r.username}</td>
-                        <td className="px-4 py-3 text-right font-mono">{r.wins}</td>
-                        <td className="px-4 py-3 text-right font-mono">{r.losses}</td>
-                        <td className="px-4 py-3 text-right font-mono">{r.draws}</td>
-                        <td className="px-4 py-3 text-right font-mono">{r.total}</td>
-                      </tr>
-                    ))}
+                    {rows.map((r, i) => {
+                      const gd = r.goalDifference;
+                      const gdCls =
+                        gd == null
+                          ? ''
+                          : gd > 0
+                            ? 'text-[hsl(var(--pos-variance-positive))]'
+                            : gd < 0
+                              ? 'text-destructive'
+                              : '';
+                      return (
+                        <tr key={r.id} className="border-b border-border/40 last:border-b-0">
+                          <td className="px-3 py-3">
+                            <Badge variant={i === 0 ? 'success' : i < 3 ? 'default' : 'muted'}>
+                              <span className="inline-flex items-center gap-1">
+                                {i === 0 ? <Crown className="h-3 w-3" aria-hidden /> : null}
+                                #{i + 1}
+                              </span>
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-3 font-semibold text-foreground">{r.username}</td>
+                          <td className="px-2 py-3 text-right font-mono">{r.played}</td>
+                          <td className="px-2 py-3 text-right font-mono">{r.won}</td>
+                          <td className="px-2 py-3 text-right font-mono">{r.drawn}</td>
+                          <td className="px-2 py-3 text-right font-mono">{r.lost}</td>
+                          <td className="px-2 py-3 text-right">
+                            <GoalCell value={r.goalsFor} />
+                          </td>
+                          <td className="px-2 py-3 text-right">
+                            <GoalCell value={r.goalsAgainst} />
+                          </td>
+                          <td className={`px-2 py-3 text-right font-mono ${gdCls}`}>
+                            {gd == null ? (
+                              <span
+                                className="text-muted-foreground"
+                                title="No scores recorded for this player's matches"
+                              >
+                                —
+                              </span>
+                            ) : gd > 0 ? (
+                              `+${gd}`
+                            ) : (
+                              gd
+                            )}
+                          </td>
+                          <td className="px-2 py-3 text-right font-mono font-bold text-foreground">{r.points}</td>
+                          <td className="px-3 py-3">
+                            <FormPills form={r.form} />
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
 
               {/* Mobile cards */}
               <div className="grid grid-cols-1 gap-3 md:hidden">
-                {rows.map((r, i) => (
-                  <div
-                    key={r.id}
-                    className="rounded-xl border border-border/60 bg-background/50 p-4"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-fluid-base font-semibold text-foreground">
-                        {r.username}
-                      </span>
-                      <Badge variant={i === 0 ? 'success' : i < 3 ? 'default' : 'muted'}>
-                        #{i + 1}
-                      </Badge>
+                {rows.map((r, i) => {
+                  const gd = r.goalDifference;
+                  const gdCls =
+                    gd == null
+                      ? 'text-muted-foreground'
+                      : gd > 0
+                        ? 'text-[hsl(var(--pos-variance-positive))]'
+                        : gd < 0
+                          ? 'text-destructive'
+                          : 'text-foreground';
+                  return (
+                    <div
+                      key={r.id}
+                      className="rounded-xl border border-border/60 bg-background/50 p-4"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-fluid-base font-semibold text-foreground">
+                          {r.username}
+                        </span>
+                        <Badge variant={i === 0 ? 'success' : i < 3 ? 'default' : 'muted'}>
+                          #{i + 1}
+                        </Badge>
+                      </div>
+                      <dl className="mt-3 grid grid-cols-4 gap-2 text-center">
+                        <div>
+                          <dt className="text-fluid-xs uppercase text-muted-foreground">Pl</dt>
+                          <dd className="font-mono text-fluid-base font-bold text-foreground">{r.played}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-fluid-xs uppercase text-muted-foreground">W</dt>
+                          <dd className="font-mono text-fluid-base font-bold text-foreground">{r.won}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-fluid-xs uppercase text-muted-foreground">D</dt>
+                          <dd className="font-mono text-fluid-base font-bold text-foreground">{r.drawn}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-fluid-xs uppercase text-muted-foreground">L</dt>
+                          <dd className="font-mono text-fluid-base font-bold text-foreground">{r.lost}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-fluid-xs uppercase text-muted-foreground">GF</dt>
+                          <dd className="font-mono text-fluid-base font-bold text-foreground">
+                            {r.goalsFor == null ? <span className="text-muted-foreground">—</span> : r.goalsFor}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-fluid-xs uppercase text-muted-foreground">GA</dt>
+                          <dd className="font-mono text-fluid-base font-bold text-foreground">
+                            {r.goalsAgainst == null ? <span className="text-muted-foreground">—</span> : r.goalsAgainst}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-fluid-xs uppercase text-muted-foreground">GD</dt>
+                          <dd className={`font-mono text-fluid-base font-bold ${gdCls}`}>
+                            {gd == null ? '—' : gd > 0 ? `+${gd}` : gd}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-fluid-xs uppercase text-muted-foreground">Pts</dt>
+                          <dd className="font-mono text-fluid-base font-bold text-foreground">{r.points}</dd>
+                        </div>
+                      </dl>
                     </div>
-                    <dl className="mt-3 grid grid-cols-4 gap-2 text-center">
-                      <div>
-                        <dt className="text-fluid-xs uppercase text-muted-foreground">W</dt>
-                        <dd className="font-mono text-fluid-base font-bold text-foreground">{r.wins}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-fluid-xs uppercase text-muted-foreground">L</dt>
-                        <dd className="font-mono text-fluid-base font-bold text-foreground">{r.losses}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-fluid-xs uppercase text-muted-foreground">D</dt>
-                        <dd className="font-mono text-fluid-base font-bold text-foreground">{r.draws}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-fluid-xs uppercase text-muted-foreground">Played</dt>
-                        <dd className="font-mono text-fluid-base font-bold text-foreground">{r.total}</dd>
-                      </div>
-                    </dl>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}
@@ -436,8 +550,8 @@ export default function LeaderboardPage() {
               </div>
               <h3 className="text-fluid-base font-semibold text-foreground">Rank updates</h3>
               <p className="mt-1 text-fluid-sm leading-relaxed text-muted-foreground">
-                Wins sort first; ties break by matches played. Only players with at least one recorded
-                match appear.
+                Points sort first (3 for a win, 1 for a draw); ties break by goal difference, then
+                goals scored. Only players with at least one recorded match appear.
               </p>
             </div>
             <div className="rounded-xl border border-border/60 bg-background/50 p-5">
@@ -495,6 +609,8 @@ function RecordMatchModal({
   const [p2, setP2] = useState<PlayerSearchRow | null>(null);
   const [stationId, setStationId] = useState(STATIONS[0]!.id);
   const [result, setResult] = useState<MatchResult>('p1win');
+  const [score1, setScore1] = useState('');
+  const [score2, setScore2] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -515,12 +631,29 @@ function RecordMatchModal({
       setError('Pick two different players.');
       return;
     }
+    const s1 = score1.trim() === '' ? undefined : Number(score1);
+    const s2 = score2.trim() === '' ? undefined : Number(score2);
+    if (s1 !== undefined && (!Number.isInteger(s1) || s1 < 0 || s1 > 99)) {
+      setError('Player 1 score must be a whole number between 0 and 99.');
+      return;
+    }
+    if (s2 !== undefined && (!Number.isInteger(s2) || s2 < 0 || s2 > 99)) {
+      setError('Player 2 score must be a whole number between 0 and 99.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       const client = createApiClient();
       const { error: err } = await client.POST('/api/v1/matches', {
-        body: { player1Id: p1.id, player2Id: p2.id, stationId, result },
+        body: {
+          player1Id: p1.id,
+          player2Id: p2.id,
+          stationId,
+          result,
+          ...(s1 !== undefined ? { player1Score: s1 } : {}),
+          ...(s2 !== undefined ? { player2Score: s2 } : {}),
+        },
       });
       if (err) {
         setError('Failed to record match.');
@@ -647,6 +780,35 @@ function RecordMatchModal({
               <option value="p2win">Player 2 wins</option>
               <option value="draw">Draw</option>
             </select>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex flex-col gap-1 text-fluid-xs uppercase tracking-wider text-muted-foreground">
+            {p1 ? `${p1.username} score (optional)` : 'Player 1 score (optional)'}
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={99}
+              value={score1}
+              onChange={(e) => setScore1(e.target.value)}
+              placeholder="—"
+              className="min-h-[44px] rounded-md border border-input bg-background px-2 py-2 font-mono text-fluid-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-fluid-xs uppercase tracking-wider text-muted-foreground">
+            {p2 ? `${p2.username} score (optional)` : 'Player 2 score (optional)'}
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={99}
+              value={score2}
+              onChange={(e) => setScore2(e.target.value)}
+              placeholder="—"
+              className="min-h-[44px] rounded-md border border-input bg-background px-2 py-2 font-mono text-fluid-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
           </label>
         </div>
 

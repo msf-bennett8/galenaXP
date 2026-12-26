@@ -718,7 +718,7 @@ export interface paths {
         get: operations["TournamentsController_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["TournamentsController_remove"];
         options?: never;
         head?: never;
         patch: operations["TournamentsController_update"];
@@ -2126,6 +2126,16 @@ export interface components {
             losses: number;
             draws: number;
             total: number;
+            played: number;
+            won: number;
+            lost: number;
+            drawn: number;
+            goalsFor: number | null;
+            goalsAgainst: number | null;
+            goalDifference: number | null;
+            points: number;
+            /** @description Last 5 results, most recent last */
+            form: string[];
         };
         CreateManagedPlayerBody: {
             /** @example brian_k */
@@ -4185,6 +4195,25 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TournamentDetailResponse"];
                 };
+            };
+        };
+    };
+    TournamentsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

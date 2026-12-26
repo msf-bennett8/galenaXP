@@ -1521,6 +1521,24 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "TournamentsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        }
       }
     },
     "/api/v1/tournaments/{id}/teams": {
@@ -5332,6 +5350,40 @@
           },
           "total": {
             "type": "number"
+          },
+          "played": {
+            "type": "number"
+          },
+          "won": {
+            "type": "number"
+          },
+          "lost": {
+            "type": "number"
+          },
+          "drawn": {
+            "type": "number"
+          },
+          "goalsFor": {
+            "type": "number",
+            "nullable": true
+          },
+          "goalsAgainst": {
+            "type": "number",
+            "nullable": true
+          },
+          "goalDifference": {
+            "type": "number",
+            "nullable": true
+          },
+          "points": {
+            "type": "number"
+          },
+          "form": {
+            "description": "Last 5 results, most recent last",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -5340,7 +5392,16 @@
           "wins",
           "losses",
           "draws",
-          "total"
+          "total",
+          "played",
+          "won",
+          "lost",
+          "drawn",
+          "goalsFor",
+          "goalsAgainst",
+          "goalDifference",
+          "points",
+          "form"
         ]
       },
       "CreateManagedPlayerBody": {
