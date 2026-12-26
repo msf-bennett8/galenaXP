@@ -542,6 +542,14 @@ export default function LeagueDetailPage() {
             title="Match schedule"
             icon={<CalendarDays className="h-5 w-5" aria-hidden />}
             description="Round-robin fixtures scheduled on the league's match days. Admins can reschedule, postpone, cancel or swap; staff record results."
+            action={
+              <Link
+                href={`/fixtures?view=leagues&league=${leagueId}&when=upcoming`}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Open in Fixtures page <ChevronRight className="h-3 w-3" aria-hidden />
+              </Link>
+            }
           >
             {fixturesByStatus.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-10 text-center text-fluid-sm text-muted-foreground">

@@ -6,6 +6,7 @@ import {
   Users,
   Plus,
   Swords,
+  ChevronRight,
   X,
   UserPlus,
   Check,
@@ -1110,6 +1111,14 @@ export default function TeamsPage() {
                           </Button>
                         ) : null}
                       </>
+                    ) : null}
+                    {detail.leagueId ? (
+                      <Link
+                        href={`/fixtures?view=leagues&league=${detail.leagueId}&when=upcoming`}
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        Fixtures <ChevronRight className="h-3 w-3" aria-hidden />
+                      </Link>
                     ) : null}
                     {canManage ? (
                       <Button

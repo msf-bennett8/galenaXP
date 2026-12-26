@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronRight } from 'lucide-react';
 import { Badge } from '@galena-xp/ui';
 import { leagueStatusVariant, matchDaysLabel } from '@/lib/league-helpers';
 
@@ -63,12 +63,20 @@ export function LeagueSwitcher({
           <span>· {selected.teams?.length ?? 0} teams</span>
         </p>
       </div>
-      <Link
-        href={`/leagues/${selected.id}`}
-        className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-4 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        Open league <ChevronRight className="h-4 w-4" aria-hidden />
-      </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          href={`/fixtures?view=leagues&league=${selected.id}&when=upcoming`}
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-4 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <CalendarDays className="h-4 w-4" aria-hidden /> View fixtures
+        </Link>
+        <Link
+          href={`/leagues/${selected.id}`}
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-4 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Open league <ChevronRight className="h-4 w-4" aria-hidden />
+        </Link>
+      </div>
     </div>
   );
 }

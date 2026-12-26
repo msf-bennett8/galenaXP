@@ -59,8 +59,9 @@ const WORKSPACE: PanelLink[] = [
   { href: '/inbox', label: 'Inbox', icon: MessageSquare, roles: ['player', 'attendant', 'admin', 'superadmin'] },
   { href: '/messages', label: 'Messages', icon: MessageSquare, roles: ['player', 'attendant', 'admin', 'superadmin'] },
   { href: '/notifications', label: 'Notifications', icon: Bell, roles: ['player', 'attendant', 'admin', 'superadmin'] },
-  { href: '/wallet', label: 'Wallet & Payments', icon: Wallet, roles: ['player', 'admin', 'superadmin'] },
+  { href: '/fixtures', label: 'Fixtures', icon: CalendarDays, roles: ['player', 'attendant', 'admin', 'superadmin'] },
   { href: '/leaderboard', label: 'Leaderboard', icon: Trophy, roles: ['player', 'attendant', 'admin', 'superadmin'] },
+  { href: '/wallet', label: 'Wallet & Payments', icon: Wallet, roles: ['player', 'admin', 'superadmin'] },
 ];
 
 const ADMIN_ITEMS: PanelLink[] = [
