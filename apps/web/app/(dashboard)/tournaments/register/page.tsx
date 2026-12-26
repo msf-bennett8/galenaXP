@@ -310,7 +310,6 @@ export default function RegisterTournamentPage() {
                       {successId === t.id ? (
                         <Badge variant="success">
                           <CheckCircle2 className="h-3 w-3" aria-hidden /> Registered
-                          {registeredTeamByTournament[t.id] ? ` · ${registeredTeamByTournament[t.id]}` : ''}
                         </Badge>
                       ) : user?.role === 'player' || isOperator ? (
                         <Button

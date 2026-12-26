@@ -73,6 +73,8 @@ export function RegisterTournamentModal({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!tournament) return; // narrow for the closure (TS doesn't flow the render guard into submit)
+    const tournamentId = tournament.id;
     setError(null);
     if (mode === 'individual') {
       if (!playerId) { setError('No player identity found — sign in as a player first.'); return; }
@@ -85,12 +87,12 @@ export function RegisterTournamentModal({
       let res;
       if (mode === 'team') {
         res = await client.POST('/api/v1/tournaments/{id}/teams/enter', {
-          params: { path: { id: tournament.id } },
+          params: { path: { id: tournamentId } },
           body: { teamId, paidEntryFee: false },
         });
       } else {
         res = await client.POST('/api/v1/tournaments/{id}/enter', {
-          params: { path: { id: tournament.id } },
+          params: { path: { id: tournamentId } },
           body: { playerId: playerId as string, paidEntryFee: false },
         });
       }

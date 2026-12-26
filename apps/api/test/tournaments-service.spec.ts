@@ -30,7 +30,9 @@ describe('TournamentsService — create / update / requests / enterTeam guard', 
   const svc = new TournamentsService();
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    // Reset mock call queues too — clearAllMocks only clears call history,
+    // not the mockResolvedValueOnce queues that leak between tests.
+    jest.resetAllMocks();
     (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma));
   });
 
@@ -166,6 +168,8 @@ describe('TournamentsService — create / update / requests / enterTeam guard', 
     });
     (prisma.team.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'team1', _count: { members: 2 } });
     (prisma.teamMember.findMany as jest.Mock).mockResolvedValueOnce([{ playerId: 'p1' }, { playerId: 'p2' }]);
+    // The conflict lookup is the only tournamentTeamEntry.findFirst call in this
+    // path — return the conflicting entry.
     (prisma.tournamentTeamEntry.findFirst as jest.Mock).mockResolvedValueOnce({
       id: 'other-entry', teamId: 'team2', team: { name: 'Other FC' },
     });
