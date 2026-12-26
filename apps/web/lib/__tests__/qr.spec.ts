@@ -33,7 +33,7 @@ describe('qr payload helpers', () => {
     expect(parseQrPayload(JSON.stringify({ kind: 'station' }))).toBeNull();
   });
 
-  it('parses every supported kind', () => {
+  it('parses every supported kind (URL form)', () => {
     const payloads: QrPayload[] = [
       { kind: 'booking', uuid, sig },
       { kind: 'team-join', teamId: 'team-1' },
@@ -43,7 +43,23 @@ describe('qr payload helpers', () => {
       { kind: 'account' },
     ];
     for (const p of payloads) {
-      expect(parseQrPayload(encodeQrPayload(p))).toEqual(p);
+      const encoded = encodeQrPayload(p);
+      expect(encoded).toContain('/scan?qr=');
+      expect(parseQrPayload(encoded)).toEqual(p);
+    }
+  });
+
+  it('still parses legacy raw-JSON QR codes', () => {
+    const payloads: QrPayload[] = [
+      { kind: 'booking', uuid, sig },
+      { kind: 'team-join', teamId: 'team-1' },
+      { kind: 'tournament', tournamentId: 'trn-1' },
+      { kind: 'station', stationId: 'st-1' },
+      { kind: 'training' },
+      { kind: 'account' },
+    ];
+    for (const p of payloads) {
+      expect(parseQrPayload(JSON.stringify(p))).toEqual(p);
     }
   });
 
