@@ -312,15 +312,25 @@ export default function RegisterTournamentPage() {
                           <CheckCircle2 className="h-3 w-3" aria-hidden /> Registered
                         </Badge>
                       ) : user?.role === 'player' || isOperator ? (
-                        <Button
-                          variant="primary"
-                          size="md"
-                          onClick={() => openRegister(t)}
-                          loading={busyId === t.id}
-                        >
-                          <Trophy className="h-4 w-4" aria-hidden />
-                          Register
-                        </Button>
+                        <>
+                          <Button
+                            variant="primary"
+                            size="md"
+                            onClick={() => openRegister(t)}
+                            loading={busyId === t.id}
+                          >
+                            Register
+                          </Button>
+                          {t.entrantType === 'team' || t.entrantType === 'both' ? (
+                            <button
+                              type="button"
+                              onClick={() => openRegister(t)}
+                              className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              or enter with your team
+                            </button>
+                          ) : null}
+                        </>
                       ) : (
                         <span className="text-fluid-xs text-muted-foreground">
                           Staff accounts register players at the counter.
