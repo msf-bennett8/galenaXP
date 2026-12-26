@@ -7342,6 +7342,16 @@
           "memberCount": {
             "type": "number"
           },
+          "viewerRole": {
+            "type": "string",
+            "enum": [
+              "CAPTAIN",
+              "VICE_CAPTAIN",
+              "MEMBER"
+            ],
+            "nullable": true,
+            "description": "Caller’s membership role in this team — populated on GET /teams?mine=true; null otherwise."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -7611,6 +7621,16 @@
           },
           "memberCount": {
             "type": "number"
+          },
+          "viewerRole": {
+            "type": "string",
+            "enum": [
+              "CAPTAIN",
+              "VICE_CAPTAIN",
+              "MEMBER"
+            ],
+            "nullable": true,
+            "description": "Caller’s membership role in this team — populated on GET /teams?mine=true; null otherwise."
           },
           "createdAt": {
             "type": "string",

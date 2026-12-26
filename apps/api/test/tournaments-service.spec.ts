@@ -13,8 +13,8 @@ jest.mock('@galena-xp/database', () => ({
       findMany: jest.fn(),
     },
     team: { findFirst: jest.fn() },
-    teamMember: { findFirst: jest.fn() },
-    tournamentTeamEntry: { upsert: jest.fn() },
+    teamMember: { findFirst: jest.fn(), findMany: jest.fn() },
+    tournamentTeamEntry: { upsert: jest.fn(), findFirst: jest.fn() },
     $transaction: jest.fn(),
   },
 }));
@@ -130,6 +130,7 @@ describe('TournamentsService — create / update / requests / enterTeam guard', 
       id: 't1', status: 'upcoming', entrantType: 'team', playersPerTeam: 5,
     });
     (prisma.team.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'team1', _count: { members: 3 } });
+    (prisma.teamMember.findMany as jest.Mock).mockResolvedValue([]);
     await expect(svc.enterTeam(admin, 't1', 'team1')).rejects.toThrow(/3 of 5 required players/i);
   });
 
@@ -138,6 +139,8 @@ describe('TournamentsService — create / update / requests / enterTeam guard', 
       id: 't1', status: 'upcoming', entrantType: 'team', playersPerTeam: 5,
     });
     (prisma.team.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'team1', _count: { members: 7 } });
+    (prisma.teamMember.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.tournamentTeamEntry.findFirst as jest.Mock).mockResolvedValueOnce(null);
     (prisma.tournamentTeamEntry.upsert as jest.Mock).mockResolvedValue({ id: 'entry1' });
     await svc.enterTeam(admin, 't1', 'team1');
     expect(prisma.tournamentTeamEntry.upsert).toHaveBeenCalledTimes(1);
@@ -155,5 +158,29 @@ describe('TournamentsService — create / update / requests / enterTeam guard', 
       id: 't1', status: 'upcoming', entrantType: 'team', playersPerTeam: null,
     });
     await expect(svc.enter({ tournamentId: 't1', playerId: 'p-1' })).rejects.toThrow(/teams only/i);
+  });
+
+  it('enterTeam rejects when a member of the team is already on another team in the same tournament', async () => {
+    (prisma.tournament.findFirst as jest.Mock).mockResolvedValueOnce({
+      id: 't1', status: 'upcoming', entrantType: 'team', playersPerTeam: null,
+    });
+    (prisma.team.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'team1', _count: { members: 2 } });
+    (prisma.teamMember.findMany as jest.Mock).mockResolvedValueOnce([{ playerId: 'p1' }, { playerId: 'p2' }]);
+    (prisma.tournamentTeamEntry.findFirst as jest.Mock).mockResolvedValueOnce({
+      id: 'other-entry', teamId: 'team2', team: { name: 'Other FC' },
+    });
+    await expect(svc.enterTeam(admin, 't1', 'team1')).rejects.toThrow(/already on another team/i);
+  });
+
+  it('enterTeam allows when no member of the team is on another team in the same tournament', async () => {
+    (prisma.tournament.findFirst as jest.Mock).mockResolvedValueOnce({
+      id: 't1', status: 'upcoming', entrantType: 'team', playersPerTeam: null,
+    });
+    (prisma.team.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'team1', _count: { members: 2 } });
+    (prisma.teamMember.findMany as jest.Mock).mockResolvedValueOnce([{ playerId: 'p1' }, { playerId: 'p2' }]);
+    (prisma.tournamentTeamEntry.findFirst as jest.Mock).mockResolvedValueOnce(null);
+    (prisma.tournamentTeamEntry.upsert as jest.Mock).mockResolvedValue({ id: 'entry1' });
+    await svc.enterTeam(admin, 't1', 'team1');
+    expect(prisma.tournamentTeamEntry.upsert).toHaveBeenCalledTimes(1);
   });
 });

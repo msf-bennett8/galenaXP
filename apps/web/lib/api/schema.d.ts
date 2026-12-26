@@ -2721,6 +2721,11 @@ export interface components {
             maxMembers: number;
             homeStationId: string | null;
             memberCount: number;
+            /**
+             * @description Caller’s membership role in this team — populated on GET /teams?mine=true; null otherwise.
+             * @enum {string|null}
+             */
+            viewerRole?: "CAPTAIN" | "VICE_CAPTAIN" | "MEMBER" | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -2794,6 +2799,11 @@ export interface components {
             maxMembers: number;
             homeStationId: string | null;
             memberCount: number;
+            /**
+             * @description Caller’s membership role in this team — populated on GET /teams?mine=true; null otherwise.
+             * @enum {string|null}
+             */
+            viewerRole?: "CAPTAIN" | "VICE_CAPTAIN" | "MEMBER" | null;
             /** Format: date-time */
             createdAt: string;
             members: components["schemas"]["TeamMemberResponse"][];

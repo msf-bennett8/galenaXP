@@ -301,7 +301,24 @@ export class TeamsService {
         _count: { select: { members: true } },
       },
     });
-    return teams.map((t) => this.toPublic(t));
+    // Resolve the caller's membership role per team (only when asking for "mine";
+    // other list calls don't need it). One batch query — no per-team N+1.
+    const roleByTeam = new Map<string, MembershipRole>();
+    if (filters.mine && teams.length > 0) {
+      const memberships = await prisma.teamMember.findMany({
+        where: {
+          tenantId: PILOT_TENANT_ID,
+          playerId: actor.userId,
+          teamId: { in: teams.map((t) => t.id) },
+        },
+        select: { teamId: true, role: true },
+      });
+      for (const m of memberships) {
+        roleByTeam.set(m.teamId, m.role as MembershipRole);
+      }
+    }
+
+    return teams.map((t) => this.toPublic(t, roleByTeam.get(t.id) ?? null));
   }
 
   // ─── Detail ───────────────────────────────────────────────────────────────
@@ -814,31 +831,34 @@ export class TeamsService {
 
   // ─── Public shape ─────────────────────────────────────────────────────────
 
-  private toPublic(t: {
-    id: string;
-    name: string;
-    tag: string;
-    description: string | null;
-    creatorId: string;
-    status: string;
-    kind: string;
-    approvalStatus: string;
-    approvedAt: Date | null;
-    approvedBy: string | null;
-    rejectionReason: string | null;
-    expiresAt: Date | null;
-    savedAt: Date | null;
-    leagueId: string | null;
-    primaryColor: string | null;
-    secondaryColor: string | null;
-    crestUrl: string | null;
-    maxMembers: number;
-    homeStationId: string | null;
-    createdAt: Date;
-    creator?: { username: string } | null;
-    league?: { id: string; name: string } | null;
-    _count?: { members: number };
-  }) {
+  private toPublic(
+    t: {
+      id: string;
+      name: string;
+      tag: string;
+      description: string | null;
+      creatorId: string;
+      status: string;
+      kind: string;
+      approvalStatus: string;
+      approvedAt: Date | null;
+      approvedBy: string | null;
+      rejectionReason: string | null;
+      expiresAt: Date | null;
+      savedAt: Date | null;
+      leagueId: string | null;
+      primaryColor: string | null;
+      secondaryColor: string | null;
+      crestUrl: string | null;
+      maxMembers: number;
+      homeStationId: string | null;
+      createdAt: Date;
+      creator?: { username: string } | null;
+      league?: { id: string; name: string } | null;
+      _count?: { members: number };
+    },
+    viewerRole: MembershipRole | null = null,
+  ) {
     return {
       id: t.id,
       name: t.name,
@@ -862,6 +882,7 @@ export class TeamsService {
       maxMembers: t.maxMembers,
       homeStationId: t.homeStationId,
       memberCount: t._count?.members ?? 0,
+      viewerRole,
       createdAt: t.createdAt,
     };
   }

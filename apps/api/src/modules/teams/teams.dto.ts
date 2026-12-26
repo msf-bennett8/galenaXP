@@ -121,6 +121,12 @@ export class TeamResponse {
   @ApiProperty() maxMembers!: number;
   @ApiProperty({ nullable: true, type: String }) homeStationId!: string | null;
   @ApiProperty() memberCount!: number;
+  @ApiPropertyOptional({
+    enum: ['CAPTAIN', 'VICE_CAPTAIN', 'MEMBER'],
+    nullable: true,
+    description: 'Caller’s membership role in this team — populated on GET /teams?mine=true; null otherwise.',
+  })
+  viewerRole?: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
 

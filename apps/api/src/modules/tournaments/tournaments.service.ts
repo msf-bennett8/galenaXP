@@ -158,6 +158,33 @@ export class TournamentsService {
       );
     }
 
+    // No-conflict guard: no current member of this team may already be on
+    // another team entered in the same tournament (a player cannot compete
+    // for two teams in one bracket).
+    const teamMembers = await prisma.teamMember.findMany({
+      where: { tenantId: PILOT_TENANT_ID, teamId },
+      select: { playerId: true },
+    });
+    const memberIds = teamMembers.map((m) => m.playerId);
+    if (memberIds.length > 0) {
+      const conflict = await prisma.tournamentTeamEntry.findFirst({
+        where: {
+          tenantId: PILOT_TENANT_ID,
+          tournamentId,
+          teamId: { not: teamId },
+          team: {
+            members: { some: { playerId: { in: memberIds } } },
+          },
+        },
+        include: { team: { select: { name: true } } },
+      });
+      if (conflict) {
+        throw new ConflictException(
+          `A member of this team is already on another team entered in this tournament (${conflict.team?.name ?? conflict.teamId}). A player cannot compete for two teams in the same tournament.`,
+        );
+      }
+    }
+
     const isAdmin = actor.role === 'admin' || actor.role === 'superadmin';
     if (!isAdmin) {
       const captain = await prisma.teamMember.findFirst({

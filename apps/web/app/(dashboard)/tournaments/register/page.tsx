@@ -20,13 +20,13 @@ import { otherPlayerActionPages } from '@/lib/player-actions-pages';
 import { createApiClient } from '@/lib/api/client';
 import { QrDisplay } from '@/components/marketing/QrDisplay';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
-import { pickMessage } from '@/lib/api-error';
 import {
   entrantTypeLabel,
   entrantTypeBadgeVariant,
   playersPerTeamLabel,
-  playerCanEnter,
 } from '@/lib/tournaments-helpers';
+import { RegisterTournamentModal } from '@/components/tournaments/RegisterTournamentModal';
+import type { MyTeamRow } from '@/lib/register-helpers';
 
 interface Tournament {
   id: string;
@@ -39,6 +39,7 @@ interface Tournament {
   entrantType?: string | null;
   playersPerTeam?: number | null;
   numberOfTeams?: number | null;
+  teamEntries?: Array<{ teamId: string }>;
 }
 
 const LEFT_NAV = [
@@ -70,10 +71,17 @@ export default function RegisterTournamentPage() {
   const { user, status } = useCurrentUser();
   const userLoading = status === 'loading';
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [myTeams, setMyTeams] = useState<MyTeamRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [successId, setSuccessId] = useState<string | null>(null);
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [registerTournament, setRegisterTournament] = useState<Tournament | null>(null);
+
+  const isOperator =
+    user?.role === 'attendant' || user?.role === 'admin' || user?.role === 'superadmin';
+  const isCaptainOfAny = myTeams.some((t) => t.viewerRole === 'CAPTAIN');
 
   const load = useCallback(async () => {
     if (!user) {
@@ -83,12 +91,18 @@ export default function RegisterTournamentPage() {
     setLoading(true);
     try {
       const client = createApiClient();
-      const res = await client.GET('/api/v1/tournaments');
-      if (res.data) {
-        setTournaments(res.data as Tournament[]);
+      const [tournamentsRes, mineTeamsRes] = await Promise.all([
+        client.GET('/api/v1/tournaments'),
+        client.GET('/api/v1/teams', { params: { query: { mine: true } } }),
+      ]);
+      if (tournamentsRes.data) {
+        setTournaments(tournamentsRes.data as Tournament[]);
         setError(null);
-      } else if (res.error) {
+      } else if (tournamentsRes.error) {
         setError('Failed to load tournaments.');
+      }
+      if (mineTeamsRes.data) {
+        setMyTeams(mineTeamsRes.data as unknown as MyTeamRow[]);
       }
     } catch {
       setError('Failed to load tournaments.');
@@ -101,27 +115,19 @@ export default function RegisterTournamentPage() {
     queueMicrotask(() => void load());
   }, [load]);
 
-  async function register(id: string) {
-    if (!user) return;
-    setBusyId(id);
+  function openRegister(t: Tournament) {
     setError(null);
-    try {
-      const client = createApiClient();
-      const res = await client.POST('/api/v1/tournaments/{id}/enter', {
-        params: { path: { id } },
-        body: { playerId: user.id, paidEntryFee: false },
-      });
-      const apiError: unknown = res.error;
-      if (apiError || !res.data) {
-        setError(pickMessage(apiError) ?? 'Failed to register — try again or ask staff.');
-        return;
-      }
-      setSuccessId(id);
-    } catch {
-      setError('Failed to register — try again or ask staff.');
-    } finally {
-      setBusyId(null);
-    }
+    setRegisterTournament(t);
+    setRegisterOpen(true);
+  }
+
+  async function handleRegistered() {
+    if (!registerTournament) return;
+    const id = registerTournament.id;
+    setSuccessId(id);
+    setRegisterOpen(false);
+    setRegisterTournament(null);
+    await load();
   }
 
   const related = otherPlayerActionPages('tournaments-register')
@@ -304,12 +310,13 @@ export default function RegisterTournamentPage() {
                       {successId === t.id ? (
                         <Badge variant="success">
                           <CheckCircle2 className="h-3 w-3" aria-hidden /> Registered
+                          {registeredTeamByTournament[t.id] ? ` · ${registeredTeamByTournament[t.id]}` : ''}
                         </Badge>
-                      ) : !playerCanEnter(t.entrantType) ? null : user?.role === 'player' ? (
+                      ) : user?.role === 'player' || isOperator ? (
                         <Button
                           variant="primary"
                           size="md"
-                          onClick={() => void register(t.id)}
+                          onClick={() => openRegister(t)}
                           loading={busyId === t.id}
                         >
                           <Trophy className="h-4 w-4" aria-hidden />
@@ -320,22 +327,6 @@ export default function RegisterTournamentPage() {
                           Staff accounts register players at the counter.
                         </span>
                       )}
-                      {t.entrantType === 'team' ? (
-                        <Link
-                          href="/teams"
-                          className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-4 text-fluid-sm font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          Enter with your team <ArrowRight className="h-3 w-3" aria-hidden />
-                        </Link>
-                      ) : null}
-                      {t.entrantType === 'both' ? (
-                        <Link
-                          href="/teams"
-                          className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          or enter with your team <ArrowRight className="h-3 w-3" aria-hidden />
-                        </Link>
-                      ) : null}
                       <Link
                         href="/tournaments"
                         className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -385,6 +376,17 @@ export default function RegisterTournamentPage() {
 
         <FaqSection faqs={FAQS} />
       </PageShell>
+
+      <RegisterTournamentModal
+        open={registerOpen}
+        tournament={registerTournament}
+        teams={myTeams}
+        isOperator={isOperator}
+        isCaptainOfAny={isCaptainOfAny}
+        playerId={user?.id ?? null}
+        onClose={() => { setRegisterOpen(false); setRegisterTournament(null); }}
+        onDone={handleRegistered}
+      />
     </TenantLayout>
   );
 }
