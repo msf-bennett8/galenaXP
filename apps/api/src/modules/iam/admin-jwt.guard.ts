@@ -85,17 +85,29 @@ export class AdminJwtGuard implements CanActivate {
   }
 
   private async resolveClerkPlayer(token: string): Promise<AuthUser> {
-    let session: { sub: string };
+    let session: { sub: string; azp?: string };
     try {
+      // Do NOT pass authorizedParties to verifyToken — cookie-minted session
+      // tokens may lack the azp claim; we verify azp manually below.
       session = await verifyClerkToken(token, {
         secretKey: process.env.CLERK_SECRET_KEY,
-        authorizedParties: process.env.CLERK_AUTHORIZED_PARTIES?.split(',').map((o) => o.trim()),
       });
     } catch (err) {
-      // Surface the real Clerk reason in the log — the client still gets 401,
-      // but operators can see why (wrong secret / azp mismatch / expired token).
       console.warn('[AdminJwtGuard] Clerk token verification failed:', err);
       throw new UnauthorizedException('Invalid or expired token');
+    }
+
+    // Manual azp check: reject only if azp is present AND not allowlisted.
+    // Tokens without azp (cookie-minted) are accepted.
+    const allowed = (process.env.CLERK_AUTHORIZED_PARTIES ?? '')
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean);
+    if (allowed.length > 0 && session.azp && !allowed.includes(session.azp)) {
+      console.warn(
+        `[AdminJwtGuard] Clerk token azp ${session.azp} not in allowlist ${allowed.join(',')}`,
+      );
+      throw new UnauthorizedException('Token origin not allowed');
     }
 
     // Look up by clerkUserId first; if no row is linked yet but a Player row

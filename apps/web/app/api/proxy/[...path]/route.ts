@@ -24,18 +24,23 @@ function isPublicGet(method: string, path: string): boolean {
 }
 
 async function resolveBearer(): Promise<string | null> {
+  // 1. Prefer an active Clerk session (player, or staff who signed in via Clerk).
+  try {
+    const { userId, getToken } = await auth();
+    if (userId) {
+      const clerkJwt = await getToken();
+      if (clerkJwt) return clerkJwt;
+    }
+  } catch {
+    /* Clerk not configured / no session — fall through to staff cookie */
+  }
+
+  // 2. Fall back to the staff JWT cookie (gxp_token) when no Clerk session.
   const cookieStore = await cookies();
   const staffToken = cookieStore.get('gxp_token')?.value;
   if (staffToken) return staffToken;
 
-  try {
-    const { userId, getToken } = await auth();
-    if (!userId) return null;
-    const clerkJwt = await getToken();
-    return clerkJwt ?? null;
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 async function handler(
