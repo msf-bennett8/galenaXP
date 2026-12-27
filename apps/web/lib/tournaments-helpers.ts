@@ -154,12 +154,18 @@ export function tournamentTotals(t: {
   );
   const registeredPlayers = individual + teamPlayers;
   const neededTeams = t.numberOfTeams ?? null;
+  const type = t.entrantType ?? 'both';
+  // For a player-only tournament, `numberOfTeams` is the target player count
+  // (matches capacityLabel's historical semantics). For team/both, the player
+  // target is numberOfTeams × playersPerTeam when both are set.
   const neededPlayers =
-    t.numberOfTeams != null && t.playersPerTeam != null
-      ? t.numberOfTeams * t.playersPerTeam
-      : t.playersPerTeam != null
-        ? t.playersPerTeam
-        : null;
+    type === 'player'
+      ? (t.numberOfTeams ?? t.playersPerTeam ?? null)
+      : t.numberOfTeams != null && t.playersPerTeam != null
+        ? t.numberOfTeams * t.playersPerTeam
+        : t.playersPerTeam != null
+          ? t.playersPerTeam
+          : null;
   return {
     registeredPlayers,
     registeredIndividuals: individual,

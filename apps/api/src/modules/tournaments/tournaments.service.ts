@@ -1,19 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-      include: {
-        teamEntries: {
-          include: {
-            team: {
-              select: {
-                id: true,
-                name: true,
-                tag: true,
-                _count: { select: { members: true } },
-              },
-            },
-          },
-        },
-        _count: { select: { entries: true, teamEntries: true } },
-      },
+import { prisma } from '@galena-xp/database';
+import { assertNoCompetingConflict } from '../../shared/conflicts';
 import type {
   CreateTournamentInput,
   GenerateBracketInput,
