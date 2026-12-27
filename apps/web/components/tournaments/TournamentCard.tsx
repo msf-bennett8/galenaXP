@@ -8,14 +8,14 @@ import {
   entrantTypeBadgeVariant,
   playersPerTeamLabel,
   daysLabel,
-  capacityLabel,
-  isTargetReached,
+  capacitySummary,
+  isCombinedTargetReached,
 } from '@/lib/tournaments-helpers';
 
 export interface TournamentTeamEntry {
   id: string;
   teamId: string;
-  team: { id: string; name: string; tag: string } | null;
+  team: { id: string; name: string; tag: string; _count?: { members?: number } | null } | null;
 }
 
 export interface TournamentCardRow {
@@ -47,10 +47,8 @@ export function TournamentCard({
   onDelete?: () => void;
   onOpenRegistrations?: () => void;
 }) {
-  const players = t._count?.entries ?? 0;
-  const teams = t._count?.teamEntries ?? t.teamEntries?.length ?? 0;
-  const cap = capacityLabel(t.entrantType, t.numberOfTeams, { players, teams });
-  const targetReached = isTargetReached(t.entrantType, t.numberOfTeams, { players, teams });
+  const cap = capacitySummary(t);
+  const targetReached = isCombinedTargetReached(t);
   const ppt = playersPerTeamLabel(t.playersPerTeam);
 
   return (
@@ -112,7 +110,14 @@ export function TournamentCard({
             {t.teamEntries.map((e) => (
               <li key={e.id} className="flex items-center justify-between gap-2 text-fluid-sm">
                 <span className="truncate text-foreground">{e.team?.name ?? e.teamId}</span>
-                {e.team?.tag ? <Badge variant="default">{e.team.tag}</Badge> : null}
+                <span className="flex shrink-0 items-center gap-1">
+                  {e.team?._count?.members != null ? (
+                    <span className="text-fluid-xs text-muted-foreground">
+                      {e.team._count.members} player{e.team._count.members === 1 ? '' : 's'}
+                    </span>
+                  ) : null}
+                  {e.team?.tag ? <Badge variant="default">{e.team.tag}</Badge> : null}
+                </span>
               </li>
             ))}
           </ul>

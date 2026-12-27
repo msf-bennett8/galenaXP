@@ -1,6 +1,19 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { prisma } from '@galena-xp/database';
-import { assertNoCompetingConflict } from '../../shared/conflicts';
+      include: {
+        teamEntries: {
+          include: {
+            team: {
+              select: {
+                id: true,
+                name: true,
+                tag: true,
+                _count: { select: { members: true } },
+              },
+            },
+          },
+        },
+        _count: { select: { entries: true, teamEntries: true } },
+      },
 import type {
   CreateTournamentInput,
   GenerateBracketInput,
@@ -114,7 +127,18 @@ export class TournamentsService {
       where: { tenantId: PILOT_TENANT_ID, id, deletedAt: null },
       include: {
         entries: { include: { player: { select: { id: true, username: true } } } },
-        teamEntries: { include: { team: { select: { id: true, name: true, tag: true } } } },
+        teamEntries: {
+          include: {
+            team: {
+              select: {
+                id: true,
+                name: true,
+                tag: true,
+                _count: { select: { members: true } },
+              },
+            },
+          },
+        },
       },
     });
     if (!t) throw new NotFoundException('Tournament not found');
