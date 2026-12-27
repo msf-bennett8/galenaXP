@@ -163,17 +163,46 @@ export class IamService {
                 `JIT-provisioned Player for Clerk user ${clerkUser.id} (${primaryEmail}) on login attempt`,
               );
             } catch (err) {
-              // Row already exists (e.g. created by the Clerk webhook but not
-              // matched by the earlier lookup — different email casing, username
-              // only, etc.). That's fine: the user is a Clerk-backed player →
-              // route them to Clerk sign-in instead of 401.
+              // Row already exists — link it to this Clerk user if it is not
+              // linked yet (common when a managed Player / earlier JIT row has
+              // the same email but no clerkUserId). Either way the user is a
+              // Clerk-backed player → route to Clerk sign-in, not 401.
               if (
                 err instanceof Error &&
                 (/already exists/i.test(err.message) || /unique/i.test(err.message))
               ) {
-                this.logger.log(
-                  `JIT: Player already exists for Clerk user ${clerkUser.id} — routing to Clerk sign-in`,
-                );
+                try {
+                  const existing = await prisma.player.findFirst({
+                    where: {
+                      tenantId: PILOT_TENANT_ID,
+                      deletedAt: null,
+                      OR: [
+                        { email: { equals: primaryEmail, mode: 'insensitive' } },
+                        { username: { equals: username, mode: 'insensitive' } },
+                      ],
+                    },
+                    select: { id: true, clerkUserId: true, isManaged: true },
+                  });
+                  if (existing && !existing.clerkUserId) {
+                    await prisma.player.update({
+                      where: { id: existing.id },
+                      data: {
+                        clerkUserId: clerkUser.id,
+                        email: primaryEmail,
+                        // A Clerk-linked account is no longer a PIN-only managed
+                        // player — flip isManaged so future lookups route it to Clerk.
+                        ...(existing.isManaged ? { isManaged: false } : {}),
+                      },
+                    });
+                    this.logger.log(
+                      `JIT: linked existing Player ${existing.id} to Clerk user ${clerkUser.id}`,
+                    );
+                  }
+                } catch (linkErr) {
+                  this.logger.warn(
+                    `JIT: could not link existing Player for ${clerkUser.id}: ${String(linkErr)}`,
+                  );
+                }
               } else {
                 throw err;
               }

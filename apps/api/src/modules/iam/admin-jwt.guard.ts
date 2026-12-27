@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { verifyToken as verifyClerkToken } from '@clerk/backend';
+import { verifyToken as verifyClerkToken, createClerkClient } from '@clerk/backend';
 import { prisma } from '@galena-xp/database';
 import type { AuthUser, Role } from './roles';
 
@@ -85,27 +85,69 @@ export class AdminJwtGuard implements CanActivate {
   }
 
   private async resolveClerkPlayer(token: string): Promise<AuthUser> {
+    let session: { sub: string };
     try {
-      const session = await verifyClerkToken(token, {
+      session = await verifyClerkToken(token, {
         secretKey: process.env.CLERK_SECRET_KEY,
         authorizedParties: process.env.CLERK_AUTHORIZED_PARTIES?.split(',').map((o) => o.trim()),
       });
-      const player = await prisma.player.findFirst({
-        where: { tenantId: PILOT_TENANT_ID, clerkUserId: session.sub, deletedAt: null },
-        select: { id: true, email: true, username: true, status: true },
-      });
-      if (!player || player.status !== 'ACTIVE') {
-        throw new UnauthorizedException('Clerk user has no linked Player');
-      }
-      return {
-        userId: player.id,
-        tenantId: PILOT_TENANT_ID,
-        role: 'player',
-        email: player.email ?? undefined,
-        username: player.username,
-      };
-    } catch {
+    } catch (err) {
+      // Surface the real Clerk reason in the log — the client still gets 401,
+      // but operators can see why (wrong secret / azp mismatch / expired token).
+      console.warn('[AdminJwtGuard] Clerk token verification failed:', err);
       throw new UnauthorizedException('Invalid or expired token');
     }
+
+    // Look up by clerkUserId first; if no row is linked yet but a Player row
+    // with the same email exists (created by JIT / webhook before linkage),
+    // attach the clerkUserId on the spot so the session resolves.
+    let player = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, clerkUserId: session.sub, deletedAt: null },
+      select: { id: true, email: true, username: true, status: true },
+    });
+
+    if (!player) {
+      try {
+        const clerkUser = await createClerkClient({
+          secretKey: process.env.CLERK_SECRET_KEY,
+        }).users.getUser(session.sub);
+        const primaryEmail =
+          clerkUser.emailAddresses.find((e) => e.id === clerkUser.primaryEmailAddressId)
+            ?.emailAddress ?? clerkUser.emailAddresses[0]?.emailAddress;
+        if (primaryEmail) {
+          const existing = await prisma.player.findFirst({
+            where: {
+              tenantId: PILOT_TENANT_ID,
+              deletedAt: null,
+              email: { equals: primaryEmail, mode: 'insensitive' },
+            },
+            select: { id: true, clerkUserId: true },
+          });
+          if (existing && !existing.clerkUserId) {
+            await prisma.player.update({
+              where: { id: existing.id },
+              data: { clerkUserId: session.sub },
+            });
+            player = await prisma.player.findFirst({
+              where: { tenantId: PILOT_TENANT_ID, id: existing.id, deletedAt: null },
+              select: { id: true, email: true, username: true, status: true },
+            });
+          }
+        }
+      } catch (err) {
+        console.warn('[AdminJwtGuard] Clerk user lookup failed:', err);
+      }
+    }
+
+    if (!player || player.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Clerk user has no linked Player');
+    }
+    return {
+      userId: player.id,
+      tenantId: PILOT_TENANT_ID,
+      role: 'player',
+      email: player.email ?? undefined,
+      username: player.username,
+    };
   }
 }
