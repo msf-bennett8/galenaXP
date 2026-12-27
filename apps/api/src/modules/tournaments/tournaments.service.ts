@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
-import { assertNoCompetingConflict } from '../../shared/conflicts.js';
+import { assertNoCompetingConflict } from '../../shared/conflicts';
 import type {
   CreateTournamentInput,
   GenerateBracketInput,
