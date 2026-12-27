@@ -303,11 +303,25 @@ export function TournamentRegistrationsModal({
         }
         const apiError: unknown = res.error;
         if (apiError) {
+          const status = (res as { response?: { status?: number } }).response?.status;
+          const rawMsg = pickMessage(apiError) ?? '';
+          // Idempotent re-entry: team already entered → not an error.
+          if (status === 409 && /already entered/i.test(rawMsg) && op.kind === 'add-team') {
+            setProgress({ done: i + 1, total: ops.length });
+            continue;
+          }
           setProgress(null);
-          setError(pickMessage(apiError) ?? `Failed to update ${op.label}.`);
-          // Reload so committed state reflects what did land; keep the diff
-          // for the remaining un-applied ops (recompute against fresh data).
-          await load();
+          const msg = pickMessage(apiError);
+          const fallback =
+            op.kind === 'add-team'
+              ? `Could not register "${op.label}" — a member may already be competing in this tournament.`
+              : `Failed to update ${op.label}.`;
+          setError(msg && msg.length > 0 ? msg : fallback);
+          // Reload committed state silently so already-applied ops show, but
+          // keep the user's remaining diff and keep the modal open.
+          try { await load(); } catch { /* keep original error */ }
+          // Re-assert the error after load in case load cleared it.
+          setError(msg && msg.length > 0 ? msg : fallback);
           return;
         }
         setProgress({ done: i + 1, total: ops.length });
