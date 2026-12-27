@@ -217,4 +217,21 @@ describe('TeamsService.addMember — lastActivityAt bump', () => {
       data: { lastActivityAt: expect.any(Date) },
     });
   });
+
+  it('addMember blocks when the player is already competing in the same tournament', async () => {
+    (prisma.tournamentTeamEntry.findMany as jest.Mock).mockResolvedValue([
+      { tournamentId: 't1', tournament: { id: 't1', name: 'Estate Cup' } },
+    ]);
+    (prisma.tournamentTeamEntry.findFirst as jest.Mock).mockResolvedValue({
+      tournament: { id: 't1', name: 'Estate Cup' },
+      team: {
+        id: 'team2',
+        name: 'Other FC',
+        members: [{ playerId: 'p1', player: { id: 'p1', username: 'alice' } }],
+      },
+    });
+    await expect(svc.addMember(STAFF, 'team1', { playerId: 'p1' })).rejects.toThrow(
+      /already competing/i,
+    );
+  });
 });
