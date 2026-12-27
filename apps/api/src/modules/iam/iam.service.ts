@@ -104,19 +104,32 @@ export class IamService {
     // Clerk-backed player — case-insensitive email match (emails are
     // case-insensitive) or exact username match. If still missing, JIT-provision
     // from Clerk (covers a missed webhook / webhook not configured).
+    // A Clerk-backed Player row may exist under the same email (case-insensitive),
+    // same username, OR already linked to a Clerk user. Check all three before
+    // attempting JIT — a hit means "sign in with Clerk", not "invalid credentials".
     const clerkPlayer = await prisma.player.findFirst({
       where: {
         tenantId,
-        isManaged: false,
         deletedAt: null,
         OR: [
           { email: { equals: identifier, mode: 'insensitive' } },
           { username: { equals: identifier, mode: 'insensitive' } },
+          // A row created earlier (webhook / claim) may have isManaged=false and
+          // no email (Clerk user with username-only); still route to Clerk.
+          ...(identifier.includes('@') ? [] : [{ isManaged: false, username: identifier }]),
         ],
       },
-      select: { id: true },
+      select: { id: true, isManaged: true },
     });
-    if (clerkPlayer) throw new PlayerRequiresClerkError();
+    if (clerkPlayer) {
+      if (clerkPlayer.isManaged) {
+        // Managed players authenticate with username+PIN (handled above). A
+        // managed row here with a Clerk-style identifier means someone typed the
+        // wrong credential — fall through to 401.
+      } else {
+        throw new PlayerRequiresClerkError();
+      }
+    }
 
     // JIT provisioning: the user may exist in Clerk (they just signed up) but
     // not in our DB (webhook missed / not configured). Look them up by email
@@ -140,14 +153,31 @@ export class IamService {
             `player_${clerkUser.id.slice(-8)}`;
           const username = await this.ensureUniqueUsername(baseUsername);
           if (primaryEmail) {
-            await this.players.createFromClerk({
-              clerkUserId: clerkUser.id,
-              email: primaryEmail,
-              username,
-            });
-            this.logger.log(
-              `JIT-provisioned Player for Clerk user ${clerkUser.id} (${primaryEmail}) on login attempt`,
-            );
+            try {
+              await this.players.createFromClerk({
+                clerkUserId: clerkUser.id,
+                email: primaryEmail,
+                username,
+              });
+              this.logger.log(
+                `JIT-provisioned Player for Clerk user ${clerkUser.id} (${primaryEmail}) on login attempt`,
+              );
+            } catch (err) {
+              // Row already exists (e.g. created by the Clerk webhook but not
+              // matched by the earlier lookup — different email casing, username
+              // only, etc.). That's fine: the user is a Clerk-backed player →
+              // route them to Clerk sign-in instead of 401.
+              if (
+                err instanceof Error &&
+                (/already exists/i.test(err.message) || /unique/i.test(err.message))
+              ) {
+                this.logger.log(
+                  `JIT: Player already exists for Clerk user ${clerkUser.id} — routing to Clerk sign-in`,
+                );
+              } else {
+                throw err;
+              }
+            }
             throw new PlayerRequiresClerkError();
           }
         }
