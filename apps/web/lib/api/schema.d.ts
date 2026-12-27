@@ -1540,6 +1540,22 @@ export interface paths {
         patch: operations["TeamsController_update"];
         trace?: never;
     };
+    "/api/v1/teams/{id}/eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TeamsController_playerEligibility"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teams/{id}/approve": {
         parameters: {
             query?: never;
@@ -5647,6 +5663,27 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateTeamBody"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TeamsController_playerEligibility: {
+        parameters: {
+            query: {
+                playerIds: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

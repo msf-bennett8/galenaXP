@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
+import { assertNoCompetingConflict } from '../../shared/conflicts.js';
 import type {
   AttachLeagueTeamInput,
   CreateLeagueInput,
@@ -167,7 +168,6 @@ export class LeaguesService {
       select: { playerId: true },
     });
     if (members.length > 0) {
-      const { assertNoCompetingConflict } = await import('../../shared/conflicts');
       // Temporarily view the league as the team's target league — check other
       // teams already attached to it.
       const clash = await prisma.team.findFirst({

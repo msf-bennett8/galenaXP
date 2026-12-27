@@ -1,9 +1,12 @@
 jest.mock('@galena-xp/database', () => ({
   prisma: {
     player: { findFirst: jest.fn(), findMany: jest.fn() },
-    team: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
+    team: { findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
     teamApprovalLog: { create: jest.fn() },
-    teamMember: { count: jest.fn(), upsert: jest.fn(), findFirst: jest.fn() },
+    teamMember: { count: jest.fn(), upsert: jest.fn(), findFirst: jest.fn(), findMany: jest.fn() },
+    tournamentTeamEntry: { findMany: jest.fn(), findFirst: jest.fn(), upsert: jest.fn() },
+    tournamentEntry: { findFirst: jest.fn(), upsert: jest.fn() },
+    league: { findFirst: jest.fn() },
     $transaction: jest.fn(),
   },
 }));
@@ -190,6 +193,21 @@ describe('TeamsService.addMember — lastActivityAt bump', () => {
     (prisma.player.findFirst as jest.Mock).mockResolvedValue({ id: 'p1' });
     (prisma.teamMember.upsert as jest.Mock).mockResolvedValue({});
     (prisma.team.update as jest.Mock).mockResolvedValue({});
+    // Competition-eligibility: default = no conflicts.
+    (prisma.tournamentTeamEntry.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.tournamentTeamEntry.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.tournamentEntry.findFirst as jest.Mock).mockResolvedValue(null);
+    (prisma.team.findFirst as jest.Mock).mockResolvedValueOnce({
+      id: 'team1',
+      name: 'Estate XI',
+      kind: 'TOURNAMENT',
+      status: 'ACTIVE',
+      approvalStatus: 'APPROVED',
+      maxMembers: 7,
+      leagueId: null,
+      expiresAt: null,
+      creatorId: 'p1',
+    });
   });
 
   it('addMember touches lastActivityAt so the team floats to the top', async () => {

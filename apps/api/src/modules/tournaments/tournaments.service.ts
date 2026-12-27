@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
+import { assertNoCompetingConflict } from '../../shared/conflicts.js';
 import type {
   CreateTournamentInput,
   GenerateBracketInput,
@@ -229,7 +230,6 @@ export class TournamentsService {
     });
     const memberIds = teamMembers.map((m) => m.playerId);
     if (memberIds.length > 0) {
-      const { assertNoCompetingConflict } = await import('../../shared/conflicts');
       await assertNoCompetingConflict(teamId, memberIds, { excludeTeamId: teamId });
       // The helper checks tournaments this team is entered in — but here the
       // team is NOT yet entered in `tournamentId`, so also check the explicit

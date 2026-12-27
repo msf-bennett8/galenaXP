@@ -175,7 +175,7 @@ describe('TournamentsService — create / update / requests / enterTeam guard', 
     (prisma.tournamentTeamEntry.findFirst as jest.Mock).mockResolvedValueOnce({
       id: 'other-entry', teamId: 'team2', team: { name: 'Other FC' },
     });
-    await expect(svc.enterTeam(admin, 't1', 'team1')).rejects.toThrow(/already on another team/i);
+    await expect(svc.enterTeam(admin, 't1', 'team1')).rejects.toThrow(/already competing|already on another team/i);
   });
 
   it('enterTeam allows when no member of the team is on another team in the same tournament', async () => {
