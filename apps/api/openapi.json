@@ -6452,6 +6452,11 @@
             "type": "string",
             "nullable": true
           },
+          "teamMemberCount": {
+            "type": "number",
+            "nullable": true,
+            "description": "Current member count of the entered team"
+          },
           "status": {
             "type": "string"
           },

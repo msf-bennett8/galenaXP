@@ -2469,6 +2469,8 @@ export interface components {
             tournamentId: string;
             teamId: string;
             teamName: string | null;
+            /** @description Current member count of the entered team */
+            teamMemberCount?: number | null;
             status: string;
             paidEntryFee: boolean;
             /** @description Staff user id when entered on behalf; null for captain self-entry */
