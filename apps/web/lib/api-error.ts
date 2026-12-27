@@ -22,5 +22,19 @@ export function pickMessage(err: unknown): string | undefined {
     if (typeof inner === 'string') return inner;
     if (Array.isArray(inner)) return inner.map(String).join(', ');
   }
+  // Structured conflict body fallback — code + conflict payload.
+  if (m && typeof m === 'object' && 'conflict' in m) {
+    const c = (m as { conflict?: { username?: string; teamName?: string; tournamentName?: string; leagueName?: string } }).conflict;
+    if (c) {
+      const where = c.tournamentName
+        ? `in tournament "${c.tournamentName}"`
+        : c.leagueName
+          ? `in league "${c.leagueName}"`
+          : 'in a competing competition';
+      if (c.username && c.teamName) {
+        return `Player "${c.username}" is already competing ${where} with team "${c.teamName}".`;
+      }
+    }
+  }
   return undefined;
 }

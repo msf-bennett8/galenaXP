@@ -160,6 +160,51 @@ export class LeaguesService {
     if (team.leagueId && team.leagueId !== leagueId) throw new ConflictException('Team is already in another league');
     if (team._count.members < 2) throw new BadRequestException('A league team needs at least 2 members');
 
+    // Per-league rule (Option B): no member of this team may already be
+    // competing in this same league with another team.
+    const members = await prisma.teamMember.findMany({
+      where: { tenantId: PILOT_TENANT_ID, teamId: team.id },
+      select: { playerId: true },
+    });
+    if (members.length > 0) {
+      const { assertNoCompetingConflict } = await import('../../shared/conflicts');
+      // Temporarily view the league as the team's target league — check other
+      // teams already attached to it.
+      const clash = await prisma.team.findFirst({
+        where: {
+          tenantId: PILOT_TENANT_ID,
+          leagueId,
+          id: { not: team.id },
+          deletedAt: null,
+          members: { some: { playerId: { in: members.map((m) => m.playerId) } } },
+        },
+        select: {
+          id: true,
+          name: true,
+          members: {
+            where: { playerId: { in: members.map((m) => m.playerId) } },
+            include: { player: { select: { id: true, username: true } } },
+            take: 1,
+          },
+        },
+      });
+      if (clash && clash.members[0]) {
+        const m = clash.members[0];
+        throw new ConflictException({
+          code: 'COMPETING_TEAM_CONFLICT',
+          message: `Player "${m.player.username}" is already competing in this league with team "${clash.name}". A player cannot compete for two teams in the same league.`,
+          conflict: {
+            playerId: m.playerId,
+            username: m.player.username,
+            teamId: clash.id,
+            teamName: clash.name,
+            leagueId,
+            leagueName: (await prisma.league.findFirst({ where: { id: leagueId }, select: { name: true } }))?.name,
+          },
+        });
+      }
+    }
+
     await prisma.team.update({ where: { id: team.id }, data: { leagueId } });
     return { ok: true };
   }

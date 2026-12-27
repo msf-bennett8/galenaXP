@@ -79,6 +79,22 @@ export class TeamsController {
     return this.teams.get({ userId: user.userId, role: user.role }, id);
   }
 
+  // ─── Player eligibility (proactive conflict check for the Add-player UI) ──
+
+  @Get(':id/eligibility')
+  @RequireRoles('player', 'attendant', 'admin', 'superadmin')
+  @ApiQuery({ name: 'playerIds', required: true, type: String })
+  playerEligibility(
+    @Param('id') id: string,
+    @Query('playerIds') playerIds: string,
+  ) {
+    const ids = playerIds
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return this.teams.playerEligibility(id, ids);
+  }
+
   // ─── Update (name/tag/description + team settings) ────────────────────────
 
   @Patch(':id')

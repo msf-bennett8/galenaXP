@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
+import { assertNoCompetingConflict } from '../../shared/conflicts';
 import type {
   AddTeamMemberInput,
   CreateTeamInput,
@@ -123,21 +124,19 @@ export class TeamsService {
     }
   }
 
-  private async assertOneLeagueTeamPerPlayer(playerId: string, excludeTeamId?: string) {
-    const existing = await prisma.teamMember.findFirst({
-      where: {
-        tenantId: PILOT_TENANT_ID,
-        playerId,
-        ...(excludeTeamId ? { teamId: { not: excludeTeamId } } : {}),
-        team: { kind: 'LEAGUE', deletedAt: null },
-      },
-      select: { team: { select: { id: true, name: true } } },
-    });
-    if (existing) {
-      throw new ConflictException(
-        `Player is already on a league team (${existing.team.name}). A player can be on only one league team at a time.`,
-      );
-    }
+  /**
+   * Option B — per-competition rule. A player may be on multiple teams, but:
+   *  - at most one team entered in a given tournament,
+   *  - at most one team competing in a given league,
+   *  - never both individually entered and team-entered in the same tournament.
+   * Delegates to the shared conflict helper (single source of truth).
+   */
+  private async assertCompetitionEligibility(
+    teamId: string,
+    playerIds: string[],
+    opts: { leagueId?: string | null; excludeTeamId?: string } = {},
+  ) {
+    await assertNoCompetingConflict(teamId, playerIds, opts);
   }
 
   // ─── Create ───────────────────────────────────────────────────────────────
@@ -404,6 +403,42 @@ export class TeamsService {
     };
   }
 
+  /**
+   * Proactive eligibility check for the Add-player / join-request UI: for each
+   * candidate player, returns whether they can join this team without
+   * competing in two teams in the same tournament or league.
+   */
+  async playerEligibility(teamId: string, playerIds: string[]) {
+    const team = await this.requireTeam(teamId);
+    const result: Array<{
+      playerId: string;
+      eligible: boolean;
+      reason?: string;
+      conflict?: unknown;
+    }> = [];
+    for (const playerId of playerIds) {
+      try {
+        await assertNoCompetingConflict(teamId, [playerId], {
+          leagueId: team.kind === 'LEAGUE' ? team.leagueId ?? null : null,
+          excludeTeamId: teamId,
+        });
+        result.push({ playerId, eligible: true });
+      } catch (e: unknown) {
+        const resp = e as { getResponse?: () => unknown };
+        const body = resp.getResponse
+          ? (resp.getResponse() as { message?: string; conflict?: unknown })
+          : null;
+        result.push({
+          playerId,
+          eligible: false,
+          reason: body?.message ?? 'Conflicting competition',
+          conflict: body?.conflict,
+        });
+      }
+    }
+    return result;
+  }
+
   // ─── Update (name, tag, description, team settings) ───────────────────────
 
   async update(actor: Actor, id: string, input: UpdateTeamInput) {
@@ -571,9 +606,11 @@ export class TeamsService {
       where: { tenantId: PILOT_TENANT_ID, teamId: id },
       select: { playerId: true },
     });
-    for (const m of members) {
-      await this.assertOneLeagueTeamPerPlayer(m.playerId, id);
-    }
+    await this.assertCompetitionEligibility(
+      id,
+      members.map((m) => m.playerId),
+      { leagueId: input.leagueId ?? null, excludeTeamId: id },
+    );
 
     const now = new Date();
     await prisma.$transaction(async (tx) => {
@@ -692,7 +729,7 @@ export class TeamsService {
 
     const team = await prisma.team.findFirst({
       where: { tenantId: PILOT_TENANT_ID, id: teamId, status: 'ACTIVE', deletedAt: null },
-      select: { id: true, kind: true, approvalStatus: true, maxMembers: true },
+      select: { id: true, kind: true, approvalStatus: true, maxMembers: true, leagueId: true },
     });
     if (!team) throw new NotFoundException('Team not found');
 
@@ -710,9 +747,10 @@ export class TeamsService {
 
     await this.assertHasCapacity(teamId, team.kind, team.maxMembers);
 
-    if (team.kind === 'LEAGUE') {
-      await this.assertOneLeagueTeamPerPlayer(actor.userId, teamId);
-    }
+    await this.assertCompetitionEligibility(teamId, [actor.userId], {
+      leagueId: team.kind === 'LEAGUE' ? (team as { leagueId?: string | null }).leagueId ?? null : null,
+      excludeTeamId: teamId,
+    });
 
     try {
       const req = await prisma.teamJoinRequest.create({
@@ -764,9 +802,10 @@ export class TeamsService {
     if (approve) {
       const team = await this.requireTeam(teamId);
       await this.assertHasCapacity(teamId, team.kind, team.maxMembers);
-      if (team.kind === 'LEAGUE') {
-        await this.assertOneLeagueTeamPerPlayer(req.playerId, teamId);
-      }
+      await this.assertCompetitionEligibility(teamId, [req.playerId], {
+        leagueId: team.kind === 'LEAGUE' ? team.leagueId ?? null : null,
+        excludeTeamId: teamId,
+      });
       await prisma.$transaction(async (tx) => {
         await tx.teamMember.upsert({
           where: { teamId_playerId: { teamId, playerId: req.playerId } },
@@ -804,9 +843,10 @@ export class TeamsService {
     if (!player) throw new NotFoundException('Active player not found');
 
     await this.assertHasCapacity(teamId, team.kind, team.maxMembers);
-    if (team.kind === 'LEAGUE') {
-      await this.assertOneLeagueTeamPerPlayer(input.playerId, teamId);
-    }
+    await this.assertCompetitionEligibility(teamId, [input.playerId], {
+      leagueId: team.kind === 'LEAGUE' ? team.leagueId ?? null : null,
+      excludeTeamId: teamId,
+    });
 
     await prisma.teamMember.upsert({
       where: { teamId_playerId: { teamId, playerId: input.playerId } },

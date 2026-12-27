@@ -224,6 +224,9 @@ export default function TeamsPage() {
   const [addDirectory, setAddDirectory] = useState<
     Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean; status?: string }>
   >([]);
+  const [addEligibility, setAddEligibility] = useState<
+    Record<string, { eligible: boolean; reason?: string }>
+  >({});
   const [addQuery, setAddQuery] = useState('');
   const [addLoading, setAddLoading] = useState(false);
 
@@ -320,12 +323,38 @@ export default function TeamsPage() {
             | Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean; status?: string }>
             | undefined;
           const rows = Array.isArray(pData) ? pData : pData?.items ?? [];
-          setAddDirectory(
-            rows
-              .filter((p) => !p.status || p.status === 'ACTIVE')
-              .slice()
-              .sort((a, b) => a.username.localeCompare(b.username)),
-          );
+          const activeRows = rows
+            .filter((p) => !p.status || p.status === 'ACTIVE')
+            .slice()
+            .sort((a, b) => a.username.localeCompare(b.username));
+          setAddDirectory(activeRows);
+
+          // Proactive eligibility check — mark players who are already competing
+          // in a tournament or league this team is in, so the UI can disable
+          // their checkbox and show the reason before submit.
+          try {
+            if (activeRows.length > 0 && selected?.id) {
+              const eligRes = await client.GET('/api/v1/teams/{id}/eligibility', {
+                params: {
+                  path: { id: selected.id },
+                  query: { playerIds: activeRows.map((p) => p.id).join(',') },
+                },
+              });
+              const list = (eligRes.data as unknown as Array<{
+                playerId: string;
+                eligible: boolean;
+                reason?: string;
+                conflict?: { username?: string; teamName?: string; tournamentName?: string; leagueName?: string };
+              }>) ?? [];
+              const map: Record<string, { eligible: boolean; reason?: string }> = {};
+              for (const row of list) {
+                map[row.playerId] = { eligible: row.eligible, reason: row.reason };
+              }
+              if (!cancelled) setAddEligibility(map);
+            }
+          } catch {
+            // Non-fatal: the backend 409 on submit remains the authoritative guard.
+          }
         } catch {
           if (!cancelled) setAddDirectory([]);
         } finally {
@@ -1224,6 +1253,7 @@ export default function TeamsPage() {
                           setAddSelected({});
                           setAddQuery('');
                           setAddDirectory([]);
+                          setAddEligibility({});
                           setAddOpen(true);
                         }}
                         className="min-h-[44px]"
@@ -1965,6 +1995,8 @@ export default function TeamsPage() {
           filtered.slice(0, bulkTarget).every((p) => !!addSelected[p.id]);
 
         function toggle(id: string, username: string) {
+          const elig = addEligibility[id];
+          if (elig && !elig.eligible) return;
           setAddSelected((cur) => {
             if (cur[id]) {
               const next = { ...cur };
@@ -1987,6 +2019,8 @@ export default function TeamsPage() {
             let count = Object.keys(copy).length;
             for (const p of filtered) {
               if (count >= remainingSeats) break;
+              const elig = addEligibility[p.id];
+              if (elig && !elig.eligible) continue;
               if (!copy[p.id]) {
                 copy[p.id] = p.username;
                 count += 1;
@@ -2060,19 +2094,23 @@ export default function TeamsPage() {
                   {filtered.map((p) => {
                     const picked = !!addSelected[p.id];
                     const atCap = !picked && selectedCount >= remainingSeats;
+                    const elig = addEligibility[p.id];
+                    const ineligible = elig != null && !elig.eligible;
+                    const disabled = busy || atCap || ineligible;
                     return (
                       <li key={p.id}>
                         <label
                           className={[
                             'flex items-center justify-between gap-2 px-3 py-2 text-fluid-sm transition-colors',
-                            atCap ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-secondary/40',
+                            disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-secondary/40',
                           ].join(' ')}
+                          title={ineligible ? elig?.reason : undefined}
                         >
                           <span className="flex min-w-0 items-center gap-3">
                             <input
                               type="checkbox"
                               checked={picked}
-                              disabled={busy || atCap}
+                              disabled={disabled}
                               onChange={() => toggle(p.id, p.username)}
                               className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
                               aria-label={`${picked ? 'Uncheck' : 'Check'} ${p.username}`}
@@ -2082,7 +2120,16 @@ export default function TeamsPage() {
                             {p.isMinor ? <Badge variant="warning">Minor</Badge> : null}
                           </span>
                           <span className="flex shrink-0 items-center gap-2 text-fluid-xs text-muted-foreground">
-                            {picked ? <Badge variant="success">Will add</Badge> : null}
+                            {ineligible ? (
+                              <span
+                                className="max-w-[200px] truncate text-warning"
+                                title={elig?.reason}
+                              >
+                                Already competing
+                              </span>
+                            ) : picked ? (
+                              <Badge variant="success">Will add</Badge>
+                            ) : null}
                           </span>
                         </label>
                       </li>

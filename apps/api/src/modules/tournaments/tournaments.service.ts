@@ -127,6 +127,42 @@ export class TournamentsService {
     if (t.entrantType === 'team') {
       throw new BadRequestException('This tournament accepts teams only');
     }
+    // Block if the player is already on a team entered in this tournament.
+    const teamConflict = await prisma.tournamentTeamEntry.findFirst({
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        tournamentId: input.tournamentId,
+        team: { members: { some: { playerId: input.playerId } } },
+      },
+      include: {
+        team: {
+          select: {
+            id: true,
+            name: true,
+            members: {
+              where: { playerId: input.playerId },
+              include: { player: { select: { id: true, username: true } } },
+              take: 1,
+            },
+          },
+        },
+      },
+    });
+    if (teamConflict) {
+      const m = teamConflict.team.members[0];
+      throw new ConflictException({
+        code: 'COMPETING_TEAM_CONFLICT',
+        message: `Player "${m?.player.username ?? input.playerId}" is already competing in this tournament with team "${teamConflict.team.name}". A player cannot be both individually entered and on a team in the same tournament.`,
+        conflict: {
+          playerId: input.playerId,
+          username: m?.player.username ?? '',
+          teamId: teamConflict.team.id,
+          teamName: teamConflict.team.name,
+          tournamentId: t.id,
+          tournamentName: t.name,
+        },
+      });
+    }
 
     try {
       const entry = await prisma.tournamentEntry.upsert({
@@ -184,30 +220,77 @@ export class TournamentsService {
       );
     }
 
-    // No-conflict guard: no current member of this team may already be on
-    // another team entered in the same tournament (a player cannot compete
-    // for two teams in one bracket).
+    // No-conflict guard (single source of truth): no member of this team may
+    // already be competing in this tournament via another team or an
+    // individual entry.
     const teamMembers = await prisma.teamMember.findMany({
       where: { tenantId: PILOT_TENANT_ID, teamId },
       select: { playerId: true },
     });
     const memberIds = teamMembers.map((m) => m.playerId);
     if (memberIds.length > 0) {
-      const conflict = await prisma.tournamentTeamEntry.findFirst({
+      const { assertNoCompetingConflict } = await import('../../shared/conflicts');
+      await assertNoCompetingConflict(teamId, memberIds, { excludeTeamId: teamId });
+      // The helper checks tournaments this team is entered in — but here the
+      // team is NOT yet entered in `tournamentId`, so also check the explicit
+      // tournamentId directly for both team-entries and individual entries.
+      const otherTeamEntry = await prisma.tournamentTeamEntry.findFirst({
         where: {
           tenantId: PILOT_TENANT_ID,
           tournamentId,
           teamId: { not: teamId },
+          team: { members: { some: { playerId: { in: memberIds } } } },
+        },
+        include: {
           team: {
-            members: { some: { playerId: { in: memberIds } } },
+            select: {
+              id: true,
+              name: true,
+              members: {
+                where: { playerId: { in: memberIds } },
+                include: { player: { select: { id: true, username: true } } },
+                take: 1,
+              },
+            },
           },
         },
-        include: { team: { select: { name: true } } },
       });
-      if (conflict) {
-        throw new ConflictException(
-          `A member of this team is already on another team entered in this tournament (${conflict.team?.name ?? conflict.teamId}). A player cannot compete for two teams in the same tournament.`,
-        );
+      if (otherTeamEntry && otherTeamEntry.team.members[0]) {
+        const m = otherTeamEntry.team.members[0];
+        throw new ConflictException({
+          code: 'COMPETING_TEAM_CONFLICT',
+          message: `Player "${m.player.username}" is already competing in this tournament with team "${otherTeamEntry.team.name}". A player cannot compete for two teams in the same tournament.`,
+          conflict: {
+            playerId: m.playerId,
+            username: m.player.username,
+            teamId: otherTeamEntry.team.id,
+            teamName: otherTeamEntry.team.name,
+            tournamentId: t.id,
+            tournamentName: t.name,
+          },
+        });
+      }
+      const individual = await prisma.tournamentEntry.findFirst({
+        where: {
+          tenantId: PILOT_TENANT_ID,
+          tournamentId,
+          playerId: { in: memberIds },
+        },
+        include: { player: { select: { id: true, username: true } } },
+      });
+      if (individual) {
+        throw new ConflictException({
+          code: 'COMPETING_TEAM_CONFLICT',
+          message: `Player "${individual.player.username}" is already entered individually in this tournament. A player cannot be both individually entered and on a team in the same tournament.`,
+          conflict: {
+            playerId: individual.playerId,
+            username: individual.player.username,
+            teamId: '(individual entry)',
+            teamName: '(individual entry)',
+            tournamentId: t.id,
+            tournamentName: t.name,
+          },
+        });
       }
     }
 
@@ -224,24 +307,75 @@ export class TournamentsService {
     }
 
     const isOnBehalf = isOperator && !(actor.role === 'player');
-    const entry = await prisma.tournamentTeamEntry.upsert({
-      where: { tournamentId_teamId: { tournamentId, teamId } },
-      update: {
-        paidEntryFee: paidEntryFee ?? false,
-        ...(isOnBehalf ? { enteredBy: actor.userId } : {}),
-      },
-      create: {
-        tenantId: PILOT_TENANT_ID,
-        tournamentId,
-        teamId,
-        status: 'confirmed',
-        paidEntryFee: paidEntryFee ?? false,
-        enteredBy: isOnBehalf ? actor.userId : null,
-      },
-      include: { team: { select: { id: true, name: true, tag: true } } },
-    });
-    await this.touchTournament(tournamentId);
-    return entry;
+    try {
+      const entry = await prisma.$transaction(async (tx) => {
+        // Re-check inside the tx to close the race between two captains
+        // entering simultaneously.
+        if (memberIds.length > 0) {
+          const clash = await tx.tournamentTeamEntry.findFirst({
+            where: {
+              tenantId: PILOT_TENANT_ID,
+              tournamentId,
+              teamId: { not: teamId },
+              team: { members: { some: { playerId: { in: memberIds } } } },
+            },
+            include: { team: { select: { id: true, name: true } } },
+          });
+          if (clash) {
+            throw new ConflictException({
+              code: 'COMPETING_TEAM_CONFLICT',
+              message: `A member of this team is already on another team entered in this tournament (${clash.team?.name ?? clash.teamId}). A player cannot compete for two teams in the same tournament.`,
+              conflict: {
+                playerId: memberIds[0]!,
+                username: '',
+                teamId: clash.teamId,
+                teamName: clash.team?.name ?? '',
+                tournamentId,
+                tournamentName: t.name,
+              },
+            });
+          }
+        }
+        return tx.tournamentTeamEntry.upsert({
+          where: { tournamentId_teamId: { tournamentId, teamId } },
+          update: {
+            paidEntryFee: paidEntryFee ?? false,
+            ...(isOnBehalf ? { enteredBy: actor.userId } : {}),
+          },
+          create: {
+            tenantId: PILOT_TENANT_ID,
+            tournamentId,
+            teamId,
+            status: 'confirmed',
+            paidEntryFee: paidEntryFee ?? false,
+            enteredBy: isOnBehalf ? actor.userId : null,
+          },
+          include: { team: { select: { id: true, name: true, tag: true } } },
+        });
+      });
+      await this.touchTournament(tournamentId);
+      return entry;
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? (err as { code?: string }).code
+          : undefined;
+      if (code === 'P2002') {
+        throw new ConflictException({
+          code: 'COMPETING_TEAM_CONFLICT',
+          message: 'This team is already entered in this tournament.',
+          conflict: {
+            playerId: '',
+            username: '',
+            teamId,
+            teamName: '',
+            tournamentId,
+            tournamentName: t.name,
+          },
+        });
+      }
+      throw err;
+    }
   }
 
   async listTeams(tournamentId: string) {
