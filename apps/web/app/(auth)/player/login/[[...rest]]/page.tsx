@@ -51,7 +51,8 @@ function PlayerPinLogin() {
         body: JSON.stringify({ username: username.trim(), pin }),
       });
       if (!res.ok) {
-        setError('Invalid username or PIN.');
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        setError(data?.error ?? 'Invalid username or PIN.');
         return;
       }
       router.push(roleHome.player);

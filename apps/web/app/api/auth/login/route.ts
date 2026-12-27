@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { bffHeaders } from '@/lib/server/bff-headers';
+import { upstreamError } from '@/lib/server/upstream-error';
 
 const API_BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
 
@@ -17,20 +18,10 @@ export async function POST(request: NextRequest) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...bffHeaders(request) },
     body: JSON.stringify({ identifier, password: body.password }),
-  });
+  }).catch(() => null);
 
-  if (!upstream.ok) {
-    let upstreamMsg = 'Invalid credentials';
-    try {
-      const errBody = (await upstream.json()) as { message?: string | { message?: string } };
-      const m = errBody.message;
-      if (typeof m === 'string' && m.length > 0) upstreamMsg = m;
-      else if (m && typeof m === 'object' && typeof m.message === 'string' && m.message.length > 0)
-        upstreamMsg = m.message;
-    } catch {
-      /* keep fallback */
-    }
-    return NextResponse.json({ error: upstreamMsg }, { status: 401 });
+  if (!upstream?.ok) {
+    return upstreamError(upstream, 'Invalid email/username or PIN/password.');
   }
 
   const data = (await upstream.json()) as

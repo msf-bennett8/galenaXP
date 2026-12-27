@@ -24,7 +24,8 @@ export default function AttendantPinPage() {
         body: JSON.stringify({ attendantId, pin }),
       });
       if (!res.ok) {
-        setError('Invalid attendant ID or PIN.');
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        setError(data?.error ?? 'Invalid attendant ID or PIN.');
         return;
       }
       router.push(roleHome.attendant);

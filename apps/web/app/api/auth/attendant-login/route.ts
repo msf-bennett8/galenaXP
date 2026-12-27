@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { bffHeaders } from '@/lib/server/bff-headers';
+import { upstreamError } from '@/lib/server/upstream-error';
 
 const API_BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
 
@@ -18,10 +19,10 @@ export async function POST(request: NextRequest) {
       pin: body.pin,
       tenantId: 'galena-xp-pilot',
     }),
-  });
+  }).catch(() => null);
 
-  if (!upstream.ok) {
-    return NextResponse.json({ error: 'Invalid PIN' }, { status: 401 });
+  if (!upstream?.ok) {
+    return upstreamError(upstream, 'Invalid attendant ID or PIN.');
   }
 
   const data = (await upstream.json()) as { accessToken: string };

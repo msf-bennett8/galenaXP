@@ -38,6 +38,10 @@ export default function UnifiedLoginPage() {
       } finally {
         if (mountedRef.current) setChecking(false);
       }
+      // `?next=` is added when a 401 bounced the user here, so say why.
+      if (mountedRef.current && new URLSearchParams(window.location.search).has('next')) {
+        setError('Your session ended or could not be verified. Please sign in again.');
+      }
     })();
     return () => {
       mountedRef.current = false;
