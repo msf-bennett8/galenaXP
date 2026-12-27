@@ -61,7 +61,11 @@ export default function UnifiedLoginPage() {
         | { error: string };
 
       if (!res.ok || 'error' in data) {
-        setError('Invalid email/username or PIN/password.');
+        const msg =
+          'error' in data && typeof data.error === 'string' && data.error.length > 0
+            ? data.error
+            : 'Invalid email/username or PIN/password.';
+        setError(msg);
         return;
       }
       if ('redirect' in data && data.redirect) {

@@ -1,14 +1,21 @@
-import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { verify as argonVerify } from 'argon2';
 import { prisma } from '@galena-xp/database';
+import { clerkClient } from '@clerk/backend';
+import { PlayersService } from '../players/players.service';
 import type { AuthUser, Role } from './roles';
 
 const PILOT_TENANT_ID = 'galena-xp-pilot';
 
 @Injectable()
 export class IamService {
-  constructor(private readonly jwt: JwtService) {}
+  private readonly logger = new Logger(IamService.name);
+
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly players: PlayersService,
+  ) {}
 
   async adminLogin(input: {
     identifier: string;
@@ -81,17 +88,59 @@ export class IamService {
       return { ...issued, role: 'player' as Role };
     }
 
-    // Clerk-backed player — hand off to Clerk (the page forwards to /player/login).
-    const player = await prisma.player.findFirst({
+    // Clerk-backed player — case-insensitive email match (emails are
+    // case-insensitive) or exact username match. If still missing, JIT-provision
+    // from Clerk (covers a missed webhook / webhook not configured).
+    const clerkPlayer = await prisma.player.findFirst({
       where: {
         tenantId,
-        OR: [{ email: identifier }, { username: identifier }],
         isManaged: false,
         deletedAt: null,
+        OR: [
+          { email: { equals: identifier, mode: 'insensitive' } },
+          { username: { equals: identifier, mode: 'insensitive' } },
+        ],
       },
       select: { id: true },
     });
-    if (player) throw new PlayerRequiresClerkError();
+    if (clerkPlayer) throw new PlayerRequiresClerkError();
+
+    // JIT provisioning: the user may exist in Clerk (they just signed up) but
+    // not in our DB (webhook missed / not configured). Look them up by email
+    // and create the Player row.
+    if (identifier.includes('@')) {
+      try {
+        const { data } = await clerkClient.users.getUserList({
+          emailAddress: [identifier],
+          limit: 1,
+        });
+        const clerkUser = data[0];
+        if (clerkUser) {
+          const primaryEmail =
+            clerkUser.emailAddresses.find((e) => e.id === clerkUser.primaryEmailAddressId)
+              ?.emailAddress ?? clerkUser.emailAddresses[0]?.emailAddress;
+          const baseUsername =
+            clerkUser.username ||
+            (primaryEmail ? primaryEmail.split('@')[0] : '') ||
+            `player_${clerkUser.id.slice(-8)}`;
+          const username = await this.ensureUniqueUsername(baseUsername);
+          if (primaryEmail) {
+            await this.players.createFromClerk({
+              clerkUserId: clerkUser.id,
+              email: primaryEmail,
+              username,
+            });
+            this.logger.log(
+              `JIT-provisioned Player for Clerk user ${clerkUser.id} (${primaryEmail}) on login attempt`,
+            );
+            throw new PlayerRequiresClerkError();
+          }
+        }
+      } catch (err) {
+        if (err instanceof PlayerRequiresClerkError) throw err;
+        this.logger.warn(`Clerk JIT lookup failed for ${identifier}: ${String(err)}`);
+      }
+    }
 
     throw new UnauthorizedException('Invalid credentials');
   }
@@ -220,6 +269,26 @@ export class IamService {
   verifyAnyToken(token: string): Promise<AuthUser> {
     return this.jwt.verifyAsync<AuthUser>(token);
   }
+
+  /** Ensures a unique username for a JIT-provisioned player (same logic as ClerkWebhookService). */
+  private async ensureUniqueUsername(base: string): Promise<string> {
+    const sanitized = base.replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 28);
+    const candidate = sanitized.length >= 3 ? sanitized : `player_${Date.now()}`;
+    const clash = await prisma.player.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, username: candidate },
+      select: { id: true },
+    });
+    if (!clash) return candidate;
+    for (let i = 1; i <= 99; i++) {
+      const next = `${candidate}_${i}`;
+      const taken = await prisma.player.findFirst({
+        where: { tenantId: PILOT_TENANT_ID, username: next },
+        select: { id: true },
+      });
+      if (!taken) return next;
+    }
+    return `${candidate}_${Date.now()}`;
+  }
 }
 
 export class PlayerRequiresClerkError extends Error {
@@ -228,3 +297,6 @@ export class PlayerRequiresClerkError extends Error {
     this.name = 'PlayerRequiresClerkError';
   }
 }
+
+// NOTE: ensureUniqueUsername lives on the class — see the method inserted
+// above the closing brace of IamService below.

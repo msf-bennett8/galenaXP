@@ -20,7 +20,17 @@ export async function POST(request: NextRequest) {
   });
 
   if (!upstream.ok) {
-    return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    let upstreamMsg = 'Invalid credentials';
+    try {
+      const errBody = (await upstream.json()) as { message?: string | { message?: string } };
+      const m = errBody.message;
+      if (typeof m === 'string' && m.length > 0) upstreamMsg = m;
+      else if (m && typeof m === 'object' && typeof m.message === 'string' && m.message.length > 0)
+        upstreamMsg = m.message;
+    } catch {
+      /* keep fallback */
+    }
+    return NextResponse.json({ error: upstreamMsg }, { status: 401 });
   }
 
   const data = (await upstream.json()) as
