@@ -189,6 +189,35 @@ export type CreateTeamJoinRequestInput = z.infer<typeof createTeamJoinRequestSch
 export const addTeamMemberSchema = z.object({
   playerId: z.string().uuid(),
 });
+
+/** Structured conflict body returned by competition-eligibility guards (409). */
+export const competitionConflictSchema = z.object({
+  code: z.literal('COMPETING_TEAM_CONFLICT'),
+  message: z.string(),
+  conflict: z.object({
+    playerId: z.string(),
+    username: z.string(),
+    teamId: z.string(),
+    teamName: z.string(),
+    tournamentId: z.string().optional(),
+    tournamentName: z.string().optional(),
+    leagueId: z.string().optional(),
+    leagueName: z.string().optional(),
+  }),
+});
+export type CompetitionConflict = z.infer<typeof competitionConflictSchema>;
+
+/** Per-player eligibility check used by the team Add-player / join-request UI. */
+export const teamEligibilityQuerySchema = z.object({
+  playerIds: z.string().min(1), // comma-separated uuids
+});
+export const teamPlayerEligibilitySchema = z.object({
+  playerId: z.string(),
+  eligible: z.boolean(),
+  reason: z.string().optional(),
+  conflict: competitionConflictSchema.shape.conflict.optional(),
+});
+export type TeamPlayerEligibility = z.infer<typeof teamPlayerEligibilitySchema>;
 export type AddTeamMemberInput = z.infer<typeof addTeamMemberSchema>;
 
 /** Enter a team into a tournament (captain or admin+). */
