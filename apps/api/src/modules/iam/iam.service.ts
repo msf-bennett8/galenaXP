@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable, Logger, UnauthorizedException } from '@
 import { JwtService } from '@nestjs/jwt';
 import { verify as argonVerify } from 'argon2';
 import { prisma } from '@galena-xp/database';
-import { ClerkClient } from '@clerk/backend';
+import { createClerkClient, type ClerkClient } from '@clerk/backend';
 import { PlayersService } from '../players/players.service';
 import type { AuthUser, Role } from './roles';
 
@@ -25,7 +25,7 @@ export class IamService {
       if (!secretKey) {
         throw new Error('CLERK_SECRET_KEY not set — cannot look up Clerk users');
       }
-      this.clerk = new ClerkClient({ secretKey });
+      this.clerk = createClerkClient({ secretKey });
     }
     return this.clerk;
   }
