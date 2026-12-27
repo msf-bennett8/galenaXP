@@ -98,9 +98,12 @@ export function ConversationList({
   const filterMenuRef = useRef<HTMLDivElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    setFlags(getAllFlags(conversations.map((c) => c.id)));
-  }, [conversations]);
+  const [flagsFor, setFlagsFor] = useState<typeof conversations | null>(null);
+  if (flagsFor !== conversations) {
+    setFlagsFor(conversations);
+    // localStorage does not exist during server rendering.
+    if (typeof window !== 'undefined') setFlags(getAllFlags(conversations.map((c) => c.id)));
+  }
 
   useEffect(() => {
     if (!openMenuId) return;

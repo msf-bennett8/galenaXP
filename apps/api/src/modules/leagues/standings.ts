@@ -67,12 +67,6 @@ interface Acc {
   form: Array<'W' | 'D' | 'L'>;
 }
 
-function outcomeFor(goalsFor: number, goalsAgainst: number): 'W' | 'D' | 'L' {
-  if (goalsFor > goalsAgainst) return 'W';
-  if (goalsFor < goalsAgainst) return 'D' === 'D' ? 'D' : 'L';
-  return 'D';
-}
-
 /** Head-to-head mini-table between a set of tied team ids (played fixtures only). */
 function headToHead(
   tied: Set<string>,

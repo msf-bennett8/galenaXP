@@ -207,7 +207,7 @@ export default function UsersPage() {
   }
 
   /** Performs the status PATCH. Called by the confirm modal. */
-  async function performCompromisePassword(rowId: string, username: string): Promise<boolean> {
+  async function performCompromisePassword(rowId: string): Promise<boolean> {
     const client = createApiClient();
     const { error: err } = await client.PATCH('/api/v1/players/{id}/status', {
       params: { path: { id: rowId } },
@@ -428,7 +428,7 @@ export default function UsersPage() {
               if (userConfirm.kind === 'deactivate') {
                 ok = await performDeactivate(userConfirm.user);
               } else if (userConfirm.kind === 'compromise-password') {
-                ok = await performCompromisePassword(userConfirm.user.id, userConfirm.user.username);
+                ok = await performCompromisePassword(userConfirm.user.id);
               }
               setUserConfirmBusy(false);
               if (ok) {

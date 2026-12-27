@@ -6,7 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
 } from 'react';
 import { usePathname } from 'next/navigation';
 
@@ -15,6 +15,21 @@ import { usePathname } from 'next/navigation';
  * XP routes allowed to hold focus mode: `/notes` and `/messages`.
  */
 const FOCUS_MODE_ROUTES = ['/notes', '/messages'];
+const STORAGE_KEY = 'galena-xp.fullscreen.active';
+const CHANGE_EVENT = 'galena-xp:fullscreen-change';
+
+function subscribe(onChange: () => void) {
+  window.addEventListener(CHANGE_EVENT, onChange);
+  return () => window.removeEventListener(CHANGE_EVENT, onChange);
+}
+
+const readPersisted = () => localStorage.getItem(STORAGE_KEY) === '1';
+
+function persist(on: boolean) {
+  if (on) localStorage.setItem(STORAGE_KEY, '1');
+  else localStorage.removeItem(STORAGE_KEY);
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
 
 interface FullscreenContextValue {
   active: boolean;
@@ -26,33 +41,17 @@ const FullscreenContext = createContext<FullscreenContextValue | null>(null);
 
 export function FullscreenProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [active, setActive] = useState(false);
+  const persisted = useSyncExternalStore(subscribe, readPersisted, () => false);
+  const allowed = FOCUS_MODE_ROUTES.some((r) => pathname === r || pathname.startsWith(r + '/'));
+  const active = persisted && allowed;
 
+  // Leaving a focus-mode route ends focus mode.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const persisted = localStorage.getItem('galena-xp.fullscreen.active') === '1';
-    const allowed = FOCUS_MODE_ROUTES.some((r) => pathname === r || pathname.startsWith(r + '/'));
-    if (persisted && allowed) setActive(true);
-  }, [pathname]);
+    if (!allowed) persist(false);
+  }, [allowed]);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const allowed = FOCUS_MODE_ROUTES.some((r) => pathname === r || pathname.startsWith(r + '/'));
-    if (!allowed && active) {
-      setActive(false);
-      localStorage.removeItem('galena-xp.fullscreen.active');
-    }
-  }, [pathname, active]);
-
-  const enter = useCallback(() => {
-    setActive(true);
-    if (typeof window !== 'undefined') localStorage.setItem('galena-xp.fullscreen.active', '1');
-  }, []);
-
-  const exit = useCallback(() => {
-    setActive(false);
-    if (typeof window !== 'undefined') localStorage.removeItem('galena-xp.fullscreen.active');
-  }, []);
+  const enter = useCallback(() => persist(true), []);
+  const exit = useCallback(() => persist(false), []);
 
   const value = useMemo<FullscreenContextValue>(
     () => ({ active, enter, exit }),

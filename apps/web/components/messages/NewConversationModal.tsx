@@ -1,5 +1,6 @@
 'use client';
 
+import { useAsyncResult } from '@/lib/hooks/useAsyncResult';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { hubMessagesApi } from '@/lib/hub-messages/api';
@@ -19,10 +20,6 @@ export function NewConversationModal({
   const [title, setTitle] = useState('');
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const [query, setQuery] = useState('');
-  const [users, setUsers] = useState<
-    Array<{ id: string; name: string | null; email: string; kind: 'staff' | 'player' }>
-  >([]);
-  const [loadingUsers, setLoadingUsers] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
@@ -36,39 +33,30 @@ export function NewConversationModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose, pending]);
 
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setKind('DIRECT');
+      setTitle('');
+      setMemberIds([]);
+      setQuery('');
+      setError(null);
+      setDuplicateWarning(null);
+    }
+  }
+
   useEffect(() => {
     if (!open) return;
-    setKind('DIRECT');
-    setTitle('');
-    setMemberIds([]);
-    setQuery('');
-    setError(null);
-    setDuplicateWarning(null);
     const t = setTimeout(() => {
       modalRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
     }, 50);
     return () => clearTimeout(t);
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    setLoadingUsers(true);
-    hubMessagesApi
-      .searchUsers(query, 20)
-      .then((rows) => {
-        if (!cancelled) setUsers(rows);
-      })
-      .catch(() => {
-        if (!cancelled) setUsers([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingUsers(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, query]);
+  const search = useAsyncResult(open ? query : null, () => hubMessagesApi.searchUsers(query, 20));
+  const users = search.data ?? [];
+  const loadingUsers = search.loading;
 
   if (!open) return null;
 

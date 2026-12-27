@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useAsyncResult } from '@/lib/hooks/useAsyncResult';
+import { useMemo, useState } from 'react';
 import { Trophy, Users, X } from 'lucide-react';
 import { Button } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
@@ -8,7 +9,6 @@ import { pickMessage } from '@/lib/api-error';
 import {
   allowedModes,
   eligibleTeamsForModal,
-  modeLabel,
   type MyTeamRow,
 } from '@/lib/register-helpers';
 
@@ -46,11 +46,7 @@ export function RegisterTournamentModal({
   // Operator+ individual path: register a real Player on the player's behalf.
   // (The staff actor's userId is a StaffUser id, not a Player id → FK violation.)
   const [playerQuery, setPlayerQuery] = useState('');
-  const [playerMatches, setPlayerMatches] = useState<
-    Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>
-  >([]);
   const [playerPicked, setPlayerPicked] = useState<{ id: string; username: string } | null>(null);
-  const [playerSearching, setPlayerSearching] = useState(false);
 
   const eligible = useMemo(
     () => (tournament ? eligibleTeamsForModal(teams, tournament, isOperator) : []),
@@ -66,30 +62,18 @@ export function RegisterTournamentModal({
   );
 
   // Debounced player search — only for operator+ on the individual path.
-  useEffect(() => {
-    if (!open || !isOperator || mode !== 'individual') return;
-    const q = playerQuery.trim();
-    if (q.length === 0) {
-      setPlayerMatches([]);
-      setPlayerSearching(false);
-      return;
-    }
-    setPlayerSearching(true);
-    const t = setTimeout(async () => {
-      try {
-        const client = createApiClient();
-        const res = await client.GET('/api/v1/players/search', { params: { query: { q } } });
-        setPlayerMatches(
-          (res.data as unknown as Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>) ?? [],
-        );
-      } catch {
-        setPlayerMatches([]);
-      } finally {
-        setPlayerSearching(false);
-      }
-    }, 250);
-    return () => clearTimeout(t);
-  }, [playerQuery, open, isOperator, mode]);
+  const term = playerQuery.trim();
+  const search = useAsyncResult(
+    open && isOperator && mode === 'individual' && term ? term : null,
+    async () => {
+      const client = createApiClient();
+      const res = await client.GET('/api/v1/players/search', { params: { query: { q: term } } });
+      return (res.data as unknown as Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>) ?? [];
+    },
+    250,
+  );
+  const playerMatches = search.data ?? [];
+  const playerSearching = search.loading;
 
   if (!open || !tournament) return null;
 
@@ -98,7 +82,6 @@ export function RegisterTournamentModal({
     setTeamId('');
     setPlayerPicked(null);
     setPlayerQuery('');
-    setPlayerMatches([]);
     setError(null);
   }
 
@@ -231,7 +214,7 @@ export function RegisterTournamentModal({
                     <span className="truncate font-semibold text-foreground">{playerPicked.username}</span>
                     <button
                       type="button"
-                      onClick={() => { setPlayerPicked(null); setPlayerQuery(''); setPlayerMatches([]); }}
+                      onClick={() => { setPlayerPicked(null); setPlayerQuery(''); }}
                       className="rounded-md px-2 py-1 text-fluid-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Change
@@ -262,7 +245,6 @@ export function RegisterTournamentModal({
                                 onClick={() => {
                                   setPlayerPicked({ id: m.id, username: m.username });
                                   setPlayerQuery('');
-                                  setPlayerMatches([]);
                                 }}
                                 className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >

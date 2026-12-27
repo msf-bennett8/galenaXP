@@ -93,6 +93,7 @@ export default defineConfig(
       ...(nextPlugin.configs?.recommended?.rules ?? {}),
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
+      '@next/next/no-html-link-for-pages': 'off',
       // Newer react-hooks v5+ strict rules adopted on a mature codebase —
       // surfaced as warnings so they stay visible without blocking CI.
       // Refactor to use()/RSC data-loading in a dedicated pass.

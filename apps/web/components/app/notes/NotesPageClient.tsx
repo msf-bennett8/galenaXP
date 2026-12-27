@@ -77,6 +77,7 @@ export function NotesPageClient() {
   // tripped react-hooks/set-state-in-effect).
   function switchScopeTab(next: HubNoteScope) {
     setActiveTab(next);
+    setError(null);
     setQuery('');
     setFocusedId(null);
     setIsCreating(false);
@@ -84,10 +85,6 @@ export function NotesPageClient() {
 
   useEffect(() => {
     let cancelled = false;
-    setError(null);
-    setQuery('');
-    setFocusedId(null);
-    setIsCreating(false);
 
     apiFetch<HubNoteListResponse>(`/api/hub-notes?scope=${activeTab}&limit=50`)
       .then((data) => {

@@ -22,7 +22,8 @@ export function MessagesPageClient() {
   const [conversations, setConversations] = useState<HubConversationPublic[]>([]);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<HubMessagePublic[]>([]);
-  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const messagesLoading = focusedId !== null && loadedId !== focusedId;
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -43,35 +44,42 @@ export function MessagesPageClient() {
     }
   }, [currentUserId]);
 
-  const loadMessages = useCallback(async (conversationId: string) => {
-    setMessagesLoading(true);
-    try {
-      const res = await hubMessagesApi.listMessages(conversationId, { limit: 50 });
-      setMessages(res.items);
-    } catch {
-      setMessages([]);
-    } finally {
-      setMessagesLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     if (!currentUserId) return;
-    void loadConversations();
-  }, [currentUserId, loadConversations]);
+    hubMessagesApi.listConversations().then(setConversations, () => {
+      /* ignore transient */
+    });
+  }, [currentUserId]);
 
   // Deep-link: /messages?c=<conversationId> focuses that thread on mount.
-  useEffect(() => {
-    const c = searchParams.get('c');
-    if (c && c !== focusedId) setFocusedId(c);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  const deepLink = searchParams.get('c');
+  const [seenDeepLink, setSeenDeepLink] = useState<string | null>(null);
+  if (deepLink !== seenDeepLink) {
+    setSeenDeepLink(deepLink);
+    if (deepLink) setFocusedId(deepLink);
+  }
 
   useEffect(() => {
     if (!focusedId) return;
-    void loadMessages(focusedId);
+    let cancelled = false;
+    hubMessagesApi
+      .listMessages(focusedId, { limit: 50 })
+      .then(
+        (res) => {
+          if (!cancelled) setMessages(res.items);
+        },
+        () => {
+          if (!cancelled) setMessages([]);
+        },
+      )
+      .finally(() => {
+        if (!cancelled) setLoadedId(focusedId);
+      });
     void hubMessagesApi.markRead(focusedId).then(() => void loadConversations()).catch(() => {});
-  }, [focusedId, loadMessages, loadConversations]);
+    return () => {
+      cancelled = true;
+    };
+  }, [focusedId, loadConversations]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

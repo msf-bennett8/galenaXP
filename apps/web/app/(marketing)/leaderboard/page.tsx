@@ -1,5 +1,6 @@
 'use client';
 
+import { useAsyncResult } from '@/lib/hooks/useAsyncResult';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -846,42 +847,26 @@ function PlayerPicker({
   excludeId?: string;
 }) {
   const [query, setQuery] = useState('');
-  const [players, setPlayers] = useState<PlayerSearchRow[]>([]);
-  const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (value) return;
-    if (!open) return;
-    const q = query.trim();
-    if (q.length === 0) {
-      // Nothing to fetch. The listbox JSX short-circuits on
-      // `query.trim().length === 0` and shows "Type a username to search.",
-      // so no state reset is needed here (was a setState-in-effect).
-      return;
-    }
-    setLoading(true);
-    const t = setTimeout(async () => {
-      try {
-        const client = createApiClient();
-        const { data } = await client.GET('/api/v1/players/search', {
-          params: { query: { q } },
-        });
-        const rows = ((data as PlayerSearchRow[]) ?? []).filter((r) => r.id !== excludeId);
-        setPlayers(rows);
-        setActiveIndex(rows.length > 0 ? 0 : -1);
-      } catch {
-        setPlayers([]);
-      } finally {
-        setLoading(false);
-      }
-    }, 250);
-    return () => clearTimeout(t);
-  }, [query, open, value, excludeId]);
+  const term = query.trim();
+  const search = useAsyncResult(
+    !value && open && term ? `${excludeId ?? ''}|${term}` : null,
+    async () => {
+      const client = createApiClient();
+      const { data } = await client.GET('/api/v1/players/search', { params: { query: { q: term } } });
+      const rows = ((data as PlayerSearchRow[]) ?? []).filter((r) => r.id !== excludeId);
+      setActiveIndex(rows.length > 0 ? 0 : -1);
+      return rows;
+    },
+    250,
+  );
+  const players = search.data ?? [];
+  const loading = search.loading;
 
   useEffect(() => {
     if (!open) return;
@@ -898,7 +883,6 @@ function PlayerPicker({
     onChange(p);
     setOpen(false);
     setQuery('');
-    setPlayers([]);
     setActiveIndex(-1);
   }
 

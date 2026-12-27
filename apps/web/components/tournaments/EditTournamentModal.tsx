@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pencil, X } from 'lucide-react';
 import { Button, Input } from '@galena-xp/ui';
 import { createApiClient } from '@/lib/api/client';
@@ -45,19 +45,22 @@ export function EditTournamentModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!tournament) return;
-    setName(tournament.name);
-    setEntrantType((tournament.entrantType as 'player' | 'team' | 'both') ?? 'both');
-    setDate(tournament.date.slice(0, 10));
-    setEndDate(tournament.endDate ? tournament.endDate.slice(0, 10) : '');
-    setMatchDays(tournament.matchDays ?? []);
-    setEntryFee(String(tournament.entryFee));
-    setNumberOfTeams(tournament.numberOfTeams == null ? '' : String(tournament.numberOfTeams));
-    setPlayersPerTeam(tournament.playersPerTeam == null ? '' : String(tournament.playersPerTeam));
-    setNotes(tournament.notes ?? '');
-    setError(null);
-  }, [tournament]);
+  const [formFor, setFormFor] = useState<EditableTournament | null>(null);
+  if (formFor !== tournament) {
+    setFormFor(tournament);
+    if (tournament) {
+      setName(tournament.name);
+      setEntrantType((tournament.entrantType as 'player' | 'team' | 'both') ?? 'both');
+      setDate(tournament.date.slice(0, 10));
+      setEndDate(tournament.endDate ? tournament.endDate.slice(0, 10) : '');
+      setMatchDays(tournament.matchDays ?? []);
+      setEntryFee(String(tournament.entryFee));
+      setNumberOfTeams(tournament.numberOfTeams == null ? '' : String(tournament.numberOfTeams));
+      setPlayersPerTeam(tournament.playersPerTeam == null ? '' : String(tournament.playersPerTeam));
+      setNotes(tournament.notes ?? '');
+      setError(null);
+    }
+  }
 
   if (!tournament) return null;
 

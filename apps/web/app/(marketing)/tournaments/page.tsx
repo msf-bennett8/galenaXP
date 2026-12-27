@@ -9,13 +9,12 @@ import {
   ChevronRight,
   Users,
   Coins,
-  Clock,
   ShieldCheck,
   ArrowRight,
   Medal,
   Plus,
 } from 'lucide-react';
-import { Badge, Button } from '@galena-xp/ui';
+import { Button } from '@galena-xp/ui';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { otherPlayersPages } from '@/lib/players-pages';

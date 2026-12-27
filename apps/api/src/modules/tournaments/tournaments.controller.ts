@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { TournamentsService } from './tournaments.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
-import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiResponse } from '@nestjs/swagger';
 import {
   CreateTournamentBody,
   UpdateTournamentBody,

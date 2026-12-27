@@ -75,7 +75,6 @@ export default function RegisterTournamentPage() {
   const [myTeams, setMyTeams] = useState<MyTeamRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [successId, setSuccessId] = useState<string | null>(null);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [registerTournament, setRegisterTournament] = useState<Tournament | null>(null);
@@ -116,7 +115,7 @@ export default function RegisterTournamentPage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, isOperator]);
 
   useEffect(() => {
     queueMicrotask(() => void load());
@@ -330,7 +329,6 @@ export default function RegisterTournamentPage() {
                             variant="primary"
                             size="md"
                             onClick={() => openRegister(t)}
-                            loading={busyId === t.id}
                           >
                             Register
                           </Button>

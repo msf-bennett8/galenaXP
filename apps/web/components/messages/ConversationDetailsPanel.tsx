@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   BellOff,
@@ -38,6 +38,17 @@ type ConfirmKind =
   | { type: 'delete-group' }
   | { type: 'delete-chat' };
 
+const MUTED_EVENT = 'galena-xp:muted-change';
+
+function subscribeMuted(onChange: () => void) {
+  window.addEventListener(MUTED_EVENT, onChange);
+  window.addEventListener('storage', onChange);
+  return () => {
+    window.removeEventListener(MUTED_EVENT, onChange);
+    window.removeEventListener('storage', onChange);
+  };
+}
+
 export function ConversationDetailsPanel({
   conversation,
   open,
@@ -54,7 +65,11 @@ export function ConversationDetailsPanel({
   const { user } = useCurrentUser();
   const router = useRouter();
   const mutedKey = `galena-xp.hub-messages.muted.${conversation.id}`;
-  const [muted, setMuted] = useState(false);
+  const muted = useSyncExternalStore(
+    subscribeMuted,
+    () => localStorage.getItem(mutedKey) === '1',
+    () => false,
+  );
   const [renameOpen, setRenameOpen] = useState(false);
   const [addPeopleOpen, setAddPeopleOpen] = useState(false);
   const [openMemberMenuId, setOpenMemberMenuId] = useState<string | null>(null);
@@ -70,30 +85,22 @@ export function ConversationDetailsPanel({
   const canRename = isOwner || isAdmin;
   const isGroup = conversation.kind === 'GROUP';
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    setMuted(localStorage.getItem(mutedKey) === '1');
-  }, [mutedKey, open]);
-
-  useEffect(() => {
-    if (!open) {
+  const [seen, setSeen] = useState({ id: conversation.id, open });
+  if (seen.id !== conversation.id || seen.open !== open) {
+    setSeen({ id: conversation.id, open });
+    if (seen.id !== conversation.id || !open) {
       setViewingMember(null);
       setOpenMemberMenuId(null);
       setConfirm(null);
     }
-  }, [open]);
-  useEffect(() => {
-    setViewingMember(null);
-    setOpenMemberMenuId(null);
-    setConfirm(null);
-  }, [conversation.id]);
+  }
 
   function toggleMute() {
     const next = !muted;
-    setMuted(next);
     if (typeof window !== 'undefined') {
       if (next) localStorage.setItem(mutedKey, '1');
       else localStorage.removeItem(mutedKey);
+      window.dispatchEvent(new Event(MUTED_EVENT));
     }
   }
 

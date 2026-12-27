@@ -1,5 +1,6 @@
 'use client';
 
+import { useAsyncResult } from '@/lib/hooks/useAsyncResult';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -202,13 +203,9 @@ export default function TeamsPage() {
   // captain because StaffUser rows are not Player rows. Players create their
   // own team and never see this picker.
   const [captainQuery, setCaptainQuery] = useState('');
-  const [captainMatches, setCaptainMatches] = useState<Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>>([]);
   const [captainPlayerId, setCaptainPlayerId] = useState<string | null>(null);
-  const [captainSearching, setCaptainSearching] = useState(false);
   // Additional members (staff create-team flow): search + multi-select.
   const [extraQuery, setExtraQuery] = useState('');
-  const [extraMatches, setExtraMatches] = useState<Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>>([]);
-  const [extraSearching, setExtraSearching] = useState(false);
   // Selected additional members, keyed by id for fast toggle checks.
   const [extraSelected, setExtraSelected] = useState<Record<string, string>>({});
 
@@ -254,55 +251,29 @@ export default function TeamsPage() {
   const isAdmin = isAdminRole(user?.role);
   // Staff must supply a captain when creating a team. Debounced player search.
   const needsCaptainPicker = isStaff;
-  useEffect(() => {
-    if (!createOpen || !needsCaptainPicker) return;
-    const q = captainQuery.trim();
-    if (q.length === 0) {
-      setCaptainMatches([]);
-      setCaptainSearching(false);
-      return;
-    }
-    setCaptainSearching(true);
-    const t = setTimeout(async () => {
-      try {
-        const client = createApiClient();
-        const res = await client.GET('/api/v1/players/search', { params: { query: { q } } });
-        setCaptainMatches((res.data as unknown as Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>) ?? []);
-      } catch {
-        setCaptainMatches([]);
-      } finally {
-        setCaptainSearching(false);
-      }
-    }, 250);
-    return () => clearTimeout(t);
-  }, [captainQuery, createOpen, needsCaptainPicker]);
+  const searchPlayers = async (q: string) => {
+    const client = createApiClient();
+    const res = await client.GET('/api/v1/players/search', { params: { query: { q } } });
+    return (res.data as unknown as Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>) ?? [];
+  };
+  const pickerOpen = createOpen && needsCaptainPicker;
+  const captainTerm = captainQuery.trim();
+  const captain = useAsyncResult(pickerOpen && captainTerm ? captainTerm : null, () => searchPlayers(captainTerm), 250);
+  const captainMatches = captain.data ?? [];
+  const captainSearching = captain.loading;
 
   // Debounced username search for the "additional players" picker. Same
   // endpoint as the captain picker; excludes the current captain from results.
-  useEffect(() => {
-    if (!createOpen || !needsCaptainPicker) return;
-    const q = extraQuery.trim();
-    if (q.length === 0) {
-      setExtraMatches([]);
-      setExtraSearching(false);
-      return;
-    }
-    setExtraSearching(true);
-    const t = setTimeout(async () => {
-      try {
-        const client = createApiClient();
-        const res = await client.GET('/api/v1/players/search', { params: { query: { q } } });
-        const rows =
-          (res.data as unknown as Array<{ id: string; username: string; isManaged?: boolean; isMinor?: boolean }>) ?? [];
-        setExtraMatches(rows.filter((r) => r.id !== captainPlayerId));
-      } catch {
-        setExtraMatches([]);
-      } finally {
-        setExtraSearching(false);
-      }
-    }, 250);
-    return () => clearTimeout(t);
-  }, [extraQuery, createOpen, needsCaptainPicker, captainPlayerId]);
+  const extraTerm = extraQuery.trim();
+  const extra = useAsyncResult(pickerOpen && extraTerm ? extraTerm : null, () => searchPlayers(extraTerm), 250);
+  const extraMatches = (extra.data ?? []).filter((r) => r.id !== captainPlayerId);
+  const extraSearching = extra.loading;
+
+  const selected = useMemo(
+    () => teams.find((t) => t.id === selectedId) ?? teams[0] ?? null,
+    [teams, selectedId],
+  );
+  const selectedTeamId = selected?.id;
 
   // Auto-load the active player directory when the Add-player modal opens.
   // Same endpoint + filtering as TournamentRegistrationsModal (take=100, ACTIVE).
@@ -333,10 +304,10 @@ export default function TeamsPage() {
           // in a tournament or league this team is in, so the UI can disable
           // their checkbox and show the reason before submit.
           try {
-            if (activeRows.length > 0 && selected?.id) {
+            if (activeRows.length > 0 && selectedTeamId) {
               const eligRes = await client.GET('/api/v1/teams/{id}/eligibility', {
                 params: {
-                  path: { id: selected.id },
+                  path: { id: selectedTeamId },
                   query: { playerIds: activeRows.map((p) => p.id).join(',') },
                 },
               });
@@ -365,7 +336,7 @@ export default function TeamsPage() {
     return () => {
       cancelled = true;
     };
-  }, [addOpen]);
+  }, [addOpen, selectedTeamId]);
 
   const tabs = isStaff ? TABS_FOR_STAFF : TABS_FOR_PLAYER;
 
@@ -427,11 +398,6 @@ export default function TeamsPage() {
     if (!selectedId) return;
     queueMicrotask(() => void loadDetail(selectedId));
   }, [selectedId, loadDetail]);
-
-  const selected = useMemo(
-    () => teams.find((t) => t.id === selectedId) ?? teams[0] ?? null,
-    [teams, selectedId],
-  );
 
   const selectedTournaments = useMemo(() => {
     if (!selected) return [] as TournamentRow[];
@@ -515,10 +481,8 @@ export default function TeamsPage() {
       setNewKind('TOURNAMENT');
       setCaptainPlayerId(null);
       setCaptainQuery('');
-      setCaptainMatches([]);
       setExtraSelected({});
       setExtraQuery('');
-      setExtraMatches([]);
       const created = res.data as unknown as { id: string };
       // Reset to ALL so the newly created team is visible regardless of filter.
       setTab('ALL');
@@ -1812,7 +1776,6 @@ export default function TeamsPage() {
                       onClick={() => {
                         setCaptainPlayerId(null);
                         setCaptainQuery('');
-                        setCaptainMatches([]);
                       }}
                       className="rounded-md px-2 py-1 text-fluid-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >

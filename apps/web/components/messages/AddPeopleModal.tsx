@@ -1,5 +1,6 @@
 'use client';
 
+import { useAsyncResult } from '@/lib/hooks/useAsyncResult';
 import { useEffect, useId, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import type { HubConversationPublic } from '@galena-xp/shared';
@@ -19,41 +20,24 @@ export function AddPeopleModal({
   const titleId = useId();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
-  const [candidates, setCandidates] = useState<
-    Array<{ id: string; name: string | null; email: string; kind: 'staff' | 'player' }>
-  >([]);
-  const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const existingIds = new Set(conversation.members?.map((m) => m.userId) ?? []);
 
-  useEffect(() => {
-    if (!open) return;
-    setQuery('');
-    setSelected([]);
-    setError(null);
-  }, [open]);
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setQuery('');
+      setSelected([]);
+      setError(null);
+    }
+  }
 
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    setLoading(true);
-    hubMessagesApi
-      .searchUsers(query, 30)
-      .then((rows) => {
-        if (!cancelled) setCandidates(rows);
-      })
-      .catch(() => {
-        if (!cancelled) setCandidates([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, query]);
+  const search = useAsyncResult(open ? query : null, () => hubMessagesApi.searchUsers(query, 30));
+  const candidates = search.data ?? [];
+  const loading = search.loading;
 
   useEffect(() => {
     if (!open) return;

@@ -65,8 +65,9 @@ export function MessageThread({
   const bottomRef = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<HubMessagePublic | null>(null);
   const [atBottom, setAtBottom] = useState(true);
-  const [newSinceScrolled, setNewSinceScrolled] = useState(0);
-  const prevMessagesLen = useRef(messages.length);
+  /** Message count when the reader scrolled away from the bottom. */
+  const [seenCount, setSeenCount] = useState(messages.length);
+  const newSinceScrolled = atBottom ? 0 : Math.max(0, messages.length - seenCount);
 
   const dayGroups: DayGroup[] = useMemo(() => {
     const groups: DayGroup[] = [];
@@ -84,25 +85,20 @@ export function MessageThread({
 
   useEffect(() => {
     if (loading) return;
-    if (atBottom) {
-      bottomRef.current?.scrollIntoView({ behavior: 'auto' });
-      setNewSinceScrolled(0);
-    } else if (messages.length > prevMessagesLen.current) {
-      setNewSinceScrolled((n) => n + (messages.length - prevMessagesLen.current));
-    }
-    prevMessagesLen.current = messages.length;
+    if (atBottom) bottomRef.current?.scrollIntoView({ behavior: 'auto' });
   }, [messages.length, loading, conversation.id, atBottom]);
 
   function onScroll() {
     const el = listRef.current;
     if (!el) return;
     const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
-    setAtBottom(distance < 80);
+    const near = distance < 80;
+    if (atBottom && !near) setSeenCount(messages.length);
+    setAtBottom(near);
   }
   function jumpToLatest() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     setAtBottom(true);
-    setNewSinceScrolled(0);
   }
 
   return (
