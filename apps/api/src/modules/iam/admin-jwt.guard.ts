@@ -118,38 +118,7 @@ export class AdminJwtGuard implements CanActivate {
       select: { id: true, email: true, username: true, status: true },
     });
 
-    if (!player) {
-      try {
-        const clerkUser = await createClerkClient({
-          secretKey: process.env.CLERK_SECRET_KEY,
-        }).users.getUser(session.sub);
-        const primaryEmail =
-          clerkUser.emailAddresses.find((e) => e.id === clerkUser.primaryEmailAddressId)
-            ?.emailAddress ?? clerkUser.emailAddresses[0]?.emailAddress;
-        if (primaryEmail) {
-          const existing = await prisma.player.findFirst({
-            where: {
-              tenantId: PILOT_TENANT_ID,
-              deletedAt: null,
-              email: { equals: primaryEmail, mode: 'insensitive' },
-            },
-            select: { id: true, clerkUserId: true },
-          });
-          if (existing && !existing.clerkUserId) {
-            await prisma.player.update({
-              where: { id: existing.id },
-              data: { clerkUserId: session.sub },
-            });
-            player = await prisma.player.findFirst({
-              where: { tenantId: PILOT_TENANT_ID, id: existing.id, deletedAt: null },
-              select: { id: true, email: true, username: true, status: true },
-            });
-          }
-        }
-      } catch (err) {
-        console.warn('[AdminJwtGuard] Clerk user lookup failed:', err);
-      }
-    }
+    player ??= await this.provisionClerkPlayer(session.sub);
 
     if (!player || player.status !== 'ACTIVE') {
       throw new UnauthorizedException('Clerk user has no linked Player');
@@ -161,5 +130,66 @@ export class AdminJwtGuard implements CanActivate {
       email: player.email ?? undefined,
       username: player.username,
     };
+  }
+
+  /** Links or creates the Player row for a verified Clerk user (covers a missed webhook). */
+  private async provisionClerkPlayer(clerkUserId: string) {
+    const select = { id: true, email: true, username: true, status: true } as const;
+    const findLinked = () =>
+      prisma.player.findFirst({
+        where: { tenantId: PILOT_TENANT_ID, clerkUserId, deletedAt: null },
+        select,
+      });
+
+    try {
+      const clerkUser = await createClerkClient({
+        secretKey: process.env.CLERK_SECRET_KEY,
+      }).users.getUser(clerkUserId);
+      const primary = clerkUser.emailAddresses.find((e) => e.id === clerkUser.primaryEmailAddressId);
+      if (!primary || primary.verification?.status !== 'verified') {
+        console.warn(`[AdminJwtGuard] ${clerkUserId} has no verified primary email`);
+        return null;
+      }
+      const email = primary.emailAddress;
+
+      const existing = await prisma.player.findFirst({
+        where: {
+          tenantId: PILOT_TENANT_ID,
+          deletedAt: null,
+          email: { equals: email, mode: 'insensitive' },
+        },
+        select: { id: true, clerkUserId: true },
+      });
+      if (existing) {
+        if (existing.clerkUserId && existing.clerkUserId !== clerkUserId) {
+          console.warn(`[AdminJwtGuard] Player ${existing.id} is linked to another Clerk user`);
+          return null;
+        }
+        await prisma.player.update({ where: { id: existing.id }, data: { clerkUserId } });
+        return findLinked();
+      }
+
+      const raw = clerkUser.username || email.split('@')[0] || 'player';
+      const clean = raw.replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 24);
+      const base = clean.length >= 3 ? clean : `player_${clean}`;
+
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const username = attempt === 0 ? base : `${base}_${Math.floor(1000 + Math.random() * 9000)}`;
+        try {
+          return await prisma.player.create({
+            data: { tenantId: PILOT_TENANT_ID, clerkUserId, email, username },
+            select,
+          });
+        } catch (err) {
+          if ((err as { code?: string }).code !== 'P2002') throw err;
+          // A parallel request may have created the row first.
+          const raced = await findLinked();
+          if (raced) return raced;
+        }
+      }
+    } catch (err) {
+      console.warn('[AdminJwtGuard] Clerk player provisioning failed:', err);
+    }
+    return null;
   }
 }
