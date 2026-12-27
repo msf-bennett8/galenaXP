@@ -31,22 +31,31 @@ export class TournamentsService {
   }
 
   async create(input: CreateTournamentInput) {
-    return prisma.tournament.create({
-      data: {
-        tenantId: PILOT_TENANT_ID,
-        name: input.name,
-        date: input.date,
-        endDate: input.endDate ?? null,
-        matchDays: input.matchDays ?? [],
-        entryFee: input.entryFee,
-        numberOfTeams: input.numberOfTeams ?? null,
-        playersPerTeam: input.playersPerTeam ?? null,
-        entrantType: input.entrantType ?? 'both',
-        notes: input.notes ?? null,
-        bracketJson: { rounds: [] },
-        status: 'upcoming',
-      },
-    });
+    try {
+      return await prisma.tournament.create({
+        data: {
+          tenantId: PILOT_TENANT_ID,
+          name: input.name,
+          date: input.date,
+          endDate: input.endDate ?? null,
+          matchDays: input.matchDays ?? [],
+          entryFee: input.entryFee,
+          numberOfTeams: input.numberOfTeams ?? null,
+          playersPerTeam: input.playersPerTeam ?? null,
+          entrantType: input.entrantType ?? 'both',
+          notes: input.notes ?? null,
+          bracketJson: { rounds: [] },
+          status: 'upcoming',
+        },
+      });
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? (err as { code?: string }).code
+          : undefined;
+      if (code === 'P2002') throw new ConflictException('Tournament name already taken');
+      throw err;
+    }
   }
 
   /** Admin edits a tournament. The bracket is unaffected — regenerate separately. */
@@ -62,22 +71,31 @@ export class TournamentsService {
       if (clash) throw new ConflictException('Tournament name already taken');
     }
 
-    return prisma.tournament.update({
-      where: { id },
-      data: {
-        lastActivityAt: new Date(),
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.date !== undefined ? { date: input.date } : {}),
-        ...(input.endDate !== undefined ? { endDate: input.endDate } : {}),
-        ...(input.matchDays !== undefined ? { matchDays: input.matchDays } : {}),
-        ...(input.entryFee !== undefined ? { entryFee: input.entryFee } : {}),
-        ...(input.numberOfTeams !== undefined ? { numberOfTeams: input.numberOfTeams } : {}),
-        ...(input.playersPerTeam !== undefined ? { playersPerTeam: input.playersPerTeam } : {}),
-        ...(input.entrantType !== undefined ? { entrantType: input.entrantType } : {}),
-        ...(input.notes !== undefined ? { notes: input.notes } : {}),
-        ...(input.status !== undefined ? { status: input.status } : {}),
-      },
-    });
+    try {
+      return await prisma.tournament.update({
+        where: { id },
+        data: {
+          lastActivityAt: new Date(),
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.date !== undefined ? { date: input.date } : {}),
+          ...(input.endDate !== undefined ? { endDate: input.endDate } : {}),
+          ...(input.matchDays !== undefined ? { matchDays: input.matchDays } : {}),
+          ...(input.entryFee !== undefined ? { entryFee: input.entryFee } : {}),
+          ...(input.numberOfTeams !== undefined ? { numberOfTeams: input.numberOfTeams } : {}),
+          ...(input.playersPerTeam !== undefined ? { playersPerTeam: input.playersPerTeam } : {}),
+          ...(input.entrantType !== undefined ? { entrantType: input.entrantType } : {}),
+          ...(input.notes !== undefined ? { notes: input.notes } : {}),
+          ...(input.status !== undefined ? { status: input.status } : {}),
+        },
+      });
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? (err as { code?: string }).code
+          : undefined;
+      if (code === 'P2002') throw new ConflictException('Tournament name already taken');
+      throw err;
+    }
   }
 
   /**
@@ -901,35 +919,46 @@ export class TournamentsService {
       throw new ConflictException(`Request already ${req.status.toLowerCase()}`);
     }
 
-    const created = await prisma.$transaction(async (tx) => {
-      const t = await tx.tournament.create({
-        data: {
-          tenantId: PILOT_TENANT_ID,
-          name: req.name,
-          date: req.date,
-          endDate: req.endDate,
-          matchDays: req.matchDays,
-          entryFee: req.entryFee,
-          numberOfTeams: req.numberOfTeams,
-          playersPerTeam: req.playersPerTeam,
-          entrantType: req.entrantType,
-          notes: req.notes,
-          bracketJson: { rounds: [] },
-          status: 'upcoming',
-        },
+    try {
+      const created = await prisma.$transaction(async (tx) => {
+        const t = await tx.tournament.create({
+          data: {
+            tenantId: PILOT_TENANT_ID,
+            name: req.name,
+            date: req.date,
+            endDate: req.endDate,
+            matchDays: req.matchDays,
+            entryFee: req.entryFee,
+            numberOfTeams: req.numberOfTeams,
+            playersPerTeam: req.playersPerTeam,
+            entrantType: req.entrantType,
+            notes: req.notes,
+            bracketJson: { rounds: [] },
+            status: 'upcoming',
+          },
+        });
+        await tx.tournamentRequest.update({
+          where: { id: requestId },
+          data: {
+            status: 'APPROVED',
+            decidedAt: new Date(),
+            decidedBy: actor.userId,
+            tournamentId: t.id,
+          },
+        });
+        return t;
       });
-      await tx.tournamentRequest.update({
-        where: { id: requestId },
-        data: {
-          status: 'APPROVED',
-          decidedAt: new Date(),
-          decidedBy: actor.userId,
-          tournamentId: t.id,
-        },
-      });
-      return t;
-    });
-    return created;
+      return created;
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? (err as { code?: string }).code
+          : undefined;
+      if (code === 'P2002') {
+        throw new ConflictException('Tournament name already taken');
+      }
+      throw err;
+    }
   }
 
   async rejectRequest(actor: Actor, requestId: string, reason: string) {

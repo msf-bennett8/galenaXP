@@ -413,6 +413,7 @@ model Tournament {
   teamEntries TournamentTeamEntry[]
   bracketMatches TournamentBracketMatch[]
 
+  @@unique([tenantId, name])
   @@index([tenantId, date])
   @@index([tenantId, status])
   @@index([tenantId, lastActivityAt])
