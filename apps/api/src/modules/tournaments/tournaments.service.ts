@@ -116,7 +116,18 @@ export class TournamentsService {
       orderBy: [{ lastActivityAt: 'desc' }, { createdAt: 'desc' }],
       take: 50,
       include: {
-        teamEntries: { include: { team: { select: { id: true, name: true, tag: true } } } },
+        teamEntries: {
+          include: {
+            team: {
+              select: {
+                id: true,
+                name: true,
+                tag: true,
+                _count: { select: { members: true } },
+              },
+            },
+          },
+        },
         _count: { select: { entries: true, teamEntries: true } },
       },
     });

@@ -253,4 +253,12 @@ describe('TournamentsService — create / update / requests / enterTeam guard', 
       data: { lastActivityAt: expect.any(Date) },
     });
   });
+
+  it('list() includes team member counts for player-total computation', async () => {
+    (prisma.tournament.findMany as jest.Mock).mockResolvedValueOnce([]);
+    await svc.list();
+    const args = (prisma.tournament.findMany as jest.Mock).mock.calls[0][0];
+    const teamSelect = args.include.teamEntries.include.team.select;
+    expect(teamSelect._count).toEqual({ select: { members: true } });
+  });
 });

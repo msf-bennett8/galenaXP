@@ -118,3 +118,102 @@ export function playerCanEnter(entrantType: string | null | undefined): boolean 
 export function teamCanEnter(entrantType: string | null | undefined): boolean {
   return entrantType !== 'player';
 }
+
+// ─── Combined player/team totals (used by TournamentCard) ──────────────────
+
+/**
+ * Combined totals for a tournament card:
+ *   registeredPlayers = individual entries + Σ(team member counts)
+ *   neededPlayers     = numberOfTeams × playersPerTeam (both set)
+ *                     | playersPerTeam              (only min per team set)
+ *                     | null                        (no targets configured)
+ *   registeredTeams   = team entries
+ *   neededTeams       = numberOfTeams (or null)
+ */
+export interface TournamentTotals {
+  registeredPlayers: number;
+  registeredIndividuals: number;
+  registeredTeams: number;
+  neededPlayers: number | null;
+  neededTeams: number | null;
+}
+
+export function tournamentTotals(t: {
+  entrantType?: string | null;
+  numberOfTeams?: number | null;
+  playersPerTeam?: number | null;
+  _count?: { entries?: number; teamEntries?: number } | null;
+  teamEntries?: Array<{ team?: { _count?: { members?: number } | null } | null }> | null;
+}): TournamentTotals {
+  const individual = t._count?.entries ?? 0;
+  const teamList = t.teamEntries ?? [];
+  const teamCount = t._count?.teamEntries ?? teamList.length;
+  const teamPlayers = teamList.reduce(
+    (sum, e) => sum + (e.team?._count?.members ?? 0),
+    0,
+  );
+  const registeredPlayers = individual + teamPlayers;
+  const neededTeams = t.numberOfTeams ?? null;
+  const neededPlayers =
+    t.numberOfTeams != null && t.playersPerTeam != null
+      ? t.numberOfTeams * t.playersPerTeam
+      : t.playersPerTeam != null
+        ? t.playersPerTeam
+        : null;
+  return {
+    registeredPlayers,
+    registeredIndividuals: individual,
+    registeredTeams: teamCount,
+    neededPlayers,
+    neededTeams,
+  };
+}
+
+/**
+ * Human-readable capacity line for the card:
+ *  - both / team:  "12 / 40 players · 2 / 8 teams"
+ *  - player only:  "8 / 16 players"
+ *  - no targets:   "4 players · 1 team"
+ */
+export function capacitySummary(t: {
+  entrantType?: string | null;
+  numberOfTeams?: number | null;
+  playersPerTeam?: number | null;
+  _count?: { entries?: number; teamEntries?: number } | null;
+  teamEntries?: Array<{ team?: { _count?: { members?: number } | null } | null }> | null;
+}): string {
+  const tot = tournamentTotals(t);
+  const type = t.entrantType ?? 'both';
+  const playersPart =
+    tot.neededPlayers != null
+      ? `${tot.registeredPlayers} / ${tot.neededPlayers} players`
+      : `${tot.registeredPlayers} player${tot.registeredPlayers === 1 ? '' : 's'}`;
+  if (type === 'player') return playersPart;
+  const teamsPart =
+    tot.neededTeams != null
+      ? `${tot.registeredTeams} / ${tot.neededTeams} teams`
+      : `${tot.registeredTeams} team${tot.registeredTeams === 1 ? '' : 's'}`;
+  return `${playersPart} · ${teamsPart}`;
+}
+
+/** Combined target-reached check (uses the same totals). */
+export function isCombinedTargetReached(t: {
+  entrantType?: string | null;
+  numberOfTeams?: number | null;
+  playersPerTeam?: number | null;
+  _count?: { entries?: number; teamEntries?: number } | null;
+  teamEntries?: Array<{ team?: { _count?: { members?: number } | null } | null }> | null;
+}): boolean {
+  const tot = tournamentTotals(t);
+  const type = t.entrantType ?? 'both';
+  if (type === 'team') {
+    return tot.neededTeams != null && tot.neededTeams > 0 && tot.registeredTeams >= tot.neededTeams;
+  }
+  if (tot.neededPlayers != null && tot.neededPlayers > 0) {
+    return tot.registeredPlayers >= tot.neededPlayers;
+  }
+  if (tot.neededTeams != null && tot.neededTeams > 0) {
+    return tot.registeredTeams >= tot.neededTeams;
+  }
+  return false;
+}

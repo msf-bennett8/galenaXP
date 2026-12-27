@@ -109,6 +109,8 @@ export class TournamentTeamEntryResponse {
   @ApiProperty({ nullable: true, type: String }) teamName!: string | null;
   @ApiPropertyOptional({ nullable: true, type: Number, description: 'Current member count of the entered team' })
   teamMemberCount?: number | null;
+  @ApiPropertyOptional({ nullable: true, type: Number, description: 'Current member count of the entered team' })
+  teamMemberCount?: number | null;
   @ApiProperty() status!: string;
   @ApiProperty() paidEntryFee!: boolean;
   @ApiPropertyOptional({ nullable: true, type: String, description: 'Staff user id when entered on behalf; null for captain self-entry' })

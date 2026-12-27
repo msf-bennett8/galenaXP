@@ -8,6 +8,9 @@ import {
   teamEligibility,
   playerCanEnter,
   teamCanEnter,
+  tournamentTotals,
+  capacitySummary,
+  isCombinedTargetReached,
 } from '../tournaments-helpers';
 
 describe('tournaments-helpers', () => {
@@ -65,5 +68,77 @@ describe('tournaments-helpers', () => {
     expect(teamCanEnter('team')).toBe(true);
     expect(teamCanEnter('both')).toBe(true);
     expect(teamCanEnter('player')).toBe(false);
+  });
+});
+
+describe('tournamentTotals / capacitySummary / isCombinedTargetReached', () => {
+  it('sums individual entries + team member counts', () => {
+    const t = {
+      entrantType: 'both',
+      numberOfTeams: 8,
+      playersPerTeam: 5,
+      _count: { entries: 3, teamEntries: 2 },
+      teamEntries: [
+        { team: { _count: { members: 5 } } },
+        { team: { _count: { members: 4 } } },
+      ],
+    };
+    const tot = tournamentTotals(t);
+    expect(tot.registeredPlayers).toBe(12);
+    expect(tot.registeredIndividuals).toBe(3);
+    expect(tot.registeredTeams).toBe(2);
+    expect(tot.neededPlayers).toBe(40);
+    expect(tot.neededTeams).toBe(8);
+    expect(capacitySummary(t)).toBe('12 / 40 players · 2 / 8 teams');
+    expect(isCombinedTargetReached(t)).toBe(false);
+  });
+
+  it('player-only tournament shows players only', () => {
+    const t = {
+      entrantType: 'player',
+      numberOfTeams: 16,
+      playersPerTeam: null,
+      _count: { entries: 8, teamEntries: 0 },
+      teamEntries: [],
+    };
+    expect(capacitySummary(t)).toBe('8 / 16 players');
+  });
+
+  it('no targets → no denominator', () => {
+    const t = {
+      entrantType: 'team',
+      numberOfTeams: null,
+      playersPerTeam: null,
+      _count: { entries: 0, teamEntries: 1 },
+      teamEntries: [{ team: { _count: { members: 4 } } }],
+    };
+    expect(tournamentTotals(t).neededPlayers).toBeNull();
+    expect(tournamentTotals(t).registeredPlayers).toBe(4);
+    expect(capacitySummary(t)).toBe('4 players · 1 team');
+  });
+
+  it('team-only target reached when teams >= neededTeams', () => {
+    const t = {
+      entrantType: 'team',
+      numberOfTeams: 4,
+      playersPerTeam: null,
+      _count: { entries: 0, teamEntries: 4 },
+      teamEntries: [],
+    };
+    expect(isCombinedTargetReached(t)).toBe(true);
+  });
+
+  it('combined target reached when players >= neededPlayers', () => {
+    const t = {
+      entrantType: 'both',
+      numberOfTeams: 2,
+      playersPerTeam: 5,
+      _count: { entries: 0, teamEntries: 2 },
+      teamEntries: [
+        { team: { _count: { members: 5 } } },
+        { team: { _count: { members: 5 } } },
+      ],
+    };
+    expect(isCombinedTargetReached(t)).toBe(true);
   });
 });
