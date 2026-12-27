@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable, Logger, UnauthorizedException } from '@
 import { JwtService } from '@nestjs/jwt';
 import { verify as argonVerify } from 'argon2';
 import { prisma } from '@galena-xp/database';
-import { clerkClient } from '@clerk/backend';
+import { ClerkClient } from '@clerk/backend';
 import { PlayersService } from '../players/players.service';
 import type { AuthUser, Role } from './roles';
 
@@ -11,11 +11,24 @@ const PILOT_TENANT_ID = 'galena-xp-pilot';
 @Injectable()
 export class IamService {
   private readonly logger = new Logger(IamService.name);
+  /** Lazy Clerk client — only constructed when JIT provisioning runs. */
+  private clerk: ClerkClient | null = null;
 
   constructor(
     private readonly jwt: JwtService,
     private readonly players: PlayersService,
   ) {}
+
+  private getClerk(): ClerkClient {
+    if (!this.clerk) {
+      const secretKey = process.env.CLERK_SECRET_KEY;
+      if (!secretKey) {
+        throw new Error('CLERK_SECRET_KEY not set — cannot look up Clerk users');
+      }
+      this.clerk = new ClerkClient({ secretKey });
+    }
+    return this.clerk;
+  }
 
   async adminLogin(input: {
     identifier: string;
@@ -110,15 +123,17 @@ export class IamService {
     // and create the Player row.
     if (identifier.includes('@')) {
       try {
-        const { data } = await clerkClient.users.getUserList({
+        const { data } = await this.getClerk().users.getUserList({
           emailAddress: [identifier],
           limit: 1,
         });
         const clerkUser = data[0];
         if (clerkUser) {
           const primaryEmail =
-            clerkUser.emailAddresses.find((e) => e.id === clerkUser.primaryEmailAddressId)
-              ?.emailAddress ?? clerkUser.emailAddresses[0]?.emailAddress;
+            clerkUser.emailAddresses.find(
+              (e: { id: string; emailAddress: string }) =>
+                e.id === clerkUser.primaryEmailAddressId,
+            )?.emailAddress ?? clerkUser.emailAddresses[0]?.emailAddress;
           const baseUsername =
             clerkUser.username ||
             (primaryEmail ? primaryEmail.split('@')[0] : '') ||
