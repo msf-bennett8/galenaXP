@@ -10,10 +10,31 @@ const ARGON_OPTS = { type: 2 /* argon2id */, memoryCost: 19456, timeCost: 2, par
 @Injectable()
 export class PlayersService {
   async createFromClerk(input: { clerkUserId: string; email: string; username: string; phone?: string; instagramHandle?: string }) {
+    // Idempotent: match by clerkUserId, username, or case-insensitive email.
+    // (JIT provisioning and the Clerk webhook both call this — a race must not
+    // create two Player rows for one Clerk user.)
     const existing = await prisma.player.findFirst({
-      where: { tenantId: PILOT_TENANT_ID, OR: [{ clerkUserId: input.clerkUserId }, { username: input.username }] },
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        OR: [
+          { clerkUserId: input.clerkUserId },
+          { username: input.username },
+          { email: { equals: input.email, mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true, clerkUserId: true },
     });
-    if (existing) throw new ConflictException('Player already exists');
+    if (existing) {
+      // If the row exists without a clerkUserId (e.g. created before Clerk
+      // linkage) attach it now; otherwise it's a real duplicate.
+      if (!existing.clerkUserId) {
+        return prisma.player.update({
+          where: { id: existing.id },
+          data: { clerkUserId: input.clerkUserId, ...(input.phone ? { phone: input.phone } : {}) },
+        });
+      }
+      throw new ConflictException('Player already exists');
+    }
 
     return prisma.player.create({
       data: { tenantId: PILOT_TENANT_ID, ...input },
