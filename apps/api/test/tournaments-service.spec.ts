@@ -14,8 +14,8 @@ jest.mock('@galena-xp/database', () => ({
     },
     team: { findFirst: jest.fn() },
     teamMember: { findFirst: jest.fn(), findMany: jest.fn() },
-    tournamentTeamEntry: { upsert: jest.fn(), findFirst: jest.fn(), delete: jest.fn() },
-    tournamentEntry: { upsert: jest.fn(), findFirst: jest.fn(), delete: jest.fn() },
+    tournamentTeamEntry: { upsert: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), delete: jest.fn() },
+    tournamentEntry: { upsert: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), delete: jest.fn() },
     tournamentBracketMatch: { findFirst: jest.fn() },
     $transaction: jest.fn(),
   },
@@ -166,25 +166,39 @@ describe('TournamentsService — create / update / requests / enterTeam guard', 
 
   it('enterTeam rejects when a member of the team is already on another team in the same tournament', async () => {
     (prisma.tournament.findFirst as jest.Mock).mockResolvedValueOnce({
-      id: 't1', status: 'upcoming', entrantType: 'team', playersPerTeam: null,
+      id: 't1', name: 'Estate Cup', status: 'upcoming', entrantType: 'team', playersPerTeam: null,
     });
     (prisma.team.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'team1', _count: { members: 2 } });
     (prisma.teamMember.findMany as jest.Mock).mockResolvedValueOnce([{ playerId: 'p1' }, { playerId: 'p2' }]);
-    // The conflict lookup is the only tournamentTeamEntry.findFirst call in this
-    // path — return the conflicting entry.
+    // assertNoCompetingConflict: this team has no existing tournament entries yet.
+    (prisma.tournamentTeamEntry.findMany as jest.Mock).mockResolvedValueOnce([]);
+    // The explicit conflict lookup in enterTeam — full shape so the message names the player.
     (prisma.tournamentTeamEntry.findFirst as jest.Mock).mockResolvedValueOnce({
-      id: 'other-entry', teamId: 'team2', team: { name: 'Other FC' },
+      id: 'other-entry',
+      teamId: 'team2',
+      team: {
+        id: 'team2',
+        name: 'Other FC',
+        members: [{ playerId: 'p1', player: { id: 'p1', username: 'alice' } }],
+      },
     });
-    await expect(svc.enterTeam(admin, 't1', 'team1')).rejects.toThrow(/already competing|already on another team/i);
+    (prisma.tournamentEntry.findFirst as jest.Mock).mockResolvedValueOnce(null);
+    await expect(svc.enterTeam(admin, 't1', 'team1')).rejects.toThrow(/already competing/i);
   });
 
   it('enterTeam allows when no member of the team is on another team in the same tournament', async () => {
     (prisma.tournament.findFirst as jest.Mock).mockResolvedValueOnce({
-      id: 't1', status: 'upcoming', entrantType: 'team', playersPerTeam: null,
+      id: 't1', name: 'Estate Cup', status: 'upcoming', entrantType: 'team', playersPerTeam: null,
     });
     (prisma.team.findFirst as jest.Mock).mockResolvedValueOnce({ id: 'team1', _count: { members: 2 } });
     (prisma.teamMember.findMany as jest.Mock).mockResolvedValueOnce([{ playerId: 'p1' }, { playerId: 'p2' }]);
-    (prisma.tournamentTeamEntry.findFirst as jest.Mock).mockResolvedValueOnce(null);
+    // assertNoCompetingConflict: no existing tournament entries for this team.
+    (prisma.tournamentTeamEntry.findMany as jest.Mock).mockResolvedValueOnce([]);
+    // Explicit conflict checks in enterTeam: no clash, no individual entry.
+    (prisma.tournamentTeamEntry.findFirst as jest.Mock)
+      .mockResolvedValueOnce(null) // pre-transaction check
+      .mockResolvedValueOnce(null); // in-transaction re-check
+    (prisma.tournamentEntry.findFirst as jest.Mock).mockResolvedValueOnce(null);
     (prisma.tournamentTeamEntry.upsert as jest.Mock).mockResolvedValue({ id: 'entry1' });
     await svc.enterTeam(admin, 't1', 'team1');
     expect(prisma.tournamentTeamEntry.upsert).toHaveBeenCalledTimes(1);

@@ -2,6 +2,10 @@ import { HubMessagesService } from '../src/modules/hub-messages/hub-messages.ser
 import { HubMessagesEvents } from '../src/modules/hub-messages/hub-messages.events';
 import type { AuthUser } from '../src/modules/iam/roles';
 
+// These tests hit the live database (service is not mocked) — allow headroom
+// for Neon cold starts and local network latency.
+jest.setTimeout(20000);
+
 describe('HubMessagesService guards (non-DB paths)', () => {
   const events = new HubMessagesEvents();
   const svc = new HubMessagesService(events);
