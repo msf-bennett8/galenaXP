@@ -15,7 +15,19 @@ export class MatchesController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @RequireRoles('attendant', 'admin', 'superadmin')
-  @ApiBody({ schema: { properties: { player1Id: { type: 'string' }, player2Id: { type: 'string' }, stationId: { type: 'string' }, result: { enum: ['p1win', 'p2win', 'draw'] } } } })
+  @ApiBody({
+    schema: {
+      properties: {
+        player1Id: { type: 'string', format: 'uuid' },
+        player2Id: { type: 'string', format: 'uuid' },
+        stationId: { type: 'string', format: 'uuid' },
+        player1Score: { type: 'number', minimum: 0, maximum: 99 },
+        player2Score: { type: 'number', minimum: 0, maximum: 99 },
+        result: { enum: ['p1win', 'p2win', 'draw'], description: 'Optional legacy field — derived from scores when provided' },
+      },
+      required: ['player1Id', 'player2Id', 'stationId'],
+    },
+  })
   @ApiResponse({ status: 201 })
   record(@Body() body: unknown) {
     const parsed = recordMatchSchema.parse(body);

@@ -5,13 +5,23 @@ const PILOT_TENANT_ID = 'galena-xp-pilot';
 
 export type MatchResult = 'p1win' | 'p2win' | 'draw';
 
+function deriveResult(player1Score: number | undefined, player2Score: number | undefined, fallback: MatchResult | undefined): MatchResult {
+  if (player1Score != null && player2Score != null) {
+    if (player1Score > player2Score) return 'p1win';
+    if (player2Score > player1Score) return 'p2win';
+    return 'draw';
+  }
+  if (fallback) return fallback;
+  throw new BadRequestException('Provide a result or both goals (player1Score + player2Score).');
+}
+
 @Injectable()
 export class MatchesService {
   async record(input: {
     player1Id: string;
     player2Id: string;
     stationId: string;
-    result: MatchResult;
+    result?: MatchResult;
     player1Score?: number;
     player2Score?: number;
   }) {
@@ -34,7 +44,7 @@ export class MatchesService {
         player1Id: input.player1Id,
         player2Id: input.player2Id,
         stationId: input.stationId,
-        result: input.result,
+        result: deriveResult(input.player1Score, input.player2Score, input.result),
         player1Score: input.player1Score ?? null,
         player2Score: input.player2Score ?? null,
       },

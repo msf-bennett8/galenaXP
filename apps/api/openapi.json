@@ -2042,22 +2042,41 @@
               "schema": {
                 "properties": {
                   "player1Id": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                   },
                   "player2Id": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                   },
                   "stationId": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "player1Score": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 99
+                  },
+                  "player2Score": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 99
                   },
                   "result": {
                     "enum": [
                       "p1win",
                       "p2win",
                       "draw"
-                    ]
+                    ],
+                    "description": "Optional legacy field — derived from scores when provided"
                   }
-                }
+                },
+                "required": [
+                  "player1Id",
+                  "player2Id",
+                  "stationId"
+                ]
               }
             }
           }

@@ -97,16 +97,47 @@ export type PlayerLoginInput = z.infer<typeof playerLoginSchema>;
 // ─── Matches ────────────────────────────────────────────────────────────────
 
 export const matchResultSchema = z.enum(['p1win', 'p2win', 'draw']);
-export const recordMatchSchema = z.object({
-  player1Id: z.string().uuid(),
-  player2Id: z.string().uuid(),
-  stationId: z.string().uuid(),
-  result: matchResultSchema,
-  /** Optional scoreline (0–99). Omit for a result-only record (legacy behaviour). */
-  player1Score: z.number().int().min(0).max(99).optional(),
-  player2Score: z.number().int().min(0).max(99).optional(),
-});
+export const recordMatchSchema = z
+  .object({
+    player1Id: z.string().uuid(),
+    player2Id: z.string().uuid(),
+    stationId: z.string().uuid(),
+    /** Legacy: result-only record. Optional when scores are supplied — the
+     *  result is then derived from player1Score vs player2Score. */
+    result: matchResultSchema.optional(),
+    /** Goals. When both are supplied the result is derived (p1win/p2win/draw). */
+    player1Score: z.number().int().min(0).max(99).optional(),
+    player2Score: z.number().int().min(0).max(99).optional(),
+  })
+  .superRefine((v, ctx) => {
+    const hasBothScores = v.player1Score != null && v.player2Score != null;
+    const hasEitherScore = v.player1Score != null || v.player2Score != null;
+    if (hasEitherScore && !hasBothScores) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Provide both player1Score and player2Score, or neither.',
+        path: ['player1Score'],
+      });
+    }
+    if (!hasBothScores && !v.result) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Provide a result or both goals (player1Score + player2Score).',
+        path: ['result'],
+      });
+    }
+  });
 export type RecordMatchInput = z.infer<typeof recordMatchSchema>;
+
+/** Derive the match result from goals. */
+export function deriveMatchResult(
+  player1Score: number,
+  player2Score: number,
+): 'p1win' | 'p2win' | 'draw' {
+  if (player1Score > player2Score) return 'p1win';
+  if (player2Score > player1Score) return 'p2win';
+  return 'draw';
+}
 
 // ─── Player status (users directory) ────────────────────────────────────────
 
@@ -492,3 +523,17 @@ export const contactMessageSchema = z.object({
   renderedAt: z.coerce.number().optional(),
 });
 export type ContactMessageInput = z.infer<typeof contactMessageSchema>;
+
+export const requestLeagueSchema = z.object({
+  name: z.string().min(2).max(80),
+  season: z.string().max(40).optional(),
+  matchDays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
+  startDate: z.coerce.date(),
+  endDate: z.coerce.date(),
+  pointsWin: z.number().int().min(0).max(10).optional().default(3),
+  pointsDraw: z.number().int().min(0).max(10).optional().default(1),
+  pointsLoss: z.number().int().min(0).max(10).optional().default(0),
+  tieBreakers: z.array(tieBreakerSchema).min(1).max(5).optional().default(['GD', 'GF', 'H2H', 'NAME']),
+  notes: z.string().max(500).optional(),
+});
+export type RequestLeagueInput = z.infer<typeof requestLeagueSchema>;
