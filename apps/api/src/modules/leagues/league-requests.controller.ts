@@ -11,6 +11,7 @@ import {
   CreateLeagueRequestBody,
   RejectLeagueRequestBody,
   LeagueRequestResponse,
+  LeagueResponse,
 } from './leagues.dto';
 
 const rejectLeagueRequestSchema = z.object({
@@ -44,7 +45,7 @@ export class LeagueRequestsController {
 
   @Post(':id/approve')
   @RequireRoles('admin', 'superadmin')
-  @ApiResponse({ status: 200, type: LeagueResponseImport })
+  @ApiResponse({ status: 200, type: LeagueResponse })
   approve(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.leagues.approveRequest({ userId: user.userId, role: user.role }, id);
   }

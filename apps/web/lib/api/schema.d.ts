@@ -1924,6 +1924,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/league-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LeagueRequestsController_list"];
+        put?: never;
+        post: operations["LeagueRequestsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/league-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LeagueRequestsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/league-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LeagueRequestsController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/checklists": {
         parameters: {
             query?: never;
@@ -3133,6 +3181,74 @@ export interface components {
             awayScore: number;
             /** Format: uuid */
             idempotencyKey: string;
+        };
+        CreateLeagueRequestBody: {
+            /** @example Estate League 2027 */
+            name: string;
+            /** @example S1 */
+            season?: string;
+            /**
+             * @example [
+             *       1,
+             *       3,
+             *       5,
+             *       6,
+             *       7
+             *     ]
+             */
+            matchDays?: number[];
+            /** @example 2027-01-05 */
+            startDate: string;
+            /** @example 2027-03-31 */
+            endDate: string;
+            /** @default 3 */
+            pointsWin: number;
+            /** @default 1 */
+            pointsDraw: number;
+            /** @default 0 */
+            pointsLoss: number;
+            /**
+             * @example [
+             *       "GD",
+             *       "GF",
+             *       "H2H",
+             *       "NAME"
+             *     ]
+             */
+            tieBreakers?: string[];
+            notes?: string | null;
+        };
+        LeagueRequestResponse: {
+            id: string;
+            requesterId: string;
+            /** @description Resolved requester username (players first, then staff) */
+            requesterName?: string | null;
+            requesterRole: string;
+            name: string;
+            season: string | null;
+            matchDays: number[];
+            /** Format: date-time */
+            startDate: string;
+            /** Format: date-time */
+            endDate: string;
+            pointsWin: number;
+            pointsDraw: number;
+            pointsLoss: number;
+            tieBreakers: string[];
+            notes: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED";
+            /** Format: date-time */
+            decidedAt: string | null;
+            decidedBy: string | null;
+            rejectionReason: string | null;
+            leagueId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RejectLeagueRequestBody: {
+            /** @example Dates clash with the weekly tournament */
+            reason: string;
         };
         ChecklistResponse: {
             id: string;
@@ -6380,6 +6496,94 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    LeagueRequestsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueRequestResponse"][];
+                };
+            };
+        };
+    };
+    LeagueRequestsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLeagueRequestBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueRequestResponse"];
+                };
+            };
+        };
+    };
+    LeagueRequestsController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueResponse"];
+                };
+            };
+        };
+    };
+    LeagueRequestsController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectLeagueRequestBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueRequestResponse"];
+                };
             };
         };
     };
