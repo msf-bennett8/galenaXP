@@ -609,7 +609,6 @@ function RecordMatchModal({
   const [p1, setP1] = useState<PlayerSearchRow | null>(initialP1 ?? null);
   const [p2, setP2] = useState<PlayerSearchRow | null>(null);
   const [stationId, setStationId] = useState(STATIONS[0]!.id);
-  const [result, setResult] = useState<MatchResult>('p1win');
   const [score1, setScore1] = useState('');
   const [score2, setScore2] = useState('');
   const [busy, setBusy] = useState(false);
@@ -634,12 +633,17 @@ function RecordMatchModal({
     }
     const s1 = score1.trim() === '' ? undefined : Number(score1);
     const s2 = score2.trim() === '' ? undefined : Number(score2);
-    if (s1 !== undefined && (!Number.isInteger(s1) || s1 < 0 || s1 > 99)) {
-      setError('Player 1 score must be a whole number between 0 and 99.');
+    // Goals are the source of truth — both are required and the result is derived server-side.
+    if (s1 === undefined || s2 === undefined) {
+      setError('Enter both players’ goals.');
       return;
     }
-    if (s2 !== undefined && (!Number.isInteger(s2) || s2 < 0 || s2 > 99)) {
-      setError('Player 2 score must be a whole number between 0 and 99.');
+    if (!Number.isInteger(s1) || s1 < 0 || s1 > 99) {
+      setError('Player 1 goals must be a whole number between 0 and 99.');
+      return;
+    }
+    if (!Number.isInteger(s2) || s2 < 0 || s2 > 99) {
+      setError('Player 2 goals must be a whole number between 0 and 99.');
       return;
     }
     setBusy(true);
@@ -651,9 +655,8 @@ function RecordMatchModal({
           player1Id: p1.id,
           player2Id: p2.id,
           stationId,
-          result,
-          ...(s1 !== undefined ? { player1Score: s1 } : {}),
-          ...(s2 !== undefined ? { player2Score: s2 } : {}),
+          player1Score: s1,
+          player2Score: s2,
         },
       });
       if (err) {
@@ -666,7 +669,12 @@ function RecordMatchModal({
     }
   }
 
-  const canSubmit = !!p1 && !!p2 && p1.id !== p2.id;
+  const canSubmit =
+    !!p1 &&
+    !!p2 &&
+    p1.id !== p2.id &&
+    score1.trim() !== '' &&
+    score2.trim() !== '';
 
   return (
     <div
@@ -770,23 +778,26 @@ function RecordMatchModal({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-fluid-xs uppercase tracking-wider text-muted-foreground">
-            Result
-            <select
-              value={result}
-              onChange={(e) => setResult(e.target.value as MatchResult)}
-              className="min-h-[44px] rounded-md border border-input bg-background px-2 py-2 text-fluid-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="p1win">Player 1 wins</option>
-              <option value="p2win">Player 2 wins</option>
-              <option value="draw">Draw</option>
-            </select>
-          </label>
+          <div className="flex flex-col gap-1 text-fluid-xs uppercase tracking-wider text-muted-foreground">
+            Result (from goals)
+            <div className="flex min-h-[44px] items-center rounded-md border border-border/60 bg-background/50 px-2 py-2 text-fluid-sm">
+              {(() => {
+                const a = score1.trim() === '' ? null : Number(score1);
+                const b = score2.trim() === '' ? null : Number(score2);
+                if (a == null || b == null || Number.isNaN(a) || Number.isNaN(b)) {
+                  return <span className="text-muted-foreground">Enter both goals</span>;
+                }
+                if (a > b) return <Badge variant="success">Player 1 wins</Badge>;
+                if (b > a) return <Badge variant="success">Player 2 wins</Badge>;
+                return <Badge variant="muted">Draw</Badge>;
+              })()}
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1 text-fluid-xs uppercase tracking-wider text-muted-foreground">
-            {p1 ? `${p1.username} score (optional)` : 'Player 1 score (optional)'}
+            {p1 ? `${p1.username} goals` : 'Player 1 goals'}
             <input
               type="number"
               inputMode="numeric"
@@ -799,7 +810,7 @@ function RecordMatchModal({
             />
           </label>
           <label className="flex flex-col gap-1 text-fluid-xs uppercase tracking-wider text-muted-foreground">
-            {p2 ? `${p2.username} score (optional)` : 'Player 2 score (optional)'}
+            {p2 ? `${p2.username} goals` : 'Player 2 goals'}
             <input
               type="number"
               inputMode="numeric"
