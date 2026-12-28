@@ -297,95 +297,16 @@ export default function LeaguesPage() {
         </SectionCard>
       </PageShell>
 
-      {createOpen ? (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Create league"
-        >
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => !busy && setCreateOpen(false)} />
-          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-background p-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="flex items-center gap-2 text-fluid-lg font-semibold text-foreground">
-                <Plus className="h-5 w-5 text-primary" aria-hidden /> Create league
-              </h2>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                aria-label="Close"
-                className="rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <X className="h-4 w-4" aria-hidden />
-              </button>
-            </div>
-            <form onSubmit={createLeague} className="mt-4 space-y-3">
-              <div>
-                <label htmlFor="league-name" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Name</label>
-                <Input id="league-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Estate League 2027" required className="mt-1 min-h-[44px]" />
-              </div>
-              <div>
-                <label htmlFor="league-season" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Season (optional)</label>
-                <Input id="league-season" value={season} onChange={(e) => setSeason(e.target.value)} placeholder="S1" className="mt-1 min-h-[44px]" />
-              </div>
-              <div>
-                <span className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Match days</span>
-                <div className="mt-1 flex flex-wrap gap-1">
-                  {ALL_DAYS.map((d) => {
-                    const active = matchDays.includes(d);
-                    return (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => toggleDay(d)}
-                        aria-pressed={active}
-                        className={[
-                          'min-h-[44px] min-w-[52px] rounded-md border px-2 text-fluid-xs font-semibold uppercase tracking-wider transition-colors',
-                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          active ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:bg-secondary',
-                        ].join(' ')}
-                      >
-                        {DAY_LABEL[d]}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="league-start" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Start date</label>
-                  <Input id="league-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required className="mt-1 min-h-[44px]" />
-                </div>
-                <div>
-                  <label htmlFor="league-end" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">End date</label>
-                  <Input id="league-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required className="mt-1 min-h-[44px]" />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label htmlFor="pts-win" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Win</label>
-                  <Input id="pts-win" type="number" min={0} max={10} value={pointsWin} onChange={(e) => setPointsWin(e.target.value)} className="mt-1 min-h-[44px] font-mono" />
-                </div>
-                <div>
-                  <label htmlFor="pts-draw" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Draw</label>
-                  <Input id="pts-draw" type="number" min={0} max={10} value={pointsDraw} onChange={(e) => setPointsDraw(e.target.value)} className="mt-1 min-h-[44px] font-mono" />
-                </div>
-                <div>
-                  <label htmlFor="pts-loss" className="block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">Loss</label>
-                  <Input id="pts-loss" type="number" min={0} max={10} value={pointsLoss} onChange={(e) => setPointsLoss(e.target.value)} className="mt-1 min-h-[44px] font-mono" />
-                </div>
-              </div>
-              {createError ? (
-                <p role="alert" className="text-fluid-sm text-destructive">{createError}</p>
-              ) : null}
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setCreateOpen(false)} disabled={busy} className="min-h-[44px]">Cancel</Button>
-                <Button type="submit" variant="primary" size="sm" loading={busy} className="min-h-[44px]">Create league</Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
+      <CreateLeagueModal
+        open={createOpen}
+        mode={createMode}
+        onClose={() => setCreateOpen(false)}
+        onDone={async () => {
+          setCreateOpen(false);
+          await load();
+          flash(createMode === 'request' ? 'League request submitted.' : 'League created.');
+        }}
+      />
     </TenantLayout>
   );
 }
