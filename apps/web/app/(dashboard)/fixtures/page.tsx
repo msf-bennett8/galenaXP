@@ -32,6 +32,7 @@ import {
   filterFixturesByStatus,
   filterFixturesByWindow,
   sortFixturesByTime,
+  groupFixturesByMatchweek,
   myLeagueIds,
   myTournamentIds,
   relativeUntil,
@@ -75,6 +76,7 @@ interface FixtureRow {
   homeScore: number | null;
   awayScore: number | null;
   playedAt: string | null;
+  roundIndex?: number | null;
 }
 
 interface TournamentRow {
@@ -255,6 +257,11 @@ export default function FixturesPage() {
     out = filterFixturesByWindow(out, when);
     return sortFixturesByTime(out);
   }, [fixtures, status, when, isStaff, selectedLeagueId, myLeagueSet]);
+
+  const visibleFixtureGroups = useMemo(
+    () => groupFixturesByMatchweek(visibleFixtures),
+    [visibleFixtures],
+  );
 
   const bracketRounds = useMemo(
     () => (bracket ? groupByRound(bracket.matches, bracket.totalRounds) : []),

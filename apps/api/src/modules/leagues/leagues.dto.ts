@@ -85,6 +85,8 @@ export class FixtureResponse {
   @ApiProperty({ nullable: true, type: Number }) awayScore!: number | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) playedAt!: string | null;
   @ApiProperty({ nullable: true, type: String }) recordedBy!: string | null;
+  @ApiPropertyOptional({ nullable: true, type: Number, description: '1-based matchweek from the round-robin planner' })
+  roundIndex?: number | null;
 }
 
 export class GenerateFixturesResponse {

@@ -308,6 +308,7 @@ export class LeaguesService {
                 awayTeamId: p.awayTeamId,
                 scheduledAt: p.scheduledAt,
                 status: 'scheduled',
+                roundIndex: p.round,
               },
             });
             created += 1;
@@ -707,6 +708,7 @@ export class LeaguesService {
         awayScore: f.awayScore,
         playedAt: f.playedAt,
         recordedBy: f.recordedBy,
+        roundIndex: f.roundIndex ?? null,
       })),
     };
   }
@@ -736,6 +738,7 @@ export class LeaguesService {
     awayScore: number | null;
     playedAt: Date | null;
     recordedBy: string | null;
+    roundIndex?: number | null;
     homeTeam?: { id: string; name: string; tag: string; primaryColor: string | null; secondaryColor: string | null } | null;
     awayTeam?: { id: string; name: string; tag: string; primaryColor: string | null; secondaryColor: string | null } | null;
   }) {
@@ -752,6 +755,7 @@ export class LeaguesService {
       awayScore: f.awayScore,
       playedAt: f.playedAt,
       recordedBy: f.recordedBy,
+      roundIndex: f.roundIndex ?? null,
     };
   }
 

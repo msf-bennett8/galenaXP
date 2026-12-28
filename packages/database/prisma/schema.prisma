@@ -878,6 +878,9 @@ model Fixture {
   playedAt     DateTime?
   recordedBy   String?
   idempotencyKey String? @unique
+  /// 1-based matchweek/round number from the round-robin planner. Null for
+  /// fixtures created before roundIndex existed (and for manually created ones).
+  roundIndex   Int?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -888,6 +891,7 @@ model Fixture {
 
   @@unique([leagueId, homeTeamId, awayTeamId, scheduledAt])
   @@index([tenantId, leagueId, status])
+  @@index([tenantId, leagueId, roundIndex])
   @@index([tenantId, scheduledAt])
   @@map("fixtures")
 }

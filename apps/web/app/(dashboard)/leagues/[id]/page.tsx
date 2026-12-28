@@ -33,6 +33,7 @@ import { StandingsTable } from '@/components/competition/StandingsTable';
 import { TeamMatchesModal, type TeamMatchesTarget } from '@/components/competition/TeamMatchesModal';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { createApiClient } from '@/lib/api/client';
+import { pickMessage } from '@/lib/api-error';
 import {
   matchDaysLabel,
   fixtureStatusLabel,
@@ -43,6 +44,7 @@ import {
   canRecordResult,
   formatKickoff,
 } from '@/lib/league-helpers';
+import { groupFixturesByMatchweek } from '@/lib/fixtures-helpers';
 
 interface LeagueTeamRef {
   id: string;
@@ -81,6 +83,7 @@ interface FixtureRow {
   awayScore: number | null;
   playedAt: string | null;
   recordedBy: string | null;
+  roundIndex?: number | null;
 }
 
 interface StandingRow {
@@ -249,8 +252,12 @@ export default function LeagueDetailPage() {
         params: { path: { id: leagueId } },
         body: { teamId: attachTeamId },
       });
-      if (res.error) {
-        setError('Failed to attach team — it must be an APPROVED league team not already in another league.');
+      const apiError: unknown = res.error;
+      if (apiError) {
+        setError(
+          pickMessage(apiError) ??
+            'Failed to attach team — it must be an APPROVED league team not already in another league.',
+        );
         return;
       }
       setAttachTeamId('');
@@ -375,6 +382,11 @@ export default function LeagueDetailPage() {
   const fixturesByStatus = useMemo(() => {
     return fixtures.slice().sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
   }, [fixtures]);
+
+  const fixtureGroups = useMemo(
+    () => groupFixturesByMatchweek(fixturesByStatus),
+    [fixturesByStatus],
+  );
 
   if (userStatus === 'loading' || loading) {
     return (
@@ -568,37 +580,49 @@ export default function LeagueDetailPage() {
                 No fixtures yet.{isAdmin && canGenerate ? ' Generate fixtures above.' : ''}
               </div>
             ) : (
-              <ul className="space-y-2">
-                {fixturesByStatus.map((f) => (
-                  <li key={f.id} className="rounded-xl border border-border/60 bg-background/50 p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant={fixtureStatusVariant(f.status)}>{fixtureStatusLabel(f.status)}</Badge>
-                          <span className="text-fluid-xs text-muted-foreground">{formatKickoff(f.scheduledAt)}</span>
-                        </div>
-                        <p className="mt-2 flex flex-wrap items-center gap-2 text-fluid-base font-semibold text-foreground">
-                          <span>{f.homeTeam?.name ?? f.homeTeamId.slice(0, 8)}</span>
-                          <span className="font-mono text-fluid-lg">{scoreLabel(f)}</span>
-                          <span>{f.awayTeam?.name ?? f.awayTeamId.slice(0, 8)}</span>
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {isAdmin && fixtureEditable(f.status) ? (
-                          <Button size="sm" variant="outline" onClick={() => openEditFixture(f)} disabled={busy} className="min-h-[44px]">
-                            <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
-                          </Button>
-                        ) : null}
-                        {isStaff && canRecordResult(f.status) ? (
-                          <Button size="sm" variant="primary" onClick={() => openResult(f)} disabled={busy} className="min-h-[44px]">
-                            <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Record result
-                          </Button>
-                        ) : null}
-                      </div>
-                    </div>
-                  </li>
+              <div className="space-y-6">
+                {fixtureGroups.map((group) => (
+                  <div key={`${group.round}-${group.label}`}>
+                    <h3 className="mb-2 text-fluid-xs font-bold uppercase tracking-wider text-primary">
+                      {group.label}
+                      <span className="ms-2 font-normal text-muted-foreground">
+                        ({group.fixtures.length} fixture{group.fixtures.length === 1 ? '' : 's'})
+                      </span>
+                    </h3>
+                    <ul className="space-y-2">
+                      {group.fixtures.map((f) => (
+                        <li key={f.id} className="rounded-xl border border-border/60 bg-background/50 p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge variant={fixtureStatusVariant(f.status)}>{fixtureStatusLabel(f.status)}</Badge>
+                                <span className="text-fluid-xs text-muted-foreground">{formatKickoff(f.scheduledAt)}</span>
+                              </div>
+                              <p className="mt-2 flex flex-wrap items-center gap-2 text-fluid-base font-semibold text-foreground">
+                                <span>{f.homeTeam?.name ?? f.homeTeamId.slice(0, 8)}</span>
+                                <span className="font-mono text-fluid-lg">{scoreLabel(f)}</span>
+                                <span>{f.awayTeam?.name ?? f.awayTeamId.slice(0, 8)}</span>
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {isAdmin && fixtureEditable(f.status) ? (
+                                <Button size="sm" variant="outline" onClick={() => openEditFixture(f)} disabled={busy} className="min-h-[44px]">
+                                  <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+                                </Button>
+                              ) : null}
+                              {isStaff && canRecordResult(f.status) ? (
+                                <Button size="sm" variant="primary" onClick={() => openResult(f)} disabled={busy} className="min-h-[44px]">
+                                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Record result
+                                </Button>
+                              ) : null}
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
+              </div>
             )}
           </SectionCard>
         ) : null}

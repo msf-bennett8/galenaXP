@@ -74,3 +74,75 @@ export function relativeUntil(iso: string, now: Date = new Date()): string {
   const days = Math.round(abs / 86400000);
   return `${days}d`;
 }
+
+export interface FixtureLike {
+  id: string;
+  scheduledAt: string;
+  roundIndex?: number | null;
+}
+
+export interface MatchweekGroup<T extends FixtureLike> {
+  /** 1-based matchweek label. 0 → "Fixtures" (unplanned / legacy). */
+  round: number;
+  label: string;
+  fixtures: T[];
+}
+
+/**
+ * Group fixtures by matchweek. Uses `roundIndex` when present (set by the
+ * round-robin planner); otherwise falls back to grouping by ISO week of
+ * `scheduledAt` so legacy fixtures still get sensible headings.
+ * Groups are sorted ascending by round, fixtures inside a group by kickoff.
+ */
+export function groupFixturesByMatchweek<T extends FixtureLike>(
+  fixtures: T[],
+): Array<MatchweekGroup<T>> {
+  const byKey = new Map<string, T[]>();
+  const keyFor = (f: T): string => {
+    if (f.roundIndex != null) return `r:${f.roundIndex}`;
+    const d = new Date(f.scheduledAt);
+    if (Number.isNaN(d.getTime())) return 'r:0';
+    // ISO week key: year + week number
+    const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+    const week = Math.ceil((((tmp.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+    return `w:${tmp.getUTCFullYear()}-${week}`;
+  };
+  for (const f of fixtures) {
+    const k = keyFor(f);
+    const arr = byKey.get(k);
+    if (arr) arr.push(f); else byKey.set(k, [f]);
+  }
+
+  const groups: Array<MatchweekGroup<T>> = [];
+  const explicitRounds = [...byKey.keys()].filter((k) => k.startsWith('r:'));
+  if (explicitRounds.length > 0) {
+    for (const k of explicitRounds) {
+      const fixturesIn = (byKey.get(k) ?? []).slice().sort(
+        (a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime(),
+      );
+      const r = Number(k.slice(2));
+      groups.push({
+        round: r,
+        label: r > 0 ? `Matchweek ${r}` : 'Fixtures',
+        fixtures: fixturesIn,
+      });
+    }
+    groups.sort((a, b) => a.round - b.round);
+    return groups;
+  }
+
+  // Fallback: ISO-week grouping
+  const weekKeys = [...byKey.keys()].sort();
+  let n = 0;
+  for (const k of weekKeys) {
+    n += 1;
+    const fixturesIn = (byKey.get(k) ?? []).slice().sort(
+      (a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime(),
+    );
+    groups.push({ round: n, label: `Matchweek ${n}`, fixtures: fixturesIn });
+  }
+  return groups;
+}
