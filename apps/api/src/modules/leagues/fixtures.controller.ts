@@ -37,6 +37,16 @@ export class FixturesController {
 
   @Patch(':id/result')
   @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiBody({
+    schema: {
+      properties: {
+        homeScore: { type: 'number', minimum: 0, maximum: 99 },
+        awayScore: { type: 'number', minimum: 0, maximum: 99 },
+        reason: { type: 'string' },
+      },
+      required: ['homeScore', 'awayScore'],
+    },
+  })
   @ApiResponse({ status: 200, type: FixtureResponse })
   correctResult(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthUser) {
     const parsed = correctFixtureResultSchema.parse(body);
