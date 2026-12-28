@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { IamModule } from '../iam/iam.module';
 import { LeaguesController } from './leagues.controller';
 import { FixturesController } from './fixtures.controller';
+import { TeamsMatchesController } from './teams-matches.controller';
 import { LeaguesService } from './leagues.service';
 
 @Module({

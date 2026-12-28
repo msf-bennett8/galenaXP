@@ -446,7 +446,7 @@ export class LeaguesService {
     this.assertStaff(actor);
     const fixture = await prisma.fixture.findFirst({
       where: { tenantId: PILOT_TENANT_ID, id: fixtureId },
-      select: { id: true, leagueId: true, status: true },
+      select: { id: true, leagueId: true, status: true, homeTeamId: true, awayTeamId: true },
     });
     if (!fixture) throw new NotFoundException('Fixture not found');
     if (fixture.status !== 'played') {
@@ -465,8 +465,8 @@ export class LeaguesService {
     await leagueEvents.fixtureResultRecorded(this.bus, {
       fixtureId,
       leagueId: fixture.leagueId,
-      homeTeamId: '',
-      awayTeamId: '',
+      homeTeamId: fixture.homeTeamId,
+      awayTeamId: fixture.awayTeamId,
       homeScore: input.homeScore,
       awayScore: input.awayScore,
     });
