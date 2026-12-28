@@ -110,3 +110,46 @@ export class StandingRowResponse {
   @ApiProperty({ type: [String] }) form!: string[];
   @ApiProperty() position!: number;
 }
+
+// ─── League requests ────────────────────────────────────────────────────────
+
+export class CreateLeagueRequestBody {
+  @ApiProperty({ example: 'Estate League 2027' }) name!: string;
+  @ApiPropertyOptional({ example: 'S1' }) season?: string;
+  @ApiPropertyOptional({ type: [Number], example: [1, 3, 5, 6, 7] }) matchDays?: number[];
+  @ApiProperty({ example: '2027-01-05' }) startDate!: string;
+  @ApiProperty({ example: '2027-03-31' }) endDate!: string;
+  @ApiPropertyOptional({ default: 3 }) pointsWin?: number;
+  @ApiPropertyOptional({ default: 1 }) pointsDraw?: number;
+  @ApiPropertyOptional({ default: 0 }) pointsLoss?: number;
+  @ApiPropertyOptional({ type: [String], example: ['GD', 'GF', 'H2H', 'NAME'] }) tieBreakers?: string[];
+  @ApiPropertyOptional({ nullable: true, type: String }) notes?: string | null;
+}
+
+export class RejectLeagueRequestBody {
+  @ApiProperty({ example: 'Dates clash with the weekly tournament' }) reason!: string;
+}
+
+export class LeagueRequestResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() requesterId!: string;
+  @ApiPropertyOptional({ nullable: true, type: String, description: 'Resolved requester username (players first, then staff)' })
+  requesterName?: string | null;
+  @ApiProperty() requesterRole!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ nullable: true, type: String }) season!: string | null;
+  @ApiProperty({ type: [Number] }) matchDays!: number[];
+  @ApiProperty({ format: 'date-time' }) startDate!: string;
+  @ApiProperty({ format: 'date-time' }) endDate!: string;
+  @ApiProperty() pointsWin!: number;
+  @ApiProperty() pointsDraw!: number;
+  @ApiProperty() pointsLoss!: number;
+  @ApiProperty({ type: [String] }) tieBreakers!: string[];
+  @ApiProperty({ nullable: true, type: String }) notes!: string | null;
+  @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REJECTED'] }) status!: string;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time' }) decidedAt!: string | null;
+  @ApiProperty({ nullable: true, type: String }) decidedBy!: string | null;
+  @ApiProperty({ nullable: true, type: String }) rejectionReason!: string | null;
+  @ApiProperty({ nullable: true, type: String }) leagueId!: string | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+}

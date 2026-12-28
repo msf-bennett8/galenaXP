@@ -10,6 +10,7 @@ import {
   Swords,
   Info,
   Clock,
+  Plus,
 } from 'lucide-react';
 import {
   TenantLayout,
@@ -18,6 +19,8 @@ import {
   Badge,
   Button,
 } from '@galena-xp/ui';
+import { StandingsTable, type StandingsRow } from '@/components/competition/StandingsTable';
+import { TeamMatchesModal, type TeamMatchesTarget } from '@/components/competition/TeamMatchesModal';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
@@ -114,12 +117,15 @@ export default function FixturesPage() {
   const [selectedTournamentId, setSelectedTournamentId] = useState<string | null>(initialTournament);
 
   const [fixtures, setFixtures] = useState<FixtureRow[]>([]);
+  const [standings, setStandings] = useState<StandingsRow[]>([]);
   const [bracket, setBracket] = useState<BracketResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [teamModal, setTeamModal] = useState<TeamMatchesTarget | null>(null);
 
   const isStaff = isStaffRole(user?.role);
+  const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
   const isAuthed = !!user;
 
   // ── Load the user's context: my teams (→ leagues + tournaments) + leagues list ──
@@ -175,16 +181,25 @@ export default function FixturesPage() {
   const loadFixtures = useCallback(async (leagueId: string | null) => {
     if (!leagueId) {
       setFixtures([]);
+      setStandings([]);
       return;
     }
     setDetailLoading(true);
     try {
       const client = createApiClient();
-      const res = await client.GET('/api/v1/leagues/{id}/fixtures', { params: { path: { id: leagueId } } });
-      if (res.error) { setFixtures([]); return; }
-      setFixtures((res.data as unknown as FixtureRow[]) ?? []);
+      const [fRes, sRes] = await Promise.all([
+        client.GET('/api/v1/leagues/{id}/fixtures', { params: { path: { id: leagueId } } }),
+        client.GET('/api/v1/leagues/{id}/standings', { params: { path: { id: leagueId } } }),
+      ]);
+      if (fRes.error) { setFixtures([]); } else {
+        setFixtures((fRes.data as unknown as FixtureRow[]) ?? []);
+      }
+      if (sRes.error) { setStandings([]); } else {
+        setStandings((sRes.data as unknown as StandingsRow[]) ?? []);
+      }
     } catch {
       setFixtures([]);
+      setStandings([]);
     } finally {
       setDetailLoading(false);
     }
@@ -376,14 +391,24 @@ export default function FixturesPage() {
             icon={<CalendarDays className="h-5 w-5" aria-hidden />}
             description="Pick a league; filter by status and time window. Played fixtures show scores; scheduled show kickoff time."
             action={
-              selectedLeague ? (
-                <Link
-                  href={`/leagues/${selectedLeague.id}`}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  Open league <ChevronRight className="h-3 w-3" aria-hidden />
-                </Link>
-              ) : null
+              <div className="flex flex-wrap items-center gap-2">
+                {isAdmin ? (
+                  <Link
+                    href="/leagues"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Plus className="h-3 w-3" aria-hidden /> Create league
+                  </Link>
+                ) : null}
+                {selectedLeague ? (
+                  <Link
+                    href={`/leagues/${selectedLeague.id}`}
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Open league <ChevronRight className="h-3 w-3" aria-hidden />
+                  </Link>
+                ) : null}
+              </div>
             }
           >
             {/* Selectors + filters */}
@@ -433,6 +458,28 @@ export default function FixturesPage() {
               </div>
             </div>
 
+            {/* EPL-style standings for the selected league */}
+            {selectedLeague && !detailLoading ? (
+              <div className="mb-6">
+                <h3 className="mb-2 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Standings
+                </h3>
+                <StandingsTable
+                  rows={standings}
+                  emptyMessage="No standings yet. Record results to populate the table."
+                  onRowClick={(row) =>
+                    setTeamModal({
+                      teamId: row.teamId,
+                      name: row.name,
+                      tag: row.tag,
+                      primaryColor: row.primaryColor,
+                      secondaryColor: row.secondaryColor,
+                    })
+                  }
+                />
+              </div>
+            ) : null}
+
             {detailLoading ? (
               <p className="text-fluid-sm text-muted-foreground">Loading fixtures…</p>
             ) : !selectedLeague ? (
@@ -443,7 +490,28 @@ export default function FixturesPage() {
                     : 'You are not in any league yet. Ask an admin to add your team to a league.'
                   : 'Pick a league to see its fixtures.'}
               </div>
-            ) : visibleFixtures.length === 0 ? (
+            ) : (
+              <>
+                {/* EPL-style standings for the selected league */}
+                <div className="mb-6">
+                  <h3 className="mb-2 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Standings
+                  </h3>
+                  <StandingsTable
+                    rows={standings}
+                    emptyMessage="No standings yet. Record results to populate the table."
+                    onRowClick={(row) =>
+                      setTeamModal({
+                        teamId: row.teamId,
+                        name: row.name,
+                        tag: row.tag,
+                        primaryColor: row.primaryColor,
+                        secondaryColor: row.secondaryColor,
+                      })
+                    }
+                  />
+                </div>
+                {visibleFixtures.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-10 text-center text-fluid-sm text-muted-foreground">
                 No fixtures match the current filters.
               </div>
@@ -479,6 +547,8 @@ export default function FixturesPage() {
                   </li>
                 ))}
               </ul>
+                )}
+              </>
             )}
           </SectionCard>
         ) : null}
@@ -575,6 +645,15 @@ export default function FixturesPage() {
           </SectionCard>
         ) : null}
       </PageShell>
+
+      {teamModal ? (
+        <TeamMatchesModal
+          team={teamModal}
+          isStaff={isStaff}
+          onClose={() => setTeamModal(null)}
+          onChanged={async () => { await loadFixtures(selectedLeagueId); }}
+        />
+      ) : null}
     </TenantLayout>
   );
 }

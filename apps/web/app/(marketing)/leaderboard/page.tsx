@@ -20,6 +20,7 @@ import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { StandingsTable, type StandingsRow } from '@/components/competition/StandingsTable';
 import { LeagueSwitcher, type LeagueOption } from '@/components/competition/LeagueSwitcher';
+import { TeamMatchesModal, type TeamMatchesTarget } from '@/components/competition/TeamMatchesModal';
 import { PlayerMatchesModal, type PlayerMatchesTarget } from '@/components/competition/PlayerMatchesModal';
 import { otherPlayersPages } from '@/lib/players-pages';
 import { createApiClient } from '@/lib/api/client';
@@ -125,6 +126,7 @@ export default function LeaderboardPage() {
   const [teamStandings, setTeamStandings] = useState<StandingsRow[]>([]);
   const [teamsLoading, setTeamsLoading] = useState(false);
   const [teamsError, setTeamsError] = useState<string | null>(null);
+  const [teamModal, setTeamModal] = useState<TeamMatchesTarget | null>(null);
   const [playerModal, setPlayerModal] = useState<PlayerMatchesTarget | null>(null);
 
   const isStaff = !!user && (STAFF_ROLES as readonly string[]).includes(user.role);
@@ -329,12 +331,31 @@ export default function LeaderboardPage() {
                     selectedId={leagueId}
                     onSelect={(id) => setLeagueId(id)}
                   />
+                  {user?.role === 'admin' || user?.role === 'superadmin' ? (
+                    <div className="mb-4 flex justify-end">
+                      <Link
+                        href="/leagues"
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-border px-3 text-fluid-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        Create league <ArrowRight className="h-3 w-3" aria-hidden />
+                      </Link>
+                    </div>
+                  ) : null}
                   {teamsLoading ? (
                     <p className="text-fluid-sm text-muted-foreground">Loading standings…</p>
                   ) : (
                     <StandingsTable
                       rows={teamStandings}
                       emptyMessage="No team standings yet. Attendants record league results and the table updates automatically."
+                      onRowClick={(row) =>
+                        setTeamModal({
+                          teamId: row.teamId,
+                          name: row.name,
+                          tag: row.tag,
+                          primaryColor: row.primaryColor,
+                          secondaryColor: row.secondaryColor,
+                        })
+                      }
                     />
                   )}
                 </>
@@ -662,6 +683,15 @@ export default function LeaderboardPage() {
           isAdmin={user?.role === 'admin' || user?.role === 'superadmin'}
           onClose={() => setPlayerModal(null)}
           onChanged={async () => { await load(); }}
+        />
+      ) : null}
+
+      {teamModal ? (
+        <TeamMatchesModal
+          team={teamModal}
+          isStaff={isStaff}
+          onClose={() => setTeamModal(null)}
+          onChanged={async () => { await loadTeamStandings(leagueId); }}
         />
       ) : null}
 

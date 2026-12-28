@@ -8,7 +8,6 @@ import {
   RefreshCw,
   ChevronRight,
   Info,
-  X,
 } from 'lucide-react';
 import {
   TenantLayout,
@@ -16,7 +15,6 @@ import {
   Footer,
   Button,
   Badge,
-  Input,
 } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
 import { PageShell } from '@/components/marketing/PageShell';
@@ -28,6 +26,8 @@ import {
   matchDaysLabel,
   leagueStatusVariant,
 } from '@/lib/league-helpers';
+import { CreateLeagueModal } from '@/components/leagues/CreateLeagueModal';
+import { LeagueRequestsSection } from '@/components/leagues/LeagueRequestsSection';
 
 interface LeagueTeamRef {
   id: string;
@@ -66,6 +66,9 @@ const DAY_LABEL: Record<number, string> = {
 function isAdminRole(role: string | undefined): boolean {
   return role === 'admin' || role === 'superadmin';
 }
+function canRequestRole(role: string | undefined): boolean {
+  return role === 'player' || role === 'attendant';
+}
 
 export default function LeaguesPage() {
   const { user, status: userStatus } = useCurrentUser();
@@ -75,19 +78,10 @@ export default function LeaguesPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-
-  const [name, setName] = useState('');
-  const [season, setSeason] = useState('');
-  const [matchDays, setMatchDays] = useState<number[]>([1, 3, 5, 6, 7]);
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [pointsWin, setPointsWin] = useState('3');
-  const [pointsDraw, setPointsDraw] = useState('1');
-  const [pointsLoss, setPointsLoss] = useState('0');
+  const [createMode, setCreateMode] = useState<'create' | 'request'>('create');
 
   const isAdmin = isAdminRole(user?.role);
+  const canRequest = canRequestRole(user?.role);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -117,68 +111,13 @@ export default function LeaguesPage() {
     window.setTimeout(() => setNotice((cur) => (cur === msg ? null : cur)), 4000);
   }
 
-  function toggleDay(day: number) {
-    setMatchDays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort((a, b) => a - b)));
+  function openCreate() {
+    setCreateMode('create');
+    setCreateOpen(true);
   }
-
-  async function createLeague(e: React.FormEvent) {
-    e.preventDefault();
-    setCreateError(null);
-    if (!name.trim() || name.trim().length < 2) {
-      setCreateError('Name must be at least 2 characters.');
-      return;
-    }
-    if (matchDays.length === 0) {
-      setCreateError('Pick at least one match day.');
-      return;
-    }
-    if (!startDate || !endDate) {
-      setCreateError('Pick a start and end date.');
-      return;
-    }
-    const win = Number(pointsWin);
-    const draw = Number(pointsDraw);
-    const loss = Number(pointsLoss);
-    if (![win, draw, loss].every((n) => Number.isInteger(n) && n >= 0 && n <= 10)) {
-      setCreateError('Points must be integers between 0 and 10.');
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const client = createApiClient();
-      const res = await client.POST('/api/v1/leagues', {
-        body: {
-          name: name.trim(),
-          season: season.trim() || undefined,
-          matchDays,
-          startDate: new Date(startDate).toISOString(),
-          endDate: new Date(endDate).toISOString(),
-          pointsWin: win,
-          pointsDraw: draw,
-          pointsLoss: loss,
-        },
-      });
-      if (res.error || !res.data) {
-        setCreateError('Failed to create league — name may be taken or dates invalid.');
-        return;
-      }
-      setCreateOpen(false);
-      setName('');
-      setSeason('');
-      setMatchDays([1, 3, 5, 6, 7]);
-      setStartDate('');
-      setEndDate('');
-      setPointsWin('3');
-      setPointsDraw('1');
-      setPointsLoss('0');
-      await load();
-      flash('League created.');
-    } catch {
-      setCreateError('Failed to create league.');
-    } finally {
-      setBusy(false);
-    }
+  function openRequest() {
+    setCreateMode('request');
+    setCreateOpen(true);
   }
 
   if (userStatus === 'loading' || loading) {
@@ -230,8 +169,12 @@ export default function LeaguesPage() {
               <RefreshCw className="h-4 w-4" aria-hidden /> Refresh
             </Button>
             {isAdmin ? (
-              <Button variant="primary" size="lg" className="min-h-[44px] font-semibold" onClick={() => setCreateOpen(true)}>
+              <Button variant="primary" size="lg" className="min-h-[44px] font-semibold" onClick={openCreate}>
                 <Plus className="h-4 w-4" aria-hidden /> Create league
+              </Button>
+            ) : canRequest ? (
+              <Button variant="primary" size="lg" className="min-h-[44px] font-semibold" onClick={openRequest}>
+                <Plus className="h-4 w-4" aria-hidden /> Request a league
               </Button>
             ) : null}
           </div>
@@ -283,6 +226,15 @@ export default function LeaguesPage() {
           <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">
             {error}
           </div>
+        ) : null}
+
+        {isAdmin ? (
+          <LeagueRequestsSection
+            onChanged={async () => {
+              await load();
+              flash('League request approved.');
+            }}
+          />
         ) : null}
 
         <SectionCard

@@ -516,6 +516,155 @@ export class LeaguesService {
     });
   }
 
+  // ─── League requests (player/attendant request → admin approve) ───────────
+
+  async requestCreate(
+    actor: Actor,
+    input: {
+      name: string;
+      season?: string;
+      matchDays?: number[];
+      startDate: Date;
+      endDate: Date;
+      pointsWin?: number;
+      pointsDraw?: number;
+      pointsLoss?: number;
+      tieBreakers?: string[];
+      notes?: string;
+    },
+  ) {
+    if (actor.role !== 'player' && actor.role !== 'attendant') {
+      throw new ForbiddenException('Only players and attendants can request a league');
+    }
+    if (input.endDate <= input.startDate) {
+      throw new BadRequestException('endDate must be after startDate');
+    }
+    // Reject a request that would definitely clash on approve — same name check
+    // the admin create path does; the admin still decides, so no name-block here.
+    return prisma.leagueRequest.create({
+      data: {
+        tenantId: PILOT_TENANT_ID,
+        requesterId: actor.userId,
+        requesterRole: actor.role,
+        name: input.name,
+        season: input.season ?? null,
+        matchDays: input.matchDays ?? [1, 3, 5, 6, 7],
+        startDate: input.startDate,
+        endDate: input.endDate,
+        pointsWin: input.pointsWin ?? 3,
+        pointsDraw: input.pointsDraw ?? 1,
+        pointsLoss: input.pointsLoss ?? 0,
+        tieBreakers: input.tieBreakers ?? ['GD', 'GF', 'H2H', 'NAME'],
+        notes: input.notes ?? null,
+      },
+    });
+  }
+
+  async listRequests(actor: Actor) {
+    const isAdminActor = this.isAdmin(actor);
+    const rows = isAdminActor
+      ? await prisma.leagueRequest.findMany({
+          where: { tenantId: PILOT_TENANT_ID },
+          orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+          take: 200,
+        })
+      : await prisma.leagueRequest.findMany({
+          where: { tenantId: PILOT_TENANT_ID, requesterId: actor.userId },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+        });
+
+    const ids = Array.from(new Set(rows.map((r) => r.requesterId)));
+    if (ids.length === 0) return rows;
+    const [players, staff] = await Promise.all([
+      prisma.player.findMany({
+        where: { tenantId: PILOT_TENANT_ID, id: { in: ids } },
+        select: { id: true, username: true },
+      }),
+      prisma.staffUser.findMany({
+        where: { tenantId: PILOT_TENANT_ID, id: { in: ids } },
+        select: { id: true, username: true, displayName: true },
+      }),
+    ]);
+    const nameMap = new Map<string, string | null>();
+    for (const p of players) nameMap.set(p.id, p.username ?? null);
+    for (const s of staff) {
+      if (!nameMap.has(s.id)) nameMap.set(s.id, s.username ?? s.displayName ?? null);
+    }
+    return rows.map((r) => ({ ...r, requesterName: nameMap.get(r.requesterId) ?? null }));
+  }
+
+  async approveRequest(actor: Actor, requestId: string) {
+    this.assertAdmin(actor);
+    const req = await prisma.leagueRequest.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: requestId },
+    });
+    if (!req) throw new NotFoundException('League request not found');
+    if (req.status !== 'PENDING') {
+      throw new ConflictException(`Request already ${req.status.toLowerCase()}`);
+    }
+
+    const clash = await prisma.league.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, name: req.name, deletedAt: null },
+      select: { id: true },
+    });
+    if (clash) throw new ConflictException('League name already taken');
+
+    const created = await prisma.$transaction(async (tx) => {
+      const league = await tx.league.create({
+        data: {
+          tenantId: PILOT_TENANT_ID,
+          name: req.name,
+          season: req.season,
+          matchDays: req.matchDays,
+          startDate: req.startDate,
+          endDate: req.endDate,
+          pointsWin: req.pointsWin,
+          pointsDraw: req.pointsDraw,
+          pointsLoss: req.pointsLoss,
+          tieBreakers: req.tieBreakers,
+          status: 'draft',
+        },
+        include: { teams: { select: { id: true, name: true, tag: true, primaryColor: true, secondaryColor: true } } },
+      });
+      await tx.leagueRequest.update({
+        where: { id: requestId },
+        data: {
+          status: 'APPROVED',
+          decidedAt: new Date(),
+          decidedBy: actor.userId,
+          leagueId: league.id,
+        },
+      });
+      return league;
+    });
+
+    await leagueEvents.created(this.bus, { leagueId: created.id, name: created.name });
+    return this.toLeaguePublic(created);
+  }
+
+  async rejectRequest(actor: Actor, requestId: string, reason: string) {
+    this.assertAdmin(actor);
+    const req = await prisma.leagueRequest.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: requestId },
+    });
+    if (!req) throw new NotFoundException('League request not found');
+    if (req.status !== 'PENDING') {
+      throw new ConflictException(`Request already ${req.status.toLowerCase()}`);
+    }
+    return prisma.leagueRequest.update({
+      where: { id: requestId },
+      data: {
+        status: 'REJECTED',
+        decidedAt: new Date(),
+        decidedBy: actor.userId,
+        rejectionReason: reason,
+      },
+    });
+  }
+
+  // ─── Helpers ──────────────────────────────────────────────────────────────
+
   /**
    * All fixtures for a team (league), with resolved home/away names — feeds the
    * standings drill-down modal. Includes scheduled + played + postponed + cancelled.
