@@ -30,6 +30,7 @@ import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { JsonLd } from '@/components/marketing/JsonLd';
 import { StandingsTable } from '@/components/competition/StandingsTable';
+import { TeamMatchesModal, type TeamMatchesTarget } from '@/components/competition/TeamMatchesModal';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { createApiClient } from '@/lib/api/client';
 import {
@@ -147,6 +148,7 @@ export default function LeagueDetailPage() {
   const [editSwap, setEditSwap] = useState(false);
 
   const [attachTeamId, setAttachTeamId] = useState('');
+  const [teamModal, setTeamModal] = useState<TeamMatchesTarget | null>(null);
 
   const isAdmin = isAdminRole(user?.role);
   const isStaff = isStaffRole(user?.role);
@@ -531,6 +533,15 @@ export default function LeagueDetailPage() {
             <StandingsTable
               rows={standings}
               emptyMessage="No standings yet. Attach at least two approved teams and generate fixtures."
+              onRowClick={(row) =>
+                setTeamModal({
+                  teamId: row.teamId,
+                  name: row.name,
+                  tag: row.tag,
+                  primaryColor: row.primaryColor,
+                  secondaryColor: row.secondaryColor,
+                })
+              }
             />
           </SectionCard>
         ) : null}
@@ -704,6 +715,15 @@ export default function LeagueDetailPage() {
             </form>
           </div>
         </div>
+      ) : null}
+
+      {teamModal ? (
+        <TeamMatchesModal
+          team={teamModal}
+          isStaff={isStaff}
+          onClose={() => setTeamModal(null)}
+          onChanged={async () => { await load(); }}
+        />
       ) : null}
 
       {/* ── Edit fixture modal ────────────────────────────────────────────── */}

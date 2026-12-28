@@ -5,7 +5,7 @@ import { AdminJwtGuard } from '../iam/admin-jwt.guard';
 import { CurrentUser } from '../iam/current-user.decorator';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
 import type { AuthUser } from '../iam/roles';
-import { updateFixtureSchema, recordFixtureResultSchema } from '@galena-xp/shared';
+import { updateFixtureSchema, recordFixtureResultSchema, correctFixtureResultSchema } from '@galena-xp/shared';
 import { UpdateFixtureBody, RecordFixtureResultBody, FixtureResponse } from './leagues.dto';
 
 @ApiTags('fixtures')
@@ -32,6 +32,18 @@ export class FixturesController {
       { userId: user.userId, role: user.role },
       id,
       recordFixtureResultSchema.parse(body),
+    );
+  }
+
+  @Patch(':id/result')
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiResponse({ status: 200, type: FixtureResponse })
+  correctResult(@Param('id') id: string, @Body() body: unknown, @CurrentUser() user: AuthUser) {
+    const parsed = correctFixtureResultSchema.parse(body);
+    return this.leagues.correctFixtureResult(
+      { userId: user.userId, role: user.role },
+      id,
+      parsed,
     );
   }
 }

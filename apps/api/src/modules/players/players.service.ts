@@ -400,7 +400,7 @@ export class PlayersService {
     // Fetch every match once, then aggregate per player in JS. One query vs
     // the old 6 per-player counts — also lets us compute GF/GA/GD + form.
     const matches = await prisma.match.findMany({
-      where: { tenantId: PILOT_TENANT_ID },
+      where: { tenantId: PILOT_TENANT_ID, voidedAt: null },
       orderBy: { playedAt: 'asc' },
       select: {
         player1Id: true,
@@ -502,7 +502,11 @@ export class PlayersService {
       where: { tenantId: PILOT_TENANT_ID, OR: [{ player1Id: playerId }, { player2Id: playerId }] },
       orderBy: { playedAt: 'desc' },
       take: limit,
-      include: { player1: { select: { id: true, username: true } }, player2: { select: { id: true, username: true } } },
+      include: {
+        player1: { select: { id: true, username: true } },
+        player2: { select: { id: true, username: true } },
+        station: { select: { id: true, name: true } },
+      },
     });
   }
 
@@ -628,13 +632,14 @@ export class PlayersService {
   }
 
   private async playerRecord(playerId: string) {
+    const base = { tenantId: PILOT_TENANT_ID, voidedAt: null } as const;
     const [w1, w2, l1, l2, d1, d2] = await Promise.all([
-      prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p1win', player1Id: playerId } }),
-      prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p2win', player2Id: playerId } }),
-      prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p2win', player1Id: playerId } }),
-      prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'p1win', player2Id: playerId } }),
-      prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'draw', player1Id: playerId } }),
-      prisma.match.count({ where: { tenantId: PILOT_TENANT_ID, result: 'draw', player2Id: playerId } }),
+      prisma.match.count({ where: { ...base, result: 'p1win', player1Id: playerId } }),
+      prisma.match.count({ where: { ...base, result: 'p2win', player2Id: playerId } }),
+      prisma.match.count({ where: { ...base, result: 'p2win', player1Id: playerId } }),
+      prisma.match.count({ where: { ...base, result: 'p1win', player2Id: playerId } }),
+      prisma.match.count({ where: { ...base, result: 'draw', player1Id: playerId } }),
+      prisma.match.count({ where: { ...base, result: 'draw', player2Id: playerId } }),
     ]);
     return [w1 + w2, l1 + l2, d1 + d2] as const;
   }

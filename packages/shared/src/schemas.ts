@@ -139,6 +139,30 @@ export function deriveMatchResult(
   return 'draw';
 }
 
+/** Edit a recorded match (correct the score, station, or kickoff time). Goals
+ *  are the source of truth — result is re-derived server-side. */
+export const updateMatchSchema = z.object({
+  player1Score: z.number().int().min(0).max(99),
+  player2Score: z.number().int().min(0).max(99),
+  stationId: z.string().uuid().optional(),
+  playedAt: z.coerce.date().optional(),
+});
+export type UpdateMatchInput = z.infer<typeof updateMatchSchema>;
+
+/** Soft-cancel a match (kept in history, excluded from stats). */
+export const voidMatchSchema = z.object({
+  reason: z.string().max(300).optional(),
+});
+export type VoidMatchInput = z.infer<typeof voidMatchSchema>;
+
+/** Correct a fixture result (league fixture with a recorded score). */
+export const correctFixtureResultSchema = z.object({
+  homeScore: z.number().int().min(0).max(99),
+  awayScore: z.number().int().min(0).max(99),
+  reason: z.string().max(300).optional(),
+});
+export type CorrectFixtureResultInput = z.infer<typeof correctFixtureResultSchema>;
+
 // ─── Player status (users directory) ────────────────────────────────────────
 
 export const playerStatusSchema = z.enum(['ACTIVE', 'SUSPENDED', 'BANNED', 'DEACTIVATED']);

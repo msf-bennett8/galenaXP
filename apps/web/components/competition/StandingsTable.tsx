@@ -32,9 +32,12 @@ export interface StandingsRow {
 export function StandingsTable({
   rows,
   emptyMessage = 'No standings yet.',
+  onRowClick,
 }: {
   rows: StandingsRow[];
   emptyMessage?: string;
+  /** Optional row click handler — opens a drill-down modal on the league/leaderboard pages. */
+  onRowClick?: (row: StandingsRow) => void;
 }) {
   if (rows.length === 0) {
     return (
@@ -66,7 +69,29 @@ export function StandingsTable({
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.teamId} className="border-b border-border/40 last:border-b-0">
+              <tr
+                key={r.teamId}
+                role={onRowClick ? 'button' : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
+                onClick={onRowClick ? () => onRowClick(r) : undefined}
+                onKeyDown={
+                  onRowClick
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onRowClick(r);
+                        }
+                      }
+                    : undefined
+                }
+                aria-label={onRowClick ? `View ${r.name} results` : undefined}
+                className={[
+                  'border-b border-border/40 last:border-b-0',
+                  onRowClick
+                    ? 'cursor-pointer transition-colors hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                    : '',
+                ].join(' ')}
+              >
                 <td className="px-3 py-2 font-mono text-muted-foreground">{r.position}</td>
                 <td className="px-3 py-2">
                   <span className="flex items-center gap-2">
@@ -102,7 +127,29 @@ export function StandingsTable({
       {/* Mobile cards */}
       <div className="grid grid-cols-1 gap-3 md:hidden">
         {rows.map((r) => (
-          <div key={r.teamId} className="rounded-xl border border-border/60 bg-background/50 p-4">
+          <div
+            key={r.teamId}
+            role={onRowClick ? 'button' : undefined}
+            tabIndex={onRowClick ? 0 : undefined}
+            onClick={onRowClick ? () => onRowClick(r) : undefined}
+            onKeyDown={
+              onRowClick
+                ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onRowClick(r);
+                    }
+                  }
+                : undefined
+            }
+            aria-label={onRowClick ? `View ${r.name} results` : undefined}
+            className={[
+              'rounded-xl border border-border/60 bg-background/50 p-4',
+              onRowClick
+                ? 'cursor-pointer transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                : '',
+            ].join(' ')}
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2">
                 <span className="font-mono text-fluid-xs text-muted-foreground">#{r.position}</span>

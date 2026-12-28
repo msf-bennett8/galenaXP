@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
 
 const PILOT_TENANT_ID = 'galena-xp-pilot';
@@ -17,6 +17,12 @@ function deriveResult(player1Score: number | undefined, player2Score: number | u
 
 @Injectable()
 export class MatchesService {
+  private readonly include = {
+    player1: { select: { id: true, username: true } },
+    player2: { select: { id: true, username: true } },
+    station: { select: { id: true, name: true } },
+  } as const;
+
   async record(input: {
     player1Id: string;
     player2Id: string;
@@ -48,11 +54,130 @@ export class MatchesService {
         player1Score: input.player1Score ?? null,
         player2Score: input.player2Score ?? null,
       },
-      include: {
-        player1: { select: { id: true, username: true } },
-        player2: { select: { id: true, username: true } },
-        station: { select: { id: true, name: true } },
-      },
+      include: this.include,
+    });
+  }
+
+  /** Fetch a single match (with resolved players + station). */
+  async get(id: string) {
+    const m = await prisma.match.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id },
+      include: this.include,
+    });
+    if (!m) throw new NotFoundException('Match not found');
+    return m;
+  }
+
+  /**
+   * Edit a recorded match. Goals are the source of truth — the result is
+   * re-derived. Writes an audit row with the before/after snapshot.
+   */
+  async update(
+    actor: { userId: string; role: string },
+    id: string,
+    input: { player1Score: number; player2Score: number; stationId?: string; playedAt?: Date },
+  ) {
+    const existing = await prisma.match.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id },
+      select: { id: true, player1Id: true, player2Id: true, stationId: true, player1Score: true, player2Score: true, result: true, playedAt: true, voidedAt: true },
+    });
+    if (!existing) throw new NotFoundException('Match not found');
+    if (existing.voidedAt) throw new ConflictException('A voided match cannot be edited');
+
+    if (input.stationId) {
+      const station = await prisma.station.findFirst({
+        where: { tenantId: PILOT_TENANT_ID, id: input.stationId },
+        select: { id: true },
+      });
+      if (!station) throw new NotFoundException('Station not found');
+    }
+
+    const nextResult = deriveResult(input.player1Score, input.player2Score, undefined);
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.match.update({
+        where: { id },
+        data: {
+          player1Score: input.player1Score,
+          player2Score: input.player2Score,
+          result: nextResult,
+          ...(input.stationId !== undefined ? { stationId: input.stationId } : {}),
+          ...(input.playedAt !== undefined ? { playedAt: input.playedAt } : {}),
+          editedAt: new Date(),
+          editedBy: actor.userId,
+        },
+        include: this.include,
+      });
+      await tx.matchAuditLog.create({
+        data: {
+          tenantId: PILOT_TENANT_ID,
+          actorId: actor.userId,
+          actorRole: actor.role,
+          matchId: id,
+          action: 'MATCH_EDITED',
+          reason: null,
+          beforeJson: {
+            player1Score: existing.player1Score,
+            player2Score: existing.player2Score,
+            result: existing.result,
+            stationId: existing.stationId,
+            playedAt: existing.playedAt,
+          },
+          afterJson: {
+            player1Score: input.player1Score,
+            player2Score: input.player2Score,
+            result: nextResult,
+            stationId: input.stationId ?? existing.stationId,
+            playedAt: input.playedAt ?? existing.playedAt,
+          },
+        },
+      });
+      return row;
+    });
+
+    return updated;
+  }
+
+  /**
+   * Soft-cancel a match. The row stays in history (visible with a Voided
+   * badge) but is excluded from leaderboard + stats. Idempotent.
+   */
+  async voidMatch(actor: { userId: string; role: string }, id: string, reason?: string) {
+    const existing = await prisma.match.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id },
+      select: { id: true, voidedAt: true },
+    });
+    if (!existing) throw new NotFoundException('Match not found');
+    if (existing.voidedAt) return this.get(id);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.match.update({
+        where: { id },
+        data: { voidedAt: new Date(), voidedBy: actor.userId, voidReason: reason ?? null },
+      });
+      await tx.matchAuditLog.create({
+        data: {
+          tenantId: PILOT_TENANT_ID,
+          actorId: actor.userId,
+          actorRole: actor.role,
+          matchId: id,
+          action: 'MATCH_VOIDED',
+          reason: reason ?? null,
+        },
+      });
+    });
+
+    return this.get(id);
+  }
+
+  /** Matches involving a player, with resolved names + audit flags. */
+  async listByPlayer(playerId: string, take = 20, skip = 0) {
+    return prisma.match.findMany({
+      where: { tenantId: PILOT_TENANT_ID, OR: [{ player1Id: playerId }, { player2Id: playerId }] },
+      orderBy: { playedAt: 'desc' },
+      take,
+      skip,
+      include: this.include,
     });
   }
 }

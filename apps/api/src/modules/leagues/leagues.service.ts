@@ -432,6 +432,48 @@ export class LeaguesService {
     return this.toFixturePublic(await this.fetchFixture(fixtureId));
   }
 
+  /**
+   * Correct a played fixture's score (attendant+). Re-derives nothing — the
+   * standings compute on read from homeScore/awayScore. Writes a MatchAuditLog
+   * style row? No — league fixtures use the Fixture table; we only update the
+   * scores + updatedAt (no audit table for fixtures yet). Idempotent.
+   */
+  async correctFixtureResult(
+    actor: Actor,
+    fixtureId: string,
+    input: { homeScore: number; awayScore: number; reason?: string },
+  ) {
+    this.assertStaff(actor);
+    const fixture = await prisma.fixture.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: fixtureId },
+      select: { id: true, leagueId: true, status: true },
+    });
+    if (!fixture) throw new NotFoundException('Fixture not found');
+    if (fixture.status !== 'played') {
+      throw new BadRequestException('Only played fixtures can have their score corrected');
+    }
+
+    await prisma.fixture.update({
+      where: { id: fixtureId },
+      data: {
+        homeScore: input.homeScore,
+        awayScore: input.awayScore,
+        recordedBy: actor.userId,
+      },
+    });
+
+    await leagueEvents.fixtureResultRecorded(this.bus, {
+      fixtureId,
+      leagueId: fixture.leagueId,
+      homeTeamId: '',
+      awayTeamId: '',
+      homeScore: input.homeScore,
+      awayScore: input.awayScore,
+    });
+
+    return this.toFixturePublic(await this.fetchFixture(fixtureId));
+  }
+
   // ─── Standings (computed on read) ─────────────────────────────────────────
 
   async standings(leagueId: string) {
@@ -472,6 +514,52 @@ export class LeaguesService {
       pointsLoss: league.pointsLoss,
       tieBreakers: league.tieBreakers,
     });
+  }
+
+  /**
+   * All fixtures for a team (league), with resolved home/away names — feeds the
+   * standings drill-down modal. Includes scheduled + played + postponed + cancelled.
+   */
+  async teamMatches(teamId: string, take = 50) {
+    const team = await prisma.team.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: teamId, deletedAt: null },
+      select: { id: true, name: true, tag: true, primaryColor: true, secondaryColor: true },
+    });
+    if (!team) throw new NotFoundException('Team not found');
+
+    const fixtures = await prisma.fixture.findMany({
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        OR: [{ homeTeamId: teamId }, { awayTeamId: teamId }],
+      },
+      orderBy: { scheduledAt: 'desc' },
+      take,
+      include: {
+        league: { select: { id: true, name: true, season: true } },
+        homeTeam: { select: { id: true, name: true, tag: true, primaryColor: true, secondaryColor: true } },
+        awayTeam: { select: { id: true, name: true, tag: true, primaryColor: true, secondaryColor: true } },
+      },
+    });
+
+    return {
+      team,
+      matches: fixtures.map((f) => ({
+        id: f.id,
+        leagueId: f.leagueId,
+        leagueName: f.league?.name ?? null,
+        leagueSeason: f.league?.season ?? null,
+        homeTeamId: f.homeTeamId,
+        awayTeamId: f.awayTeamId,
+        homeTeam: f.homeTeam,
+        awayTeam: f.awayTeam,
+        scheduledAt: f.scheduledAt,
+        status: f.status,
+        homeScore: f.homeScore,
+        awayScore: f.awayScore,
+        playedAt: f.playedAt,
+        recordedBy: f.recordedBy,
+      })),
+    };
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────

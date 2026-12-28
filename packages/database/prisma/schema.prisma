@@ -71,6 +71,7 @@ model Tenant {
   tournaments    Tournament[]
   tournamentRequests TournamentRequest[]
   leagueRequests     LeagueRequest[]
+  matchAuditLogs     MatchAuditLog[]
   notes          Note[]
   hubNotes       HubNote[]
   threads        Thread[]
@@ -363,6 +364,16 @@ model Match {
   player2Score Int?
   playedAt  DateTime @default(now())
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Audit trail for corrections. Null on never-edited rows.
+  editedAt  DateTime?
+  editedBy  String?
+  /// Soft-cancel (industry-best alternative to hard delete). Voided matches
+  /// stay in history but are excluded from leaderboard + stats.
+  voidedAt    DateTime?
+  voidedBy    String?
+  voidReason  String?
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id])
   player1 Player  @relation("Player1", fields: [player1Id], references: [id])
@@ -372,6 +383,7 @@ model Match {
   @@index([tenantId, playedAt])
   @@index([tenantId, player1Id])
   @@index([tenantId, player2Id])
+  @@index([tenantId, voidedAt])
   @@map("matches")
 }
 
@@ -666,6 +678,25 @@ model PlayerAuditLog {
 
   @@index([tenantId, targetPlayerId, createdAt])
   @@map("player_audit_logs")
+}
+
+model MatchAuditLog {
+  id         String   @id @default(uuid())
+  tenantId   String   @default("galena-xp-pilot")
+  actorId    String
+  actorRole  String
+  matchId    String
+  /// MATCH_EDITED | MATCH_VOIDED
+  action     String
+  reason     String?
+  beforeJson Json?
+  afterJson  Json?
+  createdAt  DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, matchId, createdAt])
+  @@map("match_audit_logs")
 }
 
 // ─── Teams ──────────────────────────────────────────────────────────────────

@@ -20,6 +20,7 @@ import { PageShell } from '@/components/marketing/PageShell';
 import { SectionCard } from '@/components/marketing/SectionCard';
 import { StandingsTable, type StandingsRow } from '@/components/competition/StandingsTable';
 import { LeagueSwitcher, type LeagueOption } from '@/components/competition/LeagueSwitcher';
+import { PlayerMatchesModal, type PlayerMatchesTarget } from '@/components/competition/PlayerMatchesModal';
 import { otherPlayersPages } from '@/lib/players-pages';
 import { createApiClient } from '@/lib/api/client';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
@@ -124,6 +125,7 @@ export default function LeaderboardPage() {
   const [teamStandings, setTeamStandings] = useState<StandingsRow[]>([]);
   const [teamsLoading, setTeamsLoading] = useState(false);
   const [teamsError, setTeamsError] = useState<string | null>(null);
+  const [playerModal, setPlayerModal] = useState<PlayerMatchesTarget | null>(null);
 
   const isStaff = !!user && (STAFF_ROLES as readonly string[]).includes(user.role);
   const isSignedIn = !!user;
@@ -382,7 +384,44 @@ export default function LeaderboardPage() {
                               ? 'text-destructive'
                               : '';
                       return (
-                        <tr key={r.id} className="border-b border-border/40 last:border-b-0">
+                        <tr
+                          key={r.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() =>
+                            setPlayerModal({
+                              id: r.id,
+                              username: r.username,
+                              played: r.played,
+                              won: r.won,
+                              drawn: r.drawn,
+                              lost: r.lost,
+                              goalsFor: r.goalsFor,
+                              goalsAgainst: r.goalsAgainst,
+                              goalDifference: r.goalDifference,
+                              points: r.points,
+                            })
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setPlayerModal({
+                                id: r.id,
+                                username: r.username,
+                                played: r.played,
+                                won: r.won,
+                                drawn: r.drawn,
+                                lost: r.lost,
+                                goalsFor: r.goalsFor,
+                                goalsAgainst: r.goalsAgainst,
+                                goalDifference: r.goalDifference,
+                                points: r.points,
+                              });
+                            }
+                          }}
+                          aria-label={`View ${r.username} matches`}
+                          className="cursor-pointer border-b border-border/40 transition-colors last:border-b-0 hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
                           <td className="px-3 py-3">
                             <Badge variant={i === 0 ? 'success' : i < 3 ? 'default' : 'muted'}>
                               <span className="inline-flex items-center gap-1">
@@ -442,7 +481,41 @@ export default function LeaderboardPage() {
                   return (
                     <div
                       key={r.id}
-                      className="rounded-xl border border-border/60 bg-background/50 p-4"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() =>
+                        setPlayerModal({
+                          id: r.id,
+                          username: r.username,
+                          played: r.played,
+                          won: r.won,
+                          drawn: r.drawn,
+                          lost: r.lost,
+                          goalsFor: r.goalsFor,
+                          goalsAgainst: r.goalsAgainst,
+                          goalDifference: r.goalDifference,
+                          points: r.points,
+                        })
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setPlayerModal({
+                            id: r.id,
+                            username: r.username,
+                            played: r.played,
+                            won: r.won,
+                            drawn: r.drawn,
+                            lost: r.lost,
+                            goalsFor: r.goalsFor,
+                            goalsAgainst: r.goalsAgainst,
+                            goalDifference: r.goalDifference,
+                            points: r.points,
+                          });
+                        }
+                      }}
+                      aria-label={`View ${r.username} matches`}
+                      className="cursor-pointer rounded-xl border border-border/60 bg-background/50 p-4 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-fluid-base font-semibold text-foreground">
@@ -581,6 +654,16 @@ export default function LeaderboardPage() {
           </p>
         </SectionCard>
       </PageShell>
+
+      {playerModal ? (
+        <PlayerMatchesModal
+          player={playerModal}
+          isStaff={isStaff}
+          isAdmin={user?.role === 'admin' || user?.role === 'superadmin'}
+          onClose={() => setPlayerModal(null)}
+          onChanged={async () => { await load(); }}
+        />
+      ) : null}
 
       {recordOpen && isStaff ? (
         <RecordMatchModal

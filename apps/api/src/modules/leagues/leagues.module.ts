@@ -6,7 +6,7 @@ import { LeaguesService } from './leagues.service';
 
 @Module({
   imports: [IamModule],
-  controllers: [LeaguesController, FixturesController],
+  controllers: [LeaguesController, FixturesController, TeamsMatchesController],
   providers: [LeaguesService],
   exports: [LeaguesService],
 })
