@@ -8778,6 +8778,11 @@
           "recordedBy": {
             "type": "string",
             "nullable": true
+          },
+          "roundIndex": {
+            "type": "number",
+            "nullable": true,
+            "description": "1-based matchweek from the round-robin planner"
           }
         },
         "required": [

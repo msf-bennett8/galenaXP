@@ -110,6 +110,22 @@ describe('round-robin: planSchedule', () => {
       expect((e as { code?: string }).code).toBe('WINDOW_TOO_SMALL');
     }
   });
+
+  it('emits a 1-based round number per matchweek (persisted as Fixture.roundIndex)', () => {
+    const planned = planSchedule({
+      leagueId: 'L1',
+      teams: [t('a'), t('b'), t('c'), t('d')],
+      startDate: new Date(2027, 0, 4),
+      endDate: new Date(2027, 0, 31),
+      matchDays: [1, 3, 5, 6, 7],
+    });
+    // 4 teams → 3 rounds; each match carries a round in {1,2,3}
+    expect(new Set(planned.map((p) => p.round))).toEqual(new Set([1, 2, 3]));
+    // Round 1 has 2 fixtures (4 teams / 2), all on the first match date.
+    const round1 = planned.filter((p) => p.round === 1);
+    expect(round1).toHaveLength(2);
+    expect(new Set(round1.map((p) => p.scheduledAt.getTime())).size).toBe(1);
+  });
 });
 
 describe('standings: computeStandings', () => {

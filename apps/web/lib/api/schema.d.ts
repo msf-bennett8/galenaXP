@@ -3148,6 +3148,8 @@ export interface components {
             /** Format: date-time */
             playedAt: string | null;
             recordedBy: string | null;
+            /** @description 1-based matchweek from the round-robin planner */
+            roundIndex?: number | null;
         };
         StandingRowResponse: {
             teamId: string;

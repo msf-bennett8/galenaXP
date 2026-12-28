@@ -497,65 +497,54 @@ export default function FixturesPage() {
                     : 'You are not in any league yet. Ask an admin to add your team to a league.'
                   : 'Pick a league to see its fixtures.'}
               </div>
-            ) : (
-              <>
-                {/* EPL-style standings for the selected league */}
-                <div className="mb-6">
-                  <h3 className="mb-2 text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Standings
-                  </h3>
-                  <StandingsTable
-                    rows={standings}
-                    emptyMessage="No standings yet. Record results to populate the table."
-                    onRowClick={(row) =>
-                      setTeamModal({
-                        teamId: row.teamId,
-                        name: row.name,
-                        tag: row.tag,
-                        primaryColor: row.primaryColor,
-                        secondaryColor: row.secondaryColor,
-                      })
-                    }
-                  />
-                </div>
-                {visibleFixtures.length === 0 ? (
+            ) : visibleFixtures.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-10 text-center text-fluid-sm text-muted-foreground">
                 No fixtures match the current filters.
               </div>
             ) : (
-              <ul className="space-y-2">
-                {visibleFixtures.map((f) => (
-                  <li key={f.id} className="rounded-xl border border-border/60 bg-background/50 p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant={fixtureStatusVariant(f.status)}>{fixtureStatusLabel(f.status)}</Badge>
-                          <span className="text-fluid-xs text-muted-foreground">{formatKickoff(f.scheduledAt)}</span>
-                          {isUpcoming(f.scheduledAt) && f.status === 'scheduled' ? (
-                            <span className="text-fluid-xs text-primary">
-                              <Clock className="me-1 inline h-3 w-3" aria-hidden />
-                              in {relativeUntil(f.scheduledAt)}
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="mt-2 flex flex-wrap items-center gap-2 text-fluid-base font-semibold text-foreground">
-                          <span>{f.homeTeam?.name ?? f.homeTeamId.slice(0, 8)}</span>
-                          <span className="font-mono text-fluid-lg">{scoreLabel(f)}</span>
-                          <span>{f.awayTeam?.name ?? f.awayTeamId.slice(0, 8)}</span>
-                        </p>
-                      </div>
-                      <Link
-                        href={`/leagues/${f.leagueId}`}
-                        className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        League <ChevronRight className="h-3 w-3" aria-hidden />
-                      </Link>
-                    </div>
-                  </li>
+              <div className="space-y-6">
+                {visibleFixtureGroups.map((group) => (
+                  <div key={`${group.round}-${group.label}`}>
+                    <h3 className="mb-2 text-fluid-xs font-bold uppercase tracking-wider text-primary">
+                      {group.label}
+                      <span className="ms-2 font-normal text-muted-foreground">
+                        ({group.fixtures.length} fixture{group.fixtures.length === 1 ? '' : 's'})
+                      </span>
+                    </h3>
+                    <ul className="space-y-2">
+                      {group.fixtures.map((f) => (
+                        <li key={f.id} className="rounded-xl border border-border/60 bg-background/50 p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge variant={fixtureStatusVariant(f.status)}>{fixtureStatusLabel(f.status)}</Badge>
+                                <span className="text-fluid-xs text-muted-foreground">{formatKickoff(f.scheduledAt)}</span>
+                                {isUpcoming(f.scheduledAt) && f.status === 'scheduled' ? (
+                                  <span className="text-fluid-xs text-primary">
+                                    <Clock className="me-1 inline h-3 w-3" aria-hidden />
+                                    in {relativeUntil(f.scheduledAt)}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="mt-2 flex flex-wrap items-center gap-2 text-fluid-base font-semibold text-foreground">
+                                <span>{f.homeTeam?.name ?? f.homeTeamId.slice(0, 8)}</span>
+                                <span className="font-mono text-fluid-lg">{scoreLabel(f)}</span>
+                                <span>{f.awayTeam?.name ?? f.awayTeamId.slice(0, 8)}</span>
+                              </p>
+                            </div>
+                            <Link
+                              href={`/leagues/${f.leagueId}`}
+                              className="inline-flex min-h-[44px] items-center gap-1 text-fluid-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              League <ChevronRight className="h-3 w-3" aria-hidden />
+                            </Link>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
-                )}
-              </>
+              </div>
             )}
           </SectionCard>
         ) : null}
