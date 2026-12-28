@@ -70,6 +70,7 @@ model Tenant {
   matches        Match[]
   tournaments    Tournament[]
   tournamentRequests TournamentRequest[]
+  leagueRequests     LeagueRequest[]
   notes          Note[]
   hubNotes       HubNote[]
   threads        Thread[]

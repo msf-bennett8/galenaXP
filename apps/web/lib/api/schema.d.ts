@@ -4603,10 +4603,18 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    player1Id?: string;
-                    player2Id?: string;
-                    stationId?: string;
-                    /** @enum {unknown} */
+                    /** Format: uuid */
+                    player1Id: string;
+                    /** Format: uuid */
+                    player2Id: string;
+                    /** Format: uuid */
+                    stationId: string;
+                    player1Score?: number;
+                    player2Score?: number;
+                    /**
+                     * @description Optional legacy field — derived from scores when provided
+                     * @enum {unknown}
+                     */
                     result?: "p1win" | "p2win" | "draw";
                 };
             };
