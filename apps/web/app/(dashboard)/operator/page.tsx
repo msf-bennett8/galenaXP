@@ -36,6 +36,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { createApiClient } from '@/lib/api/client';
+import { apiFetch } from '@/lib/api-client';
 import { mutate } from '@/lib/offline/mutate';
 import { useDraft } from '@/lib/hooks/useDraft';
 import { PLAYER_PIN_LENGTH } from '@galena-xp/shared';
@@ -411,15 +412,10 @@ export default function OperatorPage() {
   ) {
     setError(null);
     try {
-      const client = createApiClient();
-      const { error: err } = await client.POST('/api/v1/bookings/{id}/special/{action}', {
-        params: { path: { id: bookingId, action } },
+      await apiFetch(`/api/bookings/${bookingId}/special/${action}`, {
+        method: 'POST',
         body: { action },
       });
-      if (err) {
-        setError('Special booking action failed — it may already be in a newer state.');
-        return;
-      }
       await load();
     } catch {
       setError('Special booking action failed.');

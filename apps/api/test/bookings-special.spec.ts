@@ -31,7 +31,25 @@ jest.mock('@galena-xp/database', () => {
         bookings.push(row);
         return row;
       }),
-      updateMany: jest.fn(async () => ({ count: 1 })),
+      updateMany: jest.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: Record<string, unknown>;
+          data: Record<string, unknown>;
+        }) => {
+          const row = bookings.find(
+            (b) =>
+              (!where.id || b.id === where.id) &&
+              (!where.tenantId || b.tenantId === where.tenantId) &&
+              (!where.specialStatus || b.specialStatus === where.specialStatus),
+          );
+          if (!row) return { count: 0 };
+          Object.assign(row, data);
+          return { count: 1 };
+        },
+      ),
       findMany: jest.fn(async () => bookings),
       count: jest.fn(async () => bookings.length),
     },

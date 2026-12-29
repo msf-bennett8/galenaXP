@@ -24,10 +24,8 @@ export const PLAYER_PIN_LENGTH = 4;
 const PLAYER_PIN_REGEX = new RegExp(`^\\d{${PLAYER_PIN_LENGTH}}$`);
 
 export const bookingKindSchema = z.enum(['standard', 'special']);
-export type BookingKind = z.infer<typeof bookingKindSchema>;
 
 export const specialStatusSchema = z.enum(['none', 'open', 'acknowledged', 'resolved', 'declined']);
-export type SpecialStatus = z.infer<typeof specialStatusSchema>;
 
 export const bookingSpecialActionSchema = z.enum(['acknowledge', 'resolve', 'decline']);
 export type BookingSpecialAction = z.infer<typeof bookingSpecialActionSchema>;
