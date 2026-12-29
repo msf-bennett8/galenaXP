@@ -40,6 +40,7 @@ interface BookingRow {
   scheduledEnd: string;
   stationId: string;
   status: string;
+  player2Id?: string | null;
   specialResponse?: string | null;
 }
 
@@ -103,6 +104,7 @@ export default function OrganizeMatchPage() {
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [specialNote, setSpecialNote] = useState<string | undefined>(undefined);
+  const [player2Name, setPlayer2Name] = useState<string | undefined>(undefined);
 
   // Prefill the opponent from ?opponent= (set by /tag-player). The station is
   // seeded synchronously from ?station= via the stationId initializer above;
@@ -199,6 +201,7 @@ export default function OrganizeMatchPage() {
     special: boolean;
     specialNote?: string;
     player2Id?: string;
+    player2Username?: string;
     player1Id?: string;
   }) => {
     const startIso = override?.scheduledStart ?? when;
@@ -206,7 +209,9 @@ export default function OrganizeMatchPage() {
       setError('Pick a time slot first.');
       return;
     }
-    if (!opponent) {
+    // An opponent is required unless the calendar modal already supplied
+    // player2Id (staff "book for two players" path).
+    if (!opponent && !override?.player2Id) {
       setError('Pick an opponent from the search results.');
       return;
     }
@@ -249,6 +254,7 @@ export default function OrganizeMatchPage() {
       const b = res.data as BookingRow;
       setBooking(b);
       setSpecialNote(noteForBooking);
+      setPlayer2Name(override?.player2Username);
       setCalendarOpen(false);
 
       // Generate a QR for the booking ticket.
@@ -263,11 +269,12 @@ export default function OrganizeMatchPage() {
         /* no QR — non-fatal */
       }
 
-      if (sendChallenge && opponent) {
+      const challengeTargetId = opponent?.id ?? override?.player2Id ?? null;
+      if (sendChallenge && challengeTargetId && challengeTargetId !== user.id) {
         try {
           const convo = await hubMessagesApi.createConversation({
             kind: 'DIRECT',
-            memberIds: [opponent.id],
+            memberIds: [challengeTargetId],
           });
           await hubMessagesApi.sendMessage({
             conversationId: convo.id,
@@ -591,6 +598,14 @@ export default function OrganizeMatchPage() {
                     <dd className="mt-1 text-foreground">{specialNote}</dd>
                   </div>
                 )}
+                {(player2Name || opponent?.username || booking.player2Id) && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-fluid-xs uppercase tracking-wider text-muted-foreground">Opponent</dt>
+                    <dd className="mt-1 text-foreground">
+                      {player2Name ?? opponent?.username ?? booking.player2Id}
+                    </dd>
+                  </div>
+                )}
                 {booking.specialResponse && (
                   <div className="sm:col-span-2">
                     <dt className="text-fluid-xs uppercase tracking-wider text-muted-foreground">Operator response</dt>
@@ -625,6 +640,8 @@ export default function OrganizeMatchPage() {
                   setWhen('');
                   setQrUrl(null);
                   setChallengeSent(false);
+                  setSpecialNote(undefined);
+                  setPlayer2Name(undefined);
                 }}
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-4 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >

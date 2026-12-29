@@ -30,6 +30,7 @@ export interface BookingCalendarModalProps {
     special: boolean;
     specialNote?: string;
     player2Id?: string;
+    player2Username?: string;
     player1Id?: string;
   }) => Promise<void>;
   submitting: boolean;
@@ -267,12 +268,13 @@ export function BookingCalendarModal({
       ? new Date(customEnd)
       : new Date((selectedSlot as Date).getTime() + BOOKING_MINUTES * 60 * 1000);
     if (!start) return;
+    const p2Username = isStaff && p2Id ? allPlayers.find((p) => p.id === p2Id)?.username : undefined;
     await onConfirm({
       scheduledStart: start.toISOString(),
       scheduledEnd: end.toISOString(),
       special,
       specialNote: special ? specialNote.trim() : undefined,
-      ...(isStaff && p2Id ? { player2Id: p2Id, player1Id: p1Id || undefined } : {}),
+      ...(isStaff && p2Id ? { player2Id: p2Id, player2Username: p2Username, player1Id: p1Id || undefined } : {}),
     });
   }
 
