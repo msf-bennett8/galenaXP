@@ -11,6 +11,7 @@ import {
   Info,
   QrCode,
   Search,
+  CalendarDays,
 } from 'lucide-react';
 import { TenantLayout, TenantNavbar, Footer, Button, Input } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
@@ -24,6 +25,7 @@ import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { hubMessagesApi } from '@/lib/hub-messages/api';
 import { bookingQrPayload } from '@/lib/qr';
 import { QrDisplay } from '@/components/marketing/QrDisplay';
+import { BookingCalendarModal } from '@/components/bookings/BookingCalendarModal';
 
 interface PlayerRow {
   id: string;
@@ -98,6 +100,8 @@ export default function OrganizeMatchPage() {
     Array<{ id: string; kind: string; start: string; end: string; status: string }>
   >([]);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [specialNote, setSpecialNote] = useState<string | undefined>(undefined);
 
   // Prefill the opponent from ?opponent= (set by /tag-player). The station is
   // seeded synchronously from ?station= via the stationId initializer above;
@@ -188,8 +192,14 @@ export default function OrganizeMatchPage() {
     };
   }, [query, user, listOpen]);
 
-  const submit = useCallback(async () => {
-    if (!user || !when) {
+  const submit = useCallback(async (override?: {
+    scheduledStart: string;
+    scheduledEnd: string;
+    special: boolean;
+    specialNote?: string;
+  }) => {
+    const startIso = override?.scheduledStart ?? when;
+    if (!user || !startIso) {
       setError('Pick a time slot first.');
       return;
     }
@@ -201,9 +211,11 @@ export default function OrganizeMatchPage() {
     setError(null);
     try {
       const client = createApiClient();
-      const start = new Date(when);
+      const start = new Date(startIso);
       // 15m match + 2m buffer (slot block = 17m).
-      const end = new Date(start.getTime() + (15 + 2) * 60 * 1000);
+      const end = override?.scheduledEnd
+        ? new Date(override.scheduledEnd)
+        : new Date(start.getTime() + (15 + 2) * 60 * 1000);
 
       const clash = availabilityBlocks.some((b) => {
         const bStart = new Date(b.start).getTime();
@@ -214,6 +226,8 @@ export default function OrganizeMatchPage() {
         setError('That slot is already taken on this station. Pick another time.');
         return;
       }
+      const special = override?.special === true;
+      const noteForBooking = override?.specialNote;
       const res = await client.POST('/api/v1/bookings', {
         body: {
           playerId: user.id,
@@ -221,6 +235,7 @@ export default function OrganizeMatchPage() {
           scheduledStart: start.toISOString(),
           scheduledEnd: end.toISOString(),
           idempotencyKey: crypto.randomUUID(),
+          ...(special ? { kind: 'special' as const, specialNote: noteForBooking } : {}),
         },
       });
       if (res.error || !res.data) {
@@ -229,6 +244,8 @@ export default function OrganizeMatchPage() {
       }
       const b = res.data as BookingRow;
       setBooking(b);
+      setSpecialNote(noteForBooking);
+      setCalendarOpen(false);
 
       // Generate a QR for the booking ticket.
       try {
@@ -466,36 +483,33 @@ export default function OrganizeMatchPage() {
                 </select>
               </div>
               <div>
-                <label htmlFor="om-when" className="mb-1 block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <span className="mb-1 block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   When
-                </label>
-                <Input
-                  id="om-when"
-                  type="datetime-local"
-                  value={when}
-                  onChange={(e) => setWhen(e.target.value)}
-                />
-                <div className="mt-2">
-                  {availabilityLoading ? (
-                    <span className="text-fluid-xs text-muted-foreground">Checking availability…</span>
-                  ) : (
-                    <div className="flex flex-wrap gap-1.5">
-                      {freeSlots.map((iso) => (
-                        <button
-                          key={iso}
-                          type="button"
-                          onClick={() => setWhen(iso)}
-                          className="min-h-[32px] rounded-md border border-border px-2 text-fluid-xs text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </button>
-                      ))}
-                      {freeSlots.length === 0 && (
-                        <span className="text-fluid-xs italic text-muted-foreground">No free 17-min slots left today.</span>
-                      )}
-                    </div>
-                  )}
-                </div>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCalendarOpen(true)}
+                  className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-2 text-start text-fluid-sm text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <CalendarDays className="h-4 w-4 text-primary" aria-hidden />
+                    {when
+                      ? new Date(when).toLocaleString([], {
+                          weekday: 'short',
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                      : 'Open booking calendar'}
+                  </span>
+                  <span className="text-fluid-xs text-muted-foreground">Choose</span>
+                </button>
+                {when && (
+                  <p className="mt-1 text-fluid-xs text-muted-foreground">
+                    Slot reserved for 17 minutes (15m match + 2m buffer) once booked.
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -513,7 +527,7 @@ export default function OrganizeMatchPage() {
           </label>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button variant="primary" size="lg" onClick={() => void submit()} loading={busy}>
+            <Button variant="primary" size="lg" onClick={() => setCalendarOpen(true)} loading={busy}>
               <PlusCircle className="h-4 w-4" aria-hidden />
               Book &amp; challenge
             </Button>
@@ -567,6 +581,12 @@ export default function OrganizeMatchPage() {
                     {new Date(booking.scheduledStart).toLocaleString()}
                   </dd>
                 </div>
+                {specialNote && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-fluid-xs uppercase tracking-wider text-muted-foreground">Special booking</dt>
+                    <dd className="mt-1 text-foreground">{specialNote}</dd>
+                  </div>
+                )}
               </dl>
             </div>
             {challengeSent && (
@@ -656,6 +676,19 @@ export default function OrganizeMatchPage() {
 
         <FaqSection faqs={FAQS} />
       </PageShell>
+      <BookingCalendarModal
+        open={calendarOpen}
+        onClose={() => setCalendarOpen(false)}
+        stationId={stationId}
+        stations={STATIONS}
+        onStationChange={setStationId}
+        opponent={opponent}
+        submitting={busy}
+        onConfirm={async (payload) => {
+          setWhen(payload.scheduledStart);
+          await submit(payload);
+        }}
+      />
     </TenantLayout>
   );
 }

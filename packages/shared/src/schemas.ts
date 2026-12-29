@@ -23,14 +23,43 @@ export const bookingStatusSchema = z.enum([
 export const PLAYER_PIN_LENGTH = 4;
 const PLAYER_PIN_REGEX = new RegExp(`^\\d{${PLAYER_PIN_LENGTH}}$`);
 
-export const createBookingSchema = z.object({
-  playerId: z.string().uuid(),
-  stationId: z.string().uuid(),
-  scheduledStart: z.coerce.date(),
-  scheduledEnd: z.coerce.date(),
-  /** Optional client-generated idempotency key — prevents duplicate creates on retry. */
-  idempotencyKey: z.string().uuid().optional(),
-});
+export const bookingKindSchema = z.enum(['standard', 'special']);
+export type BookingKind = z.infer<typeof bookingKindSchema>;
+
+export const specialStatusSchema = z.enum(['none', 'open', 'acknowledged', 'resolved', 'declined']);
+export type SpecialStatus = z.infer<typeof specialStatusSchema>;
+
+export const bookingSpecialActionSchema = z.enum(['acknowledge', 'resolve', 'decline']);
+export type BookingSpecialAction = z.infer<typeof bookingSpecialActionSchema>;
+
+export const createBookingSchema = z
+  .object({
+    playerId: z.string().uuid(),
+    stationId: z.string().uuid(),
+    scheduledStart: z.coerce.date(),
+    scheduledEnd: z.coerce.date(),
+    /** Optional client-generated idempotency key — prevents duplicate creates on retry. */
+    idempotencyKey: z.string().uuid().optional(),
+    /** Standard bookings are play slots; special bookings carry a reviewable note. */
+    kind: bookingKindSchema.default('standard'),
+    specialNote: z.string().trim().min(1).max(1000).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.kind === 'special' && (!v.specialNote || v.specialNote.length === 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'specialNote is required when kind is "special"',
+        path: ['specialNote'],
+      });
+    }
+    if (v.kind === 'standard' && v.specialNote !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'specialNote is only allowed when kind is "special"',
+        path: ['specialNote'],
+      });
+    }
+  });
 
 export const verifyBookingSchema = z.object({
   uuidV7: z.string().min(1),
@@ -42,7 +71,7 @@ export const verifyBookingSchema = z.object({
  * that is validated and remapped by role (a player always gets `mine`).
  */
 export const listBookingsQuerySchema = z.object({
-  scope: z.enum(['mine', 'today', 'pending', 'upcoming', 'history']).default('mine'),
+  scope: z.enum(['mine', 'today', 'pending', 'upcoming', 'history', 'special']).default('mine'),
   stationId: z.string().uuid().optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
@@ -544,6 +573,12 @@ export const updateLoungeStatusSchema = z.object({
   message: z.string().max(200).optional(),
 });
 export type UpdateLoungeStatusInput = z.infer<typeof updateLoungeStatusSchema>;
+
+export const bookingSpecialActionBodySchema = z.object({
+  action: bookingSpecialActionSchema,
+  reason: z.string().max(300).optional(),
+});
+export type BookingSpecialActionBody = z.infer<typeof bookingSpecialActionBodySchema>;
 
 // ─── Checklists ─────────────────────────────────────────────────────────────
 

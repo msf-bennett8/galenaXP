@@ -117,9 +117,17 @@ export class BookingsService {
     scheduledStart: Date;
     scheduledEnd: Date;
     idempotencyKey?: string;
+    kind?: 'standard' | 'special';
+    specialNote?: string;
   }) {
     if (input.scheduledEnd <= input.scheduledStart) {
       throw new BadRequestException('End must be after start');
+    }
+
+    // Elapsed time is unbookable — reject a start in the past (server-side guard;
+    // the calendar also disables past slots client-side).
+    if (input.scheduledStart.getTime() < Date.now()) {
+      throw new BadRequestException('Cannot book a slot in the past');
     }
 
     // Idempotent retry: return the existing booking.
@@ -159,6 +167,10 @@ export class BookingsService {
     const autoConfirm = (tenant?.autoConfirmBookings ?? true) && !restricted;
     const status: BookingStatus = autoConfirm ? 'confirmed' : 'pending';
 
+    const kind = input.kind ?? 'standard';
+    const specialNote = kind === 'special' ? (input.specialNote ?? null) : null;
+    const specialStatus = kind === 'special' ? 'open' : 'none';
+
     const uuidV7 = generateBookingUuid();
     const hmacSignature = signBookingTicket(
       uuidV7,
@@ -175,6 +187,9 @@ export class BookingsService {
           scheduledStart: input.scheduledStart,
           scheduledEnd: input.scheduledEnd,
           status,
+          kind,
+          specialNote,
+          specialStatus,
           uuidV7,
           hmacSignature,
           idempotencyKey: input.idempotencyKey ?? null,
@@ -402,6 +417,10 @@ export class BookingsService {
       where.status = { in: ['pending', 'confirmed'] };
     } else if (scope === 'history') {
       where.status = { in: ['completed', 'no-show', 'cancelled', 'expired'] };
+    } else if (scope === 'special') {
+      where.kind = 'special';
+      where.specialStatus = { in: ['open', 'acknowledged'] };
+      where.status = { in: ['pending', 'confirmed', 'checked-in'] };
     }
 
     const [items, total] = await Promise.all([
@@ -744,5 +763,85 @@ export class BookingsService {
 
       return { shifted: updatedIds.length, bookings: updatedIds };
     });
+  }
+
+  // ─── Special booking review (staff) ─────────────────────────────────────
+
+  private static readonly SPECIAL_TRANSITIONS: Record<string, string[]> = {
+    open: ['acknowledged', 'declined', 'resolved'],
+    acknowledged: ['resolved', 'declined'],
+    resolved: [],
+    declined: [],
+    none: [],
+  };
+
+  /**
+   * Move a special booking's review state. Conditional update ensures only one
+   * concurrent caller wins; audit + event follow the same discipline as
+   * `transition()`. Only staff may act.
+   */
+  async updateSpecialStatus(
+    bookingId: string,
+    action: 'acknowledge' | 'resolve' | 'decline',
+    actor: BookingActor,
+    reason?: string,
+  ) {
+    if (!isStaff(actor.role)) {
+      throw new ForbiddenException('Only staff can review special bookings');
+    }
+
+    const nextStatus: Record<typeof action, string> = {
+      acknowledge: 'acknowledged',
+      resolve: 'resolved',
+      decline: 'declined',
+    } as const;
+
+    const target = nextStatus[action];
+
+    const booking = await prisma.booking.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: bookingId },
+    });
+    if (!booking) throw new NotFoundException('Booking not found');
+    if (booking.kind !== 'special') {
+      throw new BadRequestException('Booking is not a special booking');
+    }
+
+    const current = booking.specialStatus;
+    const allowed = BookingsService.SPECIAL_TRANSITIONS[current] ?? [];
+    if (!allowed.includes(target)) {
+      throw new ConflictException(`Cannot ${action} a special booking in status ${current}`);
+    }
+
+    const result = await prisma.booking.updateMany({
+      where: { tenantId: PILOT_TENANT_ID, id: bookingId, specialStatus: current },
+      data: { specialStatus: target },
+    });
+    if (result.count === 0) {
+      throw new ConflictException('Special booking state changed concurrently — retry');
+    }
+
+    await prisma.bookingAuditLog.create({
+      data: {
+        tenantId: PILOT_TENANT_ID,
+        bookingId,
+        action: `special_${action}`,
+        fromStatus: booking.status,
+        toStatus: booking.status,
+        actorId: actor.userId,
+        actorRole: actor.role,
+        reason: reason ?? null,
+      },
+    });
+
+    await this.bus.publish({
+      type: `booking.special_${action}`,
+      tenantId: PILOT_TENANT_ID,
+      payload: { bookingId, from: current, to: target, actorId: actor.userId },
+      occurredAt: new Date(),
+    });
+
+    const updated = await prisma.booking.findUnique({ where: { id: bookingId } });
+    if (!updated) throw new NotFoundException('Booking not found');
+    return updated;
   }
 }

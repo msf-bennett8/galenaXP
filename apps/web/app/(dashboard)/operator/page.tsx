@@ -190,6 +190,15 @@ export default function OperatorPage() {
   const [upcoming, setUpcoming] = useState<UpcomingTournament[]>([]);
   const [today, setToday] = useState<TodaySummary | null>(null);
   const [activeStations, setActiveStations] = useState<Record<string, ActiveSession | null>>({});
+  const [specialBookings, setSpecialBookings] = useState<Array<{
+    id: string;
+    stationId: string;
+    scheduledStart: string;
+    scheduledEnd: string;
+    specialNote: string | null;
+    specialStatus: string;
+    status: string;
+  }>>([]);
 
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
@@ -284,6 +293,28 @@ export default function OperatorPage() {
       const items = (rRes.data as unknown as { items?: ManagedPlayerRow[] }).items ?? [];
       setRecentUsers(items);
     }
+    // Special bookings (operator review queue) — best-effort, staff only.
+    try {
+      const sbRes = await client.GET('/api/v1/bookings', {
+        params: { query: { scope: 'special' } as never },
+      });
+      if (sbRes.data) {
+        const payload = sbRes.data as unknown as {
+          items?: Array<{
+            id: string;
+            stationId: string;
+            scheduledStart: string;
+            scheduledEnd: string;
+            specialNote: string | null;
+            specialStatus: string;
+            status: string;
+          }>;
+        };
+        setSpecialBookings(payload.items ?? []);
+      }
+    } catch {
+      /* non-fatal */
+    }
     if (meRes.error || nRes.error || hRes.error) setError('Some data failed to load.');
     else setError(null);
   }, [managedQuery]);
@@ -372,6 +403,27 @@ export default function OperatorPage() {
       if (res.error) { setError('Failed to update lounge status.'); return; }
       setLounge(res.data as unknown as LoungeStatus);
     } finally { setBusyLounge(false); }
+  }
+
+  async function specialAction(
+    bookingId: string,
+    action: 'acknowledge' | 'resolve' | 'decline',
+  ) {
+    setError(null);
+    try {
+      const client = createApiClient();
+      const { error: err } = await client.POST('/api/v1/bookings/{id}/special/{action}', {
+        params: { path: { id: bookingId, action } },
+        body: { action },
+      });
+      if (err) {
+        setError('Special booking action failed — it may already be in a newer state.');
+        return;
+      }
+      await load();
+    } catch {
+      setError('Special booking action failed.');
+    }
   }
 
   async function createTeam(e: React.FormEvent) {
@@ -704,10 +756,62 @@ export default function OperatorPage() {
                       </li>
                     );
                   })}
-                </ul>
-              </div>
-            </div>
-          </Panel>
+                </ul>            </div>
+          </div>
+        </Panel>
+
+        {/* Special bookings — operator review queue */}
+        <Panel
+          eyebrow="Special bookings"
+          title="Review special requests"
+          description="Player-raised special bookings with a note. Acknowledge, resolve, or decline — each action is audited."
+        >
+          {specialBookings.length === 0 ? (
+            <p className="text-fluid-sm italic text-muted-foreground">No open special bookings.</p>
+          ) : (
+            <ul className="space-y-3">
+              {specialBookings.map((sb) => (
+                <li
+                  key={sb.id}
+                  className="rounded-xl border border-border/60 bg-background/50 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={sb.specialStatus === 'acknowledged' ? 'warning' : 'default'}>
+                          {sb.specialStatus}
+                        </Badge>
+                        <Badge variant={sb.status === 'pending' ? 'warning' : 'success'}>{sb.status}</Badge>
+                        <span className="text-fluid-sm font-semibold text-foreground">
+                          {STATION_IDS.find((s) => s.id === sb.stationId)?.name ?? sb.stationId.slice(0, 8)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-fluid-xs text-muted-foreground">
+                        {new Date(sb.scheduledStart).toLocaleString()} — {new Date(sb.scheduledEnd).toLocaleTimeString()}
+                      </p>
+                      {sb.specialNote && (
+                        <p className="mt-2 text-fluid-sm leading-relaxed text-foreground">{sb.specialNote}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {sb.specialStatus === 'open' && (
+                        <Button variant="secondary" size="sm" onClick={() => void specialAction(sb.id, 'acknowledge')}>
+                          Acknowledge
+                        </Button>
+                      )}
+                      <Button variant="primary" size="sm" onClick={() => void specialAction(sb.id, 'resolve')}>
+                        Resolve
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => void specialAction(sb.id, 'decline')}>
+                        Decline
+                      </Button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
 
           <Panel title="Role-Scoped Notes" eyebrow="Notes" className="flex flex-col">
             {canWriteNotes && (

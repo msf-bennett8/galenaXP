@@ -21,6 +21,8 @@ import {
   stationAvailabilityQuerySchema,
   shiftBookingSchema,
   shiftUpcomingSchema,
+  bookingSpecialActionSchema,
+  bookingSpecialActionBodySchema,
 } from '@galena-xp/shared';
 import { BookingsService } from './bookings.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
@@ -56,7 +58,17 @@ export class BookingsController {
     if (user.role === 'player' && input.playerId !== user.userId) {
       throw new ForbiddenException('Players may only book for themselves');
     }
-    return this.bookings.create(input) as unknown as Promise<BookingResponse>;
+    // Players may raise a special booking for themselves (reviewed by staff);
+    // staff may raise one on behalf of any player.
+    return this.bookings.create({
+      playerId: input.playerId,
+      stationId: input.stationId,
+      scheduledStart: input.scheduledStart,
+      scheduledEnd: input.scheduledEnd,
+      idempotencyKey: input.idempotencyKey,
+      kind: input.kind,
+      specialNote: input.specialNote,
+    }) as unknown as Promise<BookingResponse>;
   }
 
   @Get()
@@ -160,5 +172,24 @@ export class BookingsController {
   @ApiResponse({ status: 201, type: BookingResponse })
   markNoShow(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<BookingResponse> {
     return this.bookings.markNoShow(id, user) as unknown as Promise<BookingResponse>;
+  }
+
+  @Post(':id/special/:action')
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiResponse({ status: 201, type: BookingResponse })
+  specialAction(
+    @Param('id') id: string,
+    @Param('action') action: string,
+    @Body() body: unknown,
+    @CurrentUser() user: AuthUser,
+  ): Promise<BookingResponse> {
+    const parsedAction = bookingSpecialActionSchema.parse(action);
+    const parsedBody = bookingSpecialActionBodySchema.parse({ ...(body ?? {}), action: parsedAction });
+    return this.bookings.updateSpecialStatus(
+      id,
+      parsedBody.action,
+      user,
+      parsedBody.reason,
+    ) as unknown as Promise<BookingResponse>;
   }
 }

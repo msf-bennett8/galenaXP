@@ -1,6 +1,8 @@
 export type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
 
 export type PaymentMethod = 'mpesa' | 'cash' | 'split';
+export type BookingKind = 'standard' | 'special';
+export type SpecialStatus = 'none' | 'open' | 'acknowledged' | 'resolved' | 'declined';
 export type SessionStatus = 'booked' | 'active' | 'completed' | 'no-show';
 export type BookingStatus =
   | 'pending'

@@ -226,6 +226,9 @@ model Booking {
   scheduledStart DateTime
   scheduledEnd   DateTime
   status         String    @default("confirmed")
+  kind           String    @default("standard")
+  specialNote    String?
+  specialStatus  String    @default("none")
   uuidV7         String    @unique
   hmacSignature  String
   idempotencyKey String?   @unique
@@ -242,6 +245,7 @@ model Booking {
   @@index([tenantId, scheduledStart])
   @@index([tenantId, status])
   @@index([tenantId, playerId])
+  @@index([tenantId, kind, specialStatus])
   @@map("bookings")
 }
 

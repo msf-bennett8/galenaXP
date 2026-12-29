@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { HubConversationPublic, HubMessagePublic } from '@galena-xp/shared';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { useFullscreen } from '@/providers/FullscreenProvider';
@@ -58,6 +58,39 @@ export function MessagesPageClient() {
     setSeenDeepLink(deepLink);
     if (deepLink) setFocusedId(deepLink);
   }
+
+  // Deep-link: /messages?with=<userId> opens (or creates) a DIRECT conversation
+  // with that user, focuses it, then cleans the query string.
+  const router = useRouter();
+  const withUserId = searchParams.get('with');
+  const [seenWith, setSeenWith] = useState<string | null>(null);
+  useEffect(() => {
+    if (!withUserId || !currentUserId || withUserId === seenWith) return;
+    if (withUserId === currentUserId) return; // can't DM yourself
+    setSeenWith(withUserId);
+    let cancelled = false;
+    (async () => {
+      try {
+        const conv = await hubMessagesApi.createConversation({
+          kind: 'DIRECT',
+          memberIds: [withUserId],
+        });
+        if (cancelled) return;
+        await loadConversations();
+        setFocusedId(conv.id);
+        if (typeof window !== 'undefined' && !window.matchMedia('(min-width: 768px)').matches) {
+          setMobileThreadOpen(true);
+        }
+        router.replace('/messages', { scroll: false });
+      } catch {
+        /* best-effort — if create fails the user still lands on Messages */
+        router.replace('/messages', { scroll: false });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [withUserId, currentUserId, seenWith, loadConversations, router]);
 
   useEffect(() => {
     if (!focusedId) return;
