@@ -4,7 +4,15 @@ import { z } from 'zod';
 export const tenantIdSchema = z.string().min(1).default('galena-xp-pilot');
 export const paymentMethodSchema = z.enum(['mpesa', 'cash', 'split']);
 export const sessionStatusSchema = z.enum(['booked', 'active', 'completed', 'no-show']);
-export const bookingStatusSchema = z.enum(['confirmed', 'checked-in', 'no-show', 'cancelled', 'completed']);
+export const bookingStatusSchema = z.enum([
+  'pending',
+  'confirmed',
+  'checked-in',
+  'completed',
+  'no-show',
+  'cancelled',
+  'expired',
+]);
 
 /**
  * Player PIN length — single source of truth.
@@ -20,12 +28,45 @@ export const createBookingSchema = z.object({
   stationId: z.string().uuid(),
   scheduledStart: z.coerce.date(),
   scheduledEnd: z.coerce.date(),
+  /** Optional client-generated idempotency key — prevents duplicate creates on retry. */
+  idempotencyKey: z.string().uuid().optional(),
 });
 
 export const verifyBookingSchema = z.object({
   uuidV7: z.string().min(1),
   hmacSignature: z.string().min(1),
 });
+
+/**
+ * Role-scoped booking listing. The server enforces scope; `scope` is a hint
+ * that is validated and remapped by role (a player always gets `mine`).
+ */
+export const listBookingsQuerySchema = z.object({
+  scope: z.enum(['mine', 'today', 'pending', 'upcoming', 'history']).default('mine'),
+  stationId: z.string().uuid().optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  take: z.coerce.number().int().min(1).max(200).default(50),
+  skip: z.coerce.number().int().min(0).default(0),
+});
+export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>;
+
+export const approveBookingSchema = z.object({
+  reason: z.string().max(300).optional(),
+});
+export type ApproveBookingInput = z.infer<typeof approveBookingSchema>;
+
+export const cancelBookingSchema = z.object({
+  reason: z.string().max(300).optional(),
+});
+export type CancelBookingInput = z.infer<typeof cancelBookingSchema>;
+
+/** Optional uuid+sig on check-in: when supplied, HMAC is re-verified before the transition. */
+export const checkInBookingSchema = z.object({
+  uuidV7: z.string().min(1).optional(),
+  hmacSignature: z.string().min(1).optional(),
+});
+export type CheckInBookingInput = z.infer<typeof checkInBookingSchema>;
 
 export const recordPaymentSchema = z.object({
   sessionId: z.string().uuid(),
@@ -487,6 +528,7 @@ export type SubmitChecklistInput = z.infer<typeof submitChecklistSchema>;
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type VerifyBookingInput = z.infer<typeof verifyBookingSchema>;
+export type BookingStatusValue = z.infer<typeof bookingStatusSchema>;
 export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>;
 export type ShiftReconciliationInput = z.infer<typeof shiftReconciliationSchema>;
 export type CreateNoteInput = z.infer<typeof createNoteSchema>;

@@ -5,11 +5,25 @@ export class CreateBookingBody {
   @ApiProperty({ format: 'uuid' }) stationId!: string;
   @ApiProperty({ format: 'date-time' }) scheduledStart!: string;
   @ApiProperty({ format: 'date-time' }) scheduledEnd!: string;
+  @ApiProperty({ required: false, format: 'uuid' }) idempotencyKey?: string;
 }
 
 export class VerifyBookingBody {
   @ApiProperty({ example: '01a23bb7-cf4d-75e9-ad9b-880df965104f' }) uuidV7!: string;
   @ApiProperty({ example: '1c77f0d7ca41bfecf01e71bb85a05266e6f03c1c946122e1a1929aa9bd5a047a' }) hmacSignature!: string;
+}
+
+export class CheckInBookingBody {
+  @ApiProperty({ required: false }) uuidV7?: string;
+  @ApiProperty({ required: false }) hmacSignature?: string;
+}
+
+export class ApproveBookingBody {
+  @ApiProperty({ required: false }) reason?: string;
+}
+
+export class CancelBookingBody {
+  @ApiProperty({ required: false }) reason?: string;
 }
 
 export class VerifiedBookingResponse {
@@ -34,4 +48,25 @@ export class BookingResponse {
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) checkedInAt!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+
+export class BookingAuditResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() action!: string;
+  @ApiProperty({ nullable: true, type: String }) fromStatus!: string | null;
+  @ApiProperty() toStatus!: string;
+  @ApiProperty({ nullable: true, type: String }) actorId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) actorRole!: string | null;
+  @ApiProperty({ nullable: true, type: String }) reason!: string | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+}
+
+export class BookingDetailResponse extends BookingResponse {
+  @ApiProperty({ type: [BookingAuditResponse] }) auditLogs!: BookingAuditResponse[];
+}
+
+export class BookingListResponse {
+  @ApiProperty({ type: [BookingResponse] }) items!: BookingResponse[];
+  @ApiProperty() total!: number;
+  @ApiProperty() scope!: string;
 }

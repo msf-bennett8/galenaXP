@@ -50,13 +50,14 @@ enum HubMessageKind {
 }
 
 model Tenant {
-  id        String   @id @default(uuid())
-  slug      String   @unique
-  name      String
-  plan      String   @default("pilot")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  deletedAt DateTime?
+  id                  String   @id @default(uuid())
+  slug                String   @unique
+  name                String
+  plan                String   @default("pilot")
+  autoConfirmBookings Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  deletedAt           DateTime?
 
   players        Player[]
   stations       Station[]
@@ -97,6 +98,7 @@ model Tenant {
   contactMessages ContactMessage[]
   ideas          Idea[]
   follows          Follow[]
+  bookingAuditLogs BookingAuditLog[]
 
   @@map("tenants")
 }
@@ -226,6 +228,7 @@ model Booking {
   status         String    @default("confirmed")
   uuidV7         String    @unique
   hmacSignature  String
+  idempotencyKey String?   @unique
   checkedInAt    DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -234,11 +237,32 @@ model Booking {
   player  Player  @relation(fields: [playerId], references: [id])
   station Station @relation(fields: [stationId], references: [id])
   session Session?
+  auditLogs BookingAuditLog[]
 
   @@index([tenantId, scheduledStart])
   @@index([tenantId, status])
   @@index([tenantId, playerId])
   @@map("bookings")
+}
+
+model BookingAuditLog {
+  id         String   @id @default(uuid())
+  tenantId   String   @default("galena-xp-pilot")
+  bookingId  String
+  action     String
+  fromStatus String?
+  toStatus   String
+  actorId    String?
+  actorRole  String?
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@index([tenantId, bookingId, createdAt])
+  @@index([tenantId, action])
+  @@map("booking_audit_logs")
 }
 
 model Session {

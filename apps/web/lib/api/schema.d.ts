@@ -459,9 +459,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["BookingsController_list"];
         put?: never;
         post: operations["BookingsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BookingsController_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -484,6 +500,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bookings/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BookingsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BookingsController_checkIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BookingsController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bookings/{id}/no-show": {
         parameters: {
             query?: never;
@@ -494,6 +558,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["BookingsController_markNoShow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/internal/expire-bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BookingsCronController_expire"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2312,6 +2392,8 @@ export interface components {
             scheduledStart: string;
             /** Format: date-time */
             scheduledEnd: string;
+            /** Format: uuid */
+            idempotencyKey?: string;
         };
         BookingResponse: {
             id: string;
@@ -2332,6 +2414,42 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        BookingListResponse: {
+            items: components["schemas"]["BookingResponse"][];
+            total: number;
+            scope: string;
+        };
+        BookingAuditResponse: {
+            id: string;
+            action: string;
+            fromStatus: string | null;
+            toStatus: string;
+            actorId: string | null;
+            actorRole: string | null;
+            reason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BookingDetailResponse: {
+            id: string;
+            tenantId: string;
+            playerId: string;
+            stationId: string;
+            /** Format: date-time */
+            scheduledStart: string;
+            /** Format: date-time */
+            scheduledEnd: string;
+            status: string;
+            uuidV7: string;
+            hmacSignature: string;
+            /** Format: date-time */
+            checkedInAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            auditLogs: components["schemas"]["BookingAuditResponse"][];
+        };
         VerifyBookingBody: {
             /** @example 01a23bb7-cf4d-75e9-ad9b-880df965104f */
             uuidV7: string;
@@ -2347,6 +2465,16 @@ export interface components {
             status: string;
             /** Format: date-time */
             ticketIssuedAt: string;
+        };
+        ApproveBookingBody: {
+            reason?: string;
+        };
+        CheckInBookingBody: {
+            uuidV7?: string;
+            hmacSignature?: string;
+        };
+        CancelBookingBody: {
+            reason?: string;
         };
         StartSessionBody: {
             /**
@@ -3999,6 +4127,25 @@ export interface operations {
             };
         };
     };
+    BookingsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingListResponse"];
+                };
+            };
+        };
+    };
     BookingsController_create: {
         parameters: {
             query?: never;
@@ -4018,6 +4165,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+        };
+    };
+    BookingsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDetailResponse"];
                 };
             };
         };
@@ -4045,6 +4213,81 @@ export interface operations {
             };
         };
     };
+    BookingsController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveBookingBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+        };
+    };
+    BookingsController_checkIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckInBookingBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+        };
+    };
+    BookingsController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelBookingBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+        };
+    };
     BookingsController_markNoShow: {
         parameters: {
             query?: never;
@@ -4063,6 +4306,25 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BookingResponse"];
                 };
+            };
+        };
+    };
+    BookingsCronController_expire: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-cron-secret": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

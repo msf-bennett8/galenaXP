@@ -1687,6 +1687,27 @@ model Booking {
   @@index([tenantId, playerId])
   @@map("bookings")
 }
+
+model BookingAuditLog {
+  id         String   @id @default(uuid())
+  tenantId   String   @default("galena-xp-pilot")
+  bookingId  String
+  action     String
+  fromStatus String?
+  toStatus   String
+  actorId    String?
+  actorRole  String?
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@index([tenantId, bookingId, createdAt])
+  @@index([tenantId, action])
+  @@map("booking_audit_logs")
+}
+
 model Session {
   id            String    @id @default(uuid())
   tenantId      String    @default("galena-xp-pilot")

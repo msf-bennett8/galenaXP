@@ -2,9 +2,36 @@ export type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
 
 export type PaymentMethod = 'mpesa' | 'cash' | 'split';
 export type SessionStatus = 'booked' | 'active' | 'completed' | 'no-show';
-export type BookingStatus = 'confirmed' | 'checked-in' | 'no-show' | 'cancelled' | 'completed';
+export type BookingStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'checked-in'
+  | 'completed'
+  | 'no-show'
+  | 'cancelled'
+  | 'expired';
 export type IssueStatus = 'reported' | 'acknowledged' | 'fixed' | 'verified';
 export type NoteScope = 'superadmin-private' | 'superadmin-public' | 'admin-private' | 'admin-public';
+
+/**
+ * Booking state machine — single source of truth for legal transitions.
+ * Any transition not listed here is rejected by BookingsService.
+ * Terminal states have empty arrays.
+ */
+export const BOOKING_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
+  pending: ['confirmed', 'cancelled', 'expired'],
+  confirmed: ['checked-in', 'no-show', 'cancelled', 'expired'],
+  'checked-in': ['completed', 'no-show'],
+  completed: [],
+  'no-show': [],
+  cancelled: [],
+  expired: [],
+};
+
+export type BookingTransition = {
+  from: BookingStatus;
+  to: BookingStatus;
+};
 
 export interface AuthUser {
   userId: string;

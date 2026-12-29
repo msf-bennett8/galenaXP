@@ -120,7 +120,7 @@ export default function LedgerPage() {
     const client = createApiClient();
     const amountCents = action === 'match' ? 4000 : 20000;
     const bookingRes = await client.POST('/api/v1/bookings', {
-      body: { playerId: PILOT_PLAYER_ID, stationId, scheduledStart: new Date().toISOString(), scheduledEnd: new Date(Date.now() + (action === 'match' ? 12 : 60) * 60000).toISOString() },
+      body: { playerId: PILOT_PLAYER_ID, stationId, scheduledStart: new Date().toISOString(), scheduledEnd: new Date(Date.now() + (action === 'match' ? 12 : 60) * 60000).toISOString(), idempotencyKey: crypto.randomUUID() },
     });
     if (bookingRes.error || !bookingRes.data) { setError('Failed to create booking'); return; }
     const sessionRes = await client.POST('/api/v1/sessions/start', { body: { bookingId: bookingRes.data.id } });

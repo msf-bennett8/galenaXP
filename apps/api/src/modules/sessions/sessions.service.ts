@@ -1,12 +1,16 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Inject } from '@nestjs/common';
 import { prisma } from '@galena-xp/database';
 import type { EventBusPort } from '../../shared/ports/event-bus.port';
+import { BookingsService } from '../bookings/bookings.service';
 
 const PILOT_TENANT_ID = 'galena-xp-pilot';
 
 @Injectable()
 export class SessionsService {
-  constructor(@Inject('EventBusPort') private readonly bus: EventBusPort) {}
+  constructor(
+    @Inject('EventBusPort') private readonly bus: EventBusPort,
+    private readonly bookings: BookingsService,
+  ) {}
 
   async start(input: { bookingId: string; attendantId: string; idempotencyKey?: string }) {
     // Idempotency check: if this key already produced a session, return it
@@ -16,7 +20,11 @@ export class SessionsService {
     }
 
     const booking = await prisma.booking.findFirst({
-      where: { tenantId: PILOT_TENANT_ID, id: input.bookingId, status: 'confirmed' },
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        id: input.bookingId,
+        status: { in: ['confirmed', 'checked-in'] },
+      },
     });
     if (!booking) throw new NotFoundException('Booking not found or not confirmed');
 
@@ -24,6 +32,14 @@ export class SessionsService {
       where: { tenantId: PILOT_TENANT_ID, bookingId: input.bookingId },
     });
     if (existingForBooking) throw new ConflictException('Session already exists for this booking');
+
+    if (booking.status === 'confirmed') {
+      await this.bookings.checkIn(booking.id, {
+        userId: input.attendantId,
+        tenantId: PILOT_TENANT_ID,
+        role: 'attendant',
+      });
+    }
 
     const session = await prisma.session.create({
       data: {
@@ -37,8 +53,6 @@ export class SessionsService {
         idempotencyKey: input.idempotencyKey ?? null,
       },
     });
-
-    await prisma.booking.update({ where: { id: booking.id }, data: { status: 'checked-in', checkedInAt: new Date() } });
 
     await this.bus.publish({
       type: 'session.started',
@@ -71,10 +85,9 @@ export class SessionsService {
       data: { endTime: new Date(), status: 'completed', idempotencyKey: input.idempotencyKey ?? session.idempotencyKey },
     });
 
-    await prisma.booking.updateMany({
-      where: { id: session.bookingId ?? undefined },
-      data: { status: 'completed' },
-    });
+    if (session.bookingId) {
+      await this.bookings.completeForSession(session.bookingId);
+    }
 
     await this.bus.publish({
       type: 'session.ended',

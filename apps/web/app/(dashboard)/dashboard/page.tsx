@@ -500,6 +500,8 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
               { href: '/book', icon: CalendarDays, title: 'Book a session', body: 'Reserve a station and time slot.' },
+              { href: '/bookings?tab=mine', icon: CalendarDays, title: 'My bookings', body: 'See your bookings and their status.' },
+              { href: '/bookings?tab=mine', icon: CalendarDays, title: 'My bookings', body: 'See your bookings and their status.' },
               { href: '/tournaments', icon: Trophy, title: 'Tournaments', body: 'Register and follow results.' },
               { href: '/teams', icon: Users, title: 'Teams', body: 'Create or join a team for tournaments.' },
               { href: '/wallet', icon: Wallet, title: 'Wallet & Payments', body: 'Your payments and loyalty progress.' },

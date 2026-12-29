@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarDays,
@@ -8,6 +8,11 @@ import {
   ShieldCheck,
   ArrowRight,
   Info,
+  RefreshCw,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  PlayCircle,
 } from 'lucide-react';
 import { Button, Input, Badge } from '@galena-xp/ui';
 import { PageShell } from '@/components/marketing/PageShell';
@@ -18,6 +23,7 @@ import { JsonLd } from '@/components/marketing/JsonLd';
 import { createApiClient } from '@/lib/api/client';
 import { useDraft } from '@/lib/hooks/useDraft';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
+import { stationName, statusVariant } from '@/lib/bookings-helpers';
 
 interface VerifiedBooking {
   bookingId: string;
@@ -27,22 +33,52 @@ interface VerifiedBooking {
   status: string;
   ticketIssuedAt: string;
 }
+
+interface BookingRow {
+  id: string;
+  playerId: string;
+  stationId: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  status: string;
+  uuidV7: string;
+  hmacSignature: string;
+  checkedInAt: string | null;
+  createdAt: string;
+}
+
+interface BookingListPayload {
+  items: BookingRow[];
+  total: number;
+  scope: string;
+}
+
 type Role = 'player' | 'attendant' | 'admin' | 'superadmin';
 const STAFF: Role[] = ['attendant', 'admin', 'superadmin'];
+const STAFF_TABS = [
+  { scope: 'pending', label: 'Needs approval' },
+  { scope: 'today', label: 'Today' },
+  { scope: 'upcoming', label: 'Upcoming' },
+  { scope: 'history', label: 'History' },
+] as const;
+type StaffScope = (typeof STAFF_TABS)[number]['scope'];
+
 const INITIAL_DRAFT = { uuidV7: '', signature: '' };
 
 const LEFT_NAV = [
   { id: 'how', label: 'How booking works' },
   { id: 'pricing', label: 'Pricing at a glance' },
+  { id: 'mine', label: 'My bookings' },
   { id: 'verify', label: 'Verify a booking' },
   { id: 'policies', label: 'Policies' },
 ];
 
 export default function BookingsPage() {
-  const { user } = useCurrentUser();
+  const { user, status } = useCurrentUser();
+  const userLoading = status === 'loading';
   const { state, update, clear, loaded } = useDraft('booking-verify', INITIAL_DRAFT);
 
-  // Prefill from ?uuid=&sig= (set by the /scan QR scanner).
+  // Prefill from ?uuid=&sig= (set by the /scan QR scanner) and ?tab= (dashboard card).
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
@@ -50,12 +86,23 @@ export default function BookingsPage() {
     const sig = params.get('sig');
     if (uuid) update({ uuidV7: uuid });
     if (sig) update({ signature: sig });
+    const tab = params.get('tab');
+    if (tab === 'mine' || tab === 'pending' || tab === 'today' || tab === 'upcoming' || tab === 'history') {
+      setTab(tab);
+    }
   }, [update]);
+
   const [role, setRole] = useState<Role | null>(null);
+  const [tab, setTab] = useState<string>('mine');
   const [verified, setVerified] = useState<VerifiedBooking | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmingPayment, setConfirmingPayment] = useState(false);
+
+  const [bookings, setBookings] = useState<BookingRow[]>([]);
+  const [listLoading, setListLoading] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [rowBusy, setRowBusy] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -76,6 +123,39 @@ export default function BookingsPage() {
   const isSignedIn = !!user;
   const isStaff = role ? STAFF.includes(role) : false;
   const page = operationsPage('bookings');
+
+  const effectiveScope = useMemo(() => {
+    if (!isStaff) return 'mine';
+    if (tab === 'mine') return 'today';
+    return tab;
+  }, [isStaff, tab]);
+
+  const loadList = useCallback(async () => {
+    if (!user) return;
+    setListLoading(true);
+    setListError(null);
+    try {
+      const client = createApiClient();
+      const query: { scope: string } = { scope: effectiveScope };
+      const res = await client.GET('/api/v1/bookings', {
+        params: { query: query as never },
+      });
+      if (res.data) {
+        setBookings((res.data as unknown as BookingListPayload).items ?? []);
+      } else {
+        setBookings([]);
+      }
+    } catch {
+      setListError('Could not load bookings.');
+    } finally {
+      setListLoading(false);
+    }
+  }, [user, effectiveScope]);
+
+  useEffect(() => {
+    if (!user) return;
+    queueMicrotask(() => void loadList());
+  }, [user, loadList]);
 
   async function verify() {
     setError(null);
@@ -109,8 +189,9 @@ export default function BookingsPage() {
         setError('Failed to start session.');
         return;
       }
+      const sessionId = (sessionData as { id: string }).id;
       const { error: payErr } = await client.POST('/api/v1/payments/cash', {
-        body: { sessionId: sessionData.id, amountCents: 4000, idempotencyKey: crypto.randomUUID() },
+        body: { sessionId, amountCents: 4000, idempotencyKey: crypto.randomUUID() },
       });
       if (payErr) {
         setError('Session started, but payment marking failed.');
@@ -119,8 +200,72 @@ export default function BookingsPage() {
       await clear();
       setVerified(null);
       setConfirmingPayment(false);
+      void loadList();
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function rowAction(id: string, action: 'approve' | 'check-in' | 'cancel' | 'no-show' | 'start') {
+    setRowBusy(`${id}:${action}`);
+    setListError(null);
+    try {
+      const client = createApiClient();
+      if (action === 'start') {
+        const { data: sessionData, error: err } = await client.POST('/api/v1/sessions/start', {
+          body: { bookingId: id },
+        });
+        if (err || !sessionData) {
+          setListError('Failed to start session.');
+          return;
+        }
+        const sessionId = (sessionData as { id: string }).id;
+        const { error: payErr } = await client.POST('/api/v1/payments/cash', {
+          body: { sessionId, amountCents: 4000, idempotencyKey: crypto.randomUUID() },
+        });
+        if (payErr) {
+          setListError('Session started, but payment marking failed.');
+          return;
+        }
+      } else if (action === 'approve') {
+        const res = await client.POST('/api/v1/bookings/{id}/approve', {
+          params: { path: { id } },
+          body: {},
+        });
+        if (res.error) {
+          setListError('Action failed — the booking may already be in a newer state.');
+          return;
+        }
+      } else if (action === 'check-in') {
+        const res = await client.POST('/api/v1/bookings/{id}/check-in', {
+          params: { path: { id } },
+          body: {},
+        });
+        if (res.error) {
+          setListError('Action failed — the booking may already be in a newer state.');
+          return;
+        }
+      } else if (action === 'cancel') {
+        const res = await client.POST('/api/v1/bookings/{id}/cancel', {
+          params: { path: { id } },
+          body: {},
+        });
+        if (res.error) {
+          setListError('Action failed — the booking may already be in a newer state.');
+          return;
+        }
+      } else if (action === 'no-show') {
+        const res = await client.POST('/api/v1/bookings/{id}/no-show', {
+          params: { path: { id } },
+        });
+        if (res.error) {
+          setListError('Action failed — the booking may already be in a newer state.');
+          return;
+        }
+      }
+      await loadList();
+    } finally {
+      setRowBusy(null);
     }
   }
 
@@ -161,7 +306,7 @@ export default function BookingsPage() {
         actions={
           isSignedIn ? (
             <Link
-              href="/book"
+              href="/organize-match"
               className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-5 text-fluid-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Book a session
@@ -213,9 +358,140 @@ export default function BookingsPage() {
         relatedHeading="More from Operations"
         ctaTitle={isSignedIn ? 'Ready to play?' : 'Create an account to book'}
         ctaBody="Bookings are made in-app. Walk-ins are accommodated at staff discretion."
-        ctaHref={isSignedIn ? '/book' : '/accounts'}
+        ctaHref={isSignedIn ? '/organize-match' : '/accounts'}
         ctaLabel={isSignedIn ? 'Book a session' : 'Create an account'}
       >
+        {/* My bookings / staff tabs */}
+        {isSignedIn && (
+          <SectionCard
+            id="mine"
+            eyebrow={isStaff ? 'Staff queue' : 'My bookings'}
+            title={isStaff ? 'Manage bookings' : 'Your bookings'}
+            icon={<CalendarDays className="h-5 w-5" aria-hidden />}
+          >
+            {isStaff && (
+              <div className="mb-4 flex flex-wrap gap-2">
+                {STAFF_TABS.map((t) => (
+                  <button
+                    key={t.scope}
+                    type="button"
+                    onClick={() => setTab(t.scope as StaffScope)}
+                    className={[
+                      'min-h-[44px] rounded-md border px-4 text-fluid-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      tab === t.scope
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border text-foreground hover:bg-secondary',
+                    ].join(' ')}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => void loadList()}
+                  className="ms-auto inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-4 text-fluid-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden /> Refresh
+                </button>
+              </div>
+            )}
+
+            {listError && (
+              <div role="alert" className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-fluid-sm text-destructive">
+                {listError}
+              </div>
+            )}
+
+            {listLoading ? (
+              <p className="text-fluid-sm text-muted-foreground">Loading bookings…</p>
+            ) : bookings.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-6 text-fluid-sm italic text-muted-foreground">
+                No bookings in this view.
+              </p>
+            ) : (
+              <ul className="space-y-3">
+                {bookings.map((b) => (
+                  <li
+                    key={b.id}
+                    className="rounded-xl border border-border/60 bg-background/50 p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant={statusVariant(b.status)}>{b.status}</Badge>
+                          <span className="text-fluid-sm font-semibold text-foreground">
+                            {stationName(b.stationId)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-fluid-xs text-muted-foreground">
+                          {new Date(b.scheduledStart).toLocaleString()} —{' '}
+                          {new Date(b.scheduledEnd).toLocaleTimeString()}
+                        </p>
+                        <p className="mt-0.5 font-mono text-fluid-xs text-muted-foreground">
+                          {b.uuidV7.slice(0, 13)}…
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isStaff && b.status === 'pending' && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => void rowAction(b.id, 'approve')}
+                            loading={rowBusy === `${b.id}:approve`}
+                          >
+                            <CheckCircle2 className="h-4 w-4" aria-hidden /> Approve
+                          </Button>
+                        )}
+                        {isStaff && b.status === 'confirmed' && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => void rowAction(b.id, 'check-in')}
+                            loading={rowBusy === `${b.id}:check-in`}
+                          >
+                            <CheckCircle2 className="h-4 w-4" aria-hidden /> Check in
+                          </Button>
+                        )}
+                        {isStaff && (b.status === 'confirmed' || b.status === 'checked-in') && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => void rowAction(b.id, 'start')}
+                            loading={rowBusy === `${b.id}:start`}
+                          >
+                            <PlayCircle className="h-4 w-4" aria-hidden /> Start session
+                          </Button>
+                        )}
+                        {isStaff && (b.status === 'pending' || b.status === 'confirmed') && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void rowAction(b.id, 'no-show')}
+                            loading={rowBusy === `${b.id}:no-show`}
+                          >
+                            <XCircle className="h-4 w-4" aria-hidden /> No-show
+                          </Button>
+                        )}
+                        {(isStaff || b.playerId === user?.id) &&
+                          (b.status === 'pending' || b.status === 'confirmed') && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void rowAction(b.id, 'cancel')}
+                              loading={rowBusy === `${b.id}:cancel`}
+                            >
+                              Cancel
+                            </Button>
+                          )}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+        )}
+
         {/* How booking works */}
         <SectionCard
           id="how"
@@ -362,7 +638,7 @@ export default function BookingsPage() {
                 <div className="rounded-xl border border-border/60 bg-background/50 p-5">
                   <div className="flex items-center justify-between">
                     <h3 className="text-fluid-base font-semibold text-foreground">Ticket verified</h3>
-                    <Badge variant="success">{verified.status}</Badge>
+                    <Badge variant={statusVariant(verified.status)}>{verified.status}</Badge>
                   </div>
                   <dl className="mt-3 grid grid-cols-1 gap-3 text-fluid-sm sm:grid-cols-2">
                     <div>

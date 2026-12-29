@@ -42,6 +42,8 @@ export const envSchema = z.object({
   SUPERADMIN_EMAIL: optionalString,
   SUPERADMIN_PASSWORD: optionalString,
 
+  CRON_SECRET: optionalString,
+
   ADMIN_EMAIL: optionalString,
   ADMIN_PASSWORD: optionalString,
 

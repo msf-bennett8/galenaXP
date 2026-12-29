@@ -162,6 +162,7 @@ export default function OrganizeMatchPage() {
           stationId,
           scheduledStart: start.toISOString(),
           scheduledEnd: end.toISOString(),
+          idempotencyKey: crypto.randomUUID(),
         },
       });
       if (res.error || !res.data) {
