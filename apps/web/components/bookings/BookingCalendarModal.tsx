@@ -314,15 +314,24 @@ export function BookingCalendarModal({
               aria-pressed={mode === 'custom'}
               aria-label={mode === 'custom' ? 'Switch to slot calendar' : 'Switch to custom time'}
               className={[
-                'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 text-fluid-xs font-medium transition-colors',
+                'inline-flex min-h-[40px] items-center gap-1.5 rounded-md border px-3 text-fluid-xs font-medium transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 mode === 'custom'
                   ? 'border-primary bg-primary/15 text-primary'
                   : 'border-border text-muted-foreground hover:bg-secondary hover:text-foreground',
               ].join(' ')}
             >
-              <Clock className="h-4 w-4" aria-hidden />
-              Custom
+              {mode === 'custom' ? (
+                <>
+                  <CalendarDays className="h-4 w-4" aria-hidden />
+                  Calendar
+                </>
+              ) : (
+                <>
+                  <Clock className="h-4 w-4" aria-hidden />
+                  Custom
+                </>
+              )}
             </button>
             <button
               type="button"
