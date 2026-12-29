@@ -468,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bookings/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BookingsController_availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bookings/{id}": {
         parameters: {
             query?: never;
@@ -478,6 +494,38 @@ export interface paths {
         get: operations["BookingsController_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/shift-upcoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BookingsController_shiftUpcoming"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{id}/shift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BookingsController_shift"];
         delete?: never;
         options?: never;
         head?: never;
@@ -590,6 +638,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SessionsController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/start-walkin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SessionsController_startWalkIn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2419,6 +2483,24 @@ export interface components {
             total: number;
             scope: string;
         };
+        AvailabilityBlockResponse: {
+            id: string;
+            /** @enum {string} */
+            kind: "session" | "buffer" | "booking";
+            stationId: string;
+            bookingId: string | null;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            status: string;
+            playerId: string | null;
+        };
+        AvailabilityResponse: {
+            stationId: string;
+            stationName: string;
+            blocks: components["schemas"]["AvailabilityBlockResponse"][];
+        };
         BookingAuditResponse: {
             id: string;
             action: string;
@@ -2449,6 +2531,18 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             auditLogs: components["schemas"]["BookingAuditResponse"][];
+        };
+        ShiftUpcomingBody: {
+            /** Format: uuid */
+            stationId: string;
+            /** @example 15 */
+            minutes: number;
+            reason?: string;
+        };
+        ShiftBookingBody: {
+            /** @example 15 */
+            minutes: number;
+            reason?: string;
         };
         VerifyBookingBody: {
             /** @example 01a23bb7-cf4d-75e9-ad9b-880df965104f */
@@ -2504,6 +2598,20 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        StartWalkInBody: {
+            /** Format: uuid */
+            stationId: string;
+            /** @example 15 */
+            durationMinutes: number;
+            /** Format: uuid */
+            playerId?: string;
+            presetName?: string;
+            amountCents?: number;
+            /** @enum {string} */
+            paymentMethod?: "mpesa" | "cash" | "split";
+            /** Format: uuid */
+            idempotencyKey?: string;
         };
         EndSessionBody: {
             /** Format: uuid */
@@ -2913,6 +3021,7 @@ export interface components {
             tenantId: string;
             name: string;
             durationMinutes: number;
+            bufferMinutes: number;
             price: number;
             description: string | null;
             active: boolean;
@@ -2925,8 +3034,13 @@ export interface components {
         CreatePresetBody: {
             /** @example EA FC Match */
             name: string;
-            /** @example 12 */
+            /** @example 15 */
             durationMinutes: number;
+            /**
+             * @description Buffer minutes between sessions
+             * @example 2
+             */
+            bufferMinutes?: number;
             /** @example 4000 */
             price: number;
             description?: string;
@@ -2934,8 +3048,10 @@ export interface components {
         UpdatePresetBody: {
             /** @example EA FC Match */
             name?: string;
-            /** @example 12 */
+            /** @example 15 */
             durationMinutes?: number;
+            /** @example 2 */
+            bufferMinutes?: number;
             /** @example 4000 */
             price?: number;
             /** @example Includes 1 round */
@@ -4169,6 +4285,32 @@ export interface operations {
             };
         };
     };
+    BookingsController_availability: {
+        parameters: {
+            query: {
+                /** @description Station UUID */
+                stationId?: string;
+                /** @description ISO date-time */
+                to: string;
+                /** @description ISO date-time */
+                from: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityResponse"][];
+                };
+            };
+        };
+    };
     BookingsController_get: {
         parameters: {
             query?: never;
@@ -4186,6 +4328,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookingDetailResponse"];
+                };
+            };
+        };
+    };
+    BookingsController_shiftUpcoming: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftUpcomingBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BookingsController_shift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftBookingBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
                 };
             };
         };
@@ -4348,6 +4536,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionResponse"];
                 };
+            };
+        };
+    };
+    SessionsController_startWalkIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartWalkInBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -653,6 +653,7 @@ model PricingPreset {
   tenantId        String   @default("galena-xp-pilot")
   name            String
   durationMinutes Int
+  bufferMinutes   Int      @default(2)
   price           Int
   description     String?
   active          Boolean  @default(true)

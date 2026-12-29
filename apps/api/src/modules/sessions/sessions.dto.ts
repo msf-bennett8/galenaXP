@@ -40,3 +40,13 @@ export class SessionResponse {
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
 }
+
+export class StartWalkInBody {
+  @ApiProperty({ format: 'uuid' }) stationId!: string;
+  @ApiProperty({ example: 15 }) durationMinutes!: number;
+  @ApiPropertyOptional({ format: 'uuid' }) playerId?: string;
+  @ApiPropertyOptional() presetName?: string;
+  @ApiPropertyOptional() amountCents?: number;
+  @ApiPropertyOptional({ enum: ['mpesa', 'cash', 'split'] }) paymentMethod?: 'mpesa' | 'cash' | 'split';
+  @ApiPropertyOptional({ format: 'uuid' }) idempotencyKey?: string;
+}

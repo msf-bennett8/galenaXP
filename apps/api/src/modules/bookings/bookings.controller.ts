@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { CurrentUser } from '../iam/current-user.decorator';
 import type { AuthUser } from '../iam/roles';
-import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   createBookingSchema,
   verifyBookingSchema,
@@ -18,6 +18,9 @@ import {
   approveBookingSchema,
   cancelBookingSchema,
   checkInBookingSchema,
+  stationAvailabilityQuerySchema,
+  shiftBookingSchema,
+  shiftUpcomingSchema,
 } from '@galena-xp/shared';
 import { BookingsService } from './bookings.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
@@ -28,6 +31,9 @@ import {
   CheckInBookingBody,
   ApproveBookingBody,
   CancelBookingBody,
+  ShiftBookingBody,
+  ShiftUpcomingBody,
+  AvailabilityResponse,
   VerifiedBookingResponse,
   BookingResponse,
   BookingDetailResponse,
@@ -61,11 +67,45 @@ export class BookingsController {
     return this.bookings.list(user, parsed) as unknown as Promise<BookingListResponse>;
   }
 
+  @Get('availability')
+  @RequireRoles('player', 'attendant', 'admin', 'superadmin')
+  @ApiQuery({ name: 'from', required: true, type: String, description: 'ISO date-time' })
+  @ApiQuery({ name: 'to', required: true, type: String, description: 'ISO date-time' })
+  @ApiQuery({ name: 'stationId', required: false, type: String, description: 'Station UUID' })
+  @ApiResponse({ status: 200, type: AvailabilityResponse, isArray: true })
+  availability(@Query() query: unknown) {
+    return this.bookings.availability(
+      stationAvailabilityQuerySchema.parse(query),
+    );
+  }
+
   @Get(':id')
   @RequireRoles('player', 'attendant', 'admin', 'superadmin')
   @ApiResponse({ status: 200, type: BookingDetailResponse })
   get(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<BookingDetailResponse> {
     return this.bookings.get(id, user) as unknown as Promise<BookingDetailResponse>;
+  }
+
+  @Post('shift-upcoming')
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiBody({ type: ShiftUpcomingBody })
+  @ApiResponse({ status: 201 })
+  shiftUpcoming(@Body() body: unknown, @CurrentUser() user: AuthUser) {
+    const parsed = shiftUpcomingSchema.parse(body);
+    return this.bookings.shiftUpcoming(parsed.stationId, parsed.minutes, user, parsed.reason);
+  }
+
+  @Post(':id/shift')
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiBody({ type: ShiftBookingBody })
+  @ApiResponse({ status: 201, type: BookingResponse })
+  shift(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @CurrentUser() user: AuthUser,
+  ): Promise<BookingResponse> {
+    const parsed = shiftBookingSchema.parse(body);
+    return this.bookings.shiftBooking(id, parsed.minutes, user, parsed.reason) as unknown as Promise<BookingResponse>;
   }
 
   @Post('verify')

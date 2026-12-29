@@ -24,6 +24,7 @@ import { createApiClient } from '@/lib/api/client';
 import { useDraft } from '@/lib/hooks/useDraft';
 import { useCurrentUser } from '@/lib/hooks/useCurrentUser';
 import { stationName, statusVariant } from '@/lib/bookings-helpers';
+import { StationTimeline, type TimelineBlock } from '@/components/bookings/StationTimeline';
 
 interface VerifiedBooking {
   bookingId: string;
@@ -103,6 +104,9 @@ export default function BookingsPage() {
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [rowBusy, setRowBusy] = useState<string | null>(null);
+  const [timeline, setTimeline] = useState<Array<{ stationId: string; stationName: string; blocks: TimelineBlock[] }>>([]);
+  const [timelineLoading, setTimelineLoading] = useState(false);
+  const [timelineBusy, setTimelineBusy] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -156,6 +160,62 @@ export default function BookingsPage() {
     if (!user) return;
     queueMicrotask(() => void loadList());
   }, [user, loadList]);
+
+  const loadTimeline = useCallback(async () => {
+    if (!user || !isStaff) return;
+    setTimelineLoading(true);
+    try {
+      const from = new Date();
+      from.setHours(0, 0, 0, 0);
+      const to = new Date(from);
+      to.setDate(to.getDate() + 1);
+      const client = createApiClient();
+      const res = await client.GET('/api/v1/bookings/availability', {
+        params: { query: { from: from.toISOString(), to: to.toISOString() } },
+      });
+      if (res.data && Array.isArray(res.data)) {
+        setTimeline(res.data as Array<{ stationId: string; stationName: string; blocks: TimelineBlock[] }>);
+      }
+    } catch {
+      /* non-fatal */
+    } finally {
+      setTimelineLoading(false);
+    }
+  }, [user, isStaff]);
+
+  useEffect(() => {
+    if (!user || !isStaff) return;
+    queueMicrotask(() => void loadTimeline());
+  }, [user, isStaff, loadTimeline]);
+
+  async function shiftBooking(bookingId: string, minutes: number) {
+    setTimelineBusy(`shift:${bookingId}:${minutes}`);
+    try {
+      const client = createApiClient();
+      await client.POST('/api/v1/bookings/{id}/shift', {
+        params: { path: { id: bookingId } },
+        body: { minutes },
+      });
+      await loadTimeline();
+      await loadList();
+    } finally {
+      setTimelineBusy(null);
+    }
+  }
+
+  async function startWalkIn(stationId: string, durationMinutes: number) {
+    setTimelineBusy(`walkin:${stationId}`);
+    try {
+      const client = createApiClient();
+      await client.POST('/api/v1/sessions/start-walkin', {
+        body: { stationId, durationMinutes },
+      });
+      await loadTimeline();
+      await loadList();
+    } finally {
+      setTimelineBusy(null);
+    }
+  }
 
   async function verify() {
     setError(null);
@@ -361,6 +421,48 @@ export default function BookingsPage() {
         ctaHref={isSignedIn ? '/organize-match' : '/accounts'}
         ctaLabel={isSignedIn ? 'Book a session' : 'Create an account'}
       >
+        {/* Station timeline (staff) */}
+        {isSignedIn && isStaff && (
+          <SectionCard
+            id="timeline"
+            eyebrow="Today's stations"
+            title="Live station timeline"
+            icon={<Clock className="h-5 w-5" aria-hidden />}
+            description="Green = active session, amber = buffer (2m), grey = booked, free = open. Operator can shift a booking ±15m or start a walk-in — overlapping bookings auto-shift forward."
+          >
+            {timelineLoading ? (
+              <p className="text-fluid-sm text-muted-foreground">Loading timeline…</p>
+            ) : timeline.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-6 text-fluid-sm italic text-muted-foreground">
+                No stations configured.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {timeline.map((st) => {
+                  const from = new Date();
+                  from.setHours(0, 0, 0, 0);
+                  const to = new Date(from);
+                  to.setDate(to.getDate() + 1);
+                  return (
+                    <StationTimeline
+                      key={st.stationId}
+                      stationId={st.stationId}
+                      stationName={st.stationName}
+                      blocks={st.blocks}
+                      windowStart={from}
+                      windowEnd={to}
+                      isStaff={isStaff}
+                      busy={timelineBusy}
+                      onShiftBooking={(id, mins) => void shiftBooking(id, mins)}
+                      onStartWalkIn={(id, dur) => void startWalkIn(id, dur)}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </SectionCard>
+        )}
+
         {/* My bookings / staff tabs */}
         {isSignedIn && (
           <SectionCard

@@ -70,3 +70,33 @@ export class BookingListResponse {
   @ApiProperty() total!: number;
   @ApiProperty() scope!: string;
 }
+
+export class ShiftBookingBody {
+  @ApiProperty({ example: 15 }) minutes!: number;
+  @ApiProperty({ required: false }) reason?: string;
+}
+
+export class ShiftUpcomingBody {
+  @ApiProperty({ format: 'uuid' }) stationId!: string;
+  @ApiProperty({ example: 15 }) minutes!: number;
+  @ApiProperty({ required: false }) reason?: string;
+}
+
+export class AvailabilityBlockResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty({ enum: ['session', 'buffer', 'booking'] }) kind!: 'session' | 'buffer' | 'booking';
+  @ApiProperty() stationId!: string;
+  @ApiProperty({ nullable: true, type: String }) bookingId!: string | null;
+  @ApiProperty({ format: 'date-time' }) start!: string;
+  @ApiProperty({ format: 'date-time' }) end!: string;
+  @ApiProperty() status!: string;
+  @ApiProperty({ nullable: true, type: String }) playerId!: string | null;
+}
+
+export class StationAvailabilityResponse {
+  @ApiProperty() stationId!: string;
+  @ApiProperty() stationName!: string;
+  @ApiProperty({ type: [AvailabilityBlockResponse] }) blocks!: AvailabilityBlockResponse[];
+}
+
+export class AvailabilityResponse extends StationAvailabilityResponse {}

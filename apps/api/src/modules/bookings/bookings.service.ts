@@ -9,6 +9,7 @@ import {
 import { prisma } from '@galena-xp/database';
 import {
   BOOKING_TRANSITIONS,
+  DEFAULT_SLOT_BUFFER_MINUTES,
   generateBookingUuid,
   signBookingTicket,
   verifyBookingTicket,
@@ -460,5 +461,288 @@ export class BookingsService {
     });
 
     return { expired: expiredResult.count, noShow: noShowResult.count };
+  }
+
+  // ─── Availability (calendar) ─────────────────────────────────────────────
+
+  /**
+   * Per-station availability for [from, to).
+   * Returns active sessions (+ buffer window), and all non-terminal bookings
+   * overlapping the window. The UI renders free vs pending vs booked vs
+   * active vs buffer from these blocks.
+   */
+  async availability(input: {
+    from: Date;
+    to: Date;
+    stationId?: string;
+  }): Promise<Array<{
+    stationId: string;
+    stationName: string;
+    blocks: Array<{
+      id: string;
+      kind: 'session' | 'buffer' | 'booking';
+      stationId: string;
+      bookingId: string | null;
+      start: string;
+      end: string;
+      status: string;
+      playerId: string | null;
+    }>;
+  }>> {
+    if (input.to <= input.from) {
+      throw new BadRequestException('to must be after from');
+    }
+
+    const stations = await prisma.station.findMany({
+      where: {
+        tenantId: PILOT_TENANT_ID,
+        ...(input.stationId ? { id: input.stationId } : {}),
+      },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+
+    const stationIds = stations.map((s) => s.id);
+    const bufferMs = DEFAULT_SLOT_BUFFER_MINUTES * 60 * 1000;
+
+    const [sessions, bookings] = await Promise.all([
+      prisma.session.findMany({
+        where: {
+          tenantId: PILOT_TENANT_ID,
+          stationId: { in: stationIds },
+          status: 'active',
+          OR: [
+            { startTime: { gte: input.from, lt: input.to } },
+            { startTime: { lt: input.from } },
+          ],
+        },
+        orderBy: { startTime: 'asc' },
+      }),
+      prisma.booking.findMany({
+        where: {
+          tenantId: PILOT_TENANT_ID,
+          stationId: { in: stationIds },
+          status: { in: ['pending', 'confirmed', 'checked-in'] },
+          scheduledStart: { lt: input.to },
+          scheduledEnd: { gt: input.from },
+        },
+        orderBy: { scheduledStart: 'asc' },
+      }),
+    ]);
+
+    const now = new Date();
+    const defaultSessionMs = 17 * 60 * 1000; // 15m match + 2m buffer fallback
+
+    return stations.map((station) => {
+      const blocks: Array<{
+        id: string;
+        kind: 'session' | 'buffer' | 'booking';
+        stationId: string;
+        bookingId: string | null;
+        start: string;
+        end: string;
+        status: string;
+        playerId: string | null;
+      }> = [];
+
+      for (const sess of sessions.filter((s) => s.stationId === station.id)) {
+        const start = sess.startTime ?? now;
+        const end = new Date(start.getTime() + defaultSessionMs);
+        blocks.push({
+          id: `sess-${sess.id}`,
+          kind: 'session',
+          stationId: station.id,
+          bookingId: sess.bookingId ?? null,
+          start: start.toISOString(),
+          end: end.toISOString(),
+          status: sess.status,
+          playerId: sess.playerId,
+        });
+        blocks.push({
+          id: `buf-${sess.id}`,
+          kind: 'buffer',
+          stationId: station.id,
+          bookingId: sess.bookingId ?? null,
+          start: end.toISOString(),
+          end: new Date(end.getTime() + bufferMs).toISOString(),
+          status: 'buffer',
+          playerId: null,
+        });
+      }
+
+      for (const b of bookings.filter((x) => x.stationId === station.id)) {
+        // Skip bookings already represented by an active session.
+        if (sessions.some((s) => s.bookingId === b.id)) continue;
+        blocks.push({
+          id: `bk-${b.id}`,
+          kind: 'booking',
+          stationId: station.id,
+          bookingId: b.id,
+          start: b.scheduledStart.toISOString(),
+          end: b.scheduledEnd.toISOString(),
+          status: b.status,
+          playerId: b.playerId,
+        });
+      }
+
+      blocks.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+      return { stationId: station.id, stationName: station.name, blocks };
+    });
+  }
+
+  // ─── Shifts (Policy A: auto-shift on conflict, operator privilege) ───────
+
+  /**
+   * Shift a single booking by ± minutes.
+   * Safe ordering is irrelevant for one row; we check the new slot does not
+   * overlap another active booking on the same station and that the booking
+   * is still in a shiftable state (pending/confirmed).
+   */
+  async shiftBooking(
+    bookingId: string,
+    minutes: number,
+    actor: BookingActor,
+    reason?: string,
+  ) {
+    if (!isStaff(actor.role)) {
+      throw new ForbiddenException('Only staff can shift bookings');
+    }
+    if (minutes === 0) throw new BadRequestException('minutes must be non-zero');
+
+    return prisma.$transaction(async (tx) => {
+      const booking = await tx.booking.findFirst({
+        where: { tenantId: PILOT_TENANT_ID, id: bookingId },
+      });
+      if (!booking) throw new NotFoundException('Booking not found');
+      if (!['pending', 'confirmed'].includes(booking.status)) {
+        throw new ConflictException(`Cannot shift a booking in status ${booking.status}`);
+      }
+
+      const newStart = new Date(booking.scheduledStart.getTime() + minutes * 60 * 1000);
+      const newEnd = new Date(booking.scheduledEnd.getTime() + minutes * 60 * 1000);
+
+      const clash = await tx.booking.findFirst({
+        where: {
+          tenantId: PILOT_TENANT_ID,
+          stationId: booking.stationId,
+          id: { not: booking.id },
+          status: { in: ['pending', 'confirmed', 'checked-in'] },
+          scheduledStart: { lt: newEnd },
+          scheduledEnd: { gt: newStart },
+        },
+      });
+      if (clash) {
+        throw new ConflictException('Shift would overlap another booking on this station');
+      }
+
+      // Preserve order: update our row directly (single row, no other moves).
+      const updated = await tx.booking.update({
+        where: { id: booking.id },
+        data: { scheduledStart: newStart, scheduledEnd: newEnd },
+      });
+
+      await tx.bookingAuditLog.create({
+        data: {
+          tenantId: PILOT_TENANT_ID,
+          bookingId: booking.id,
+          action: 'shifted',
+          fromStatus: booking.status,
+          toStatus: booking.status,
+          actorId: actor.userId,
+          actorRole: actor.role,
+          reason: reason ?? `Shifted by ${minutes} min`,
+        },
+      });
+
+      await this.bus.publish({
+        type: 'booking.shifted',
+        tenantId: PILOT_TENANT_ID,
+        payload: {
+          bookingId: booking.id,
+          minutes,
+          newStart: newStart.toISOString(),
+          newEnd: newEnd.toISOString(),
+          actorId: actor.userId,
+        },
+        occurredAt: new Date(),
+      });
+
+      return updated;
+    });
+  }
+
+  /**
+   * Shift all upcoming bookings on a station by ± minutes.
+   * Order matters to satisfy the exclusion constraint without transient
+   * overlaps:
+   *  - positive (later) shift: process descending by scheduledStart
+   *  - negative (earlier) shift: process ascending by scheduledStart
+   */
+  async shiftUpcoming(
+    stationId: string,
+    minutes: number,
+    actor: BookingActor,
+    reason?: string,
+  ) {
+    if (!isStaff(actor.role)) {
+      throw new ForbiddenException('Only staff can shift bookings');
+    }
+    if (minutes === 0) throw new BadRequestException('minutes must be non-zero');
+
+    const now = new Date();
+
+    return prisma.$transaction(async (tx) => {
+      const upcoming = await tx.booking.findMany({
+        where: {
+          tenantId: PILOT_TENANT_ID,
+          stationId,
+          status: { in: ['pending', 'confirmed'] },
+          scheduledStart: { gte: now },
+        },
+        orderBy: { scheduledStart: minutes > 0 ? 'desc' : 'asc' },
+      });
+
+      if (upcoming.length === 0) return { shifted: 0, bookings: [] };
+
+      const updatedIds: string[] = [];
+      for (const b of upcoming) {
+        const newStart = new Date(b.scheduledStart.getTime() + minutes * 60 * 1000);
+        const newEnd = new Date(b.scheduledEnd.getTime() + minutes * 60 * 1000);
+
+        if (newStart < now) {
+          throw new BadRequestException(
+            `Cannot shift booking ${b.id} into the past`,
+          );
+        }
+
+        await tx.booking.update({
+          where: { id: b.id },
+          data: { scheduledStart: newStart, scheduledEnd: newEnd },
+        });
+        updatedIds.push(b.id);
+
+        await tx.bookingAuditLog.create({
+          data: {
+            tenantId: PILOT_TENANT_ID,
+            bookingId: b.id,
+            action: 'shifted',
+            fromStatus: b.status,
+            toStatus: b.status,
+            actorId: actor.userId,
+            actorRole: actor.role,
+            reason: reason ?? `Station bulk shift by ${minutes} min`,
+          },
+        });
+      }
+
+      await this.bus.publish({
+        type: 'station.upcoming_shifted',
+        tenantId: PILOT_TENANT_ID,
+        payload: { stationId, minutes, bookingIds: updatedIds, actorId: actor.userId },
+        occurredAt: new Date(),
+      });
+
+      return { shifted: updatedIds.length, bookings: updatedIds };
+    });
   }
 }

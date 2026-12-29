@@ -3,8 +3,8 @@
     "version": "0.1.0",
     "private": true,
     "scripts": {
-        "prebuild": "",
-        "predev": "pnpm --filter @galena-xp/shared build",
+        "prebuild": "pnpm --filter @galena-xp/database db:generate",
+        "predev": "pnpm --filter @galena-xp/shared build && pnpm --filter @galena-xp/database db:generate",
         "dev": "nest start --watch",
         "build": "nest build",
         "start": "node dist/main.js",

@@ -6,10 +6,20 @@ import { AdminJwtGuard } from '../iam/admin-jwt.guard';
 import { CurrentUser } from '../iam/current-user.decorator';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
 import type { AuthUser } from '../iam/roles';
-import { StartSessionBody, EndSessionBody, TagPaymentBody, SessionResponse } from './sessions.dto';
+import { StartSessionBody, EndSessionBody, TagPaymentBody, StartWalkInBody, SessionResponse } from './sessions.dto';
 
 const startSchema = z.object({
   bookingId: z.string().uuid(),
+  idempotencyKey: z.string().uuid().optional(),
+});
+
+const walkInSchema = z.object({
+  stationId: z.string().uuid(),
+  durationMinutes: z.number().int().min(5).max(240),
+  playerId: z.string().uuid().optional(),
+  presetName: z.string().optional(),
+  amountCents: z.number().int().nonnegative().optional(),
+  paymentMethod: z.enum(['mpesa', 'cash', 'split']).optional(),
   idempotencyKey: z.string().uuid().optional(),
 });
 
@@ -37,6 +47,17 @@ export class SessionsController {
   @ApiResponse({ status: 201, type: SessionResponse })
   start(@Body() body: unknown, @CurrentUser() user: AuthUser): Promise<SessionResponse> {
     return this.sessions.start({ ...startSchema.parse(body), attendantId: user.userId }) as unknown as Promise<SessionResponse>;
+  }
+
+  @Post('start-walkin')
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiBody({ type: StartWalkInBody })
+  @ApiResponse({ status: 201 })
+  startWalkIn(@Body() body: unknown, @CurrentUser() user: AuthUser) {
+    return this.sessions.startWalkIn({
+      ...walkInSchema.parse(body),
+      attendantId: user.userId,
+    });
   }
 
   @Post('end')

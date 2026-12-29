@@ -10,6 +10,23 @@ export type BookingStatus =
   | 'no-show'
   | 'cancelled'
   | 'expired';
+
+export interface AvailabilityBlock {
+  id: string;
+  kind: 'session' | 'buffer' | 'booking';
+  stationId: string;
+  bookingId: string | null;
+  start: string;
+  end: string;
+  status: string;
+  playerId: string | null;
+}
+
+export interface StationAvailability {
+  stationId: string;
+  stationName: string;
+  blocks: AvailabilityBlock[];
+}
 export type IssueStatus = 'reported' | 'acknowledged' | 'fixed' | 'verified';
 export type NoteScope = 'superadmin-private' | 'superadmin-public' | 'admin-private' | 'admin-public';
 

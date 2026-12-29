@@ -68,6 +68,45 @@ export const checkInBookingSchema = z.object({
 });
 export type CheckInBookingInput = z.infer<typeof checkInBookingSchema>;
 
+/** Availability query for a station's calendar. */
+export const stationAvailabilityQuerySchema = z.object({
+  from: z.coerce.date(),
+  to: z.coerce.date(),
+  stationId: z.string().uuid().optional(),
+});
+export type StationAvailabilityQuery = z.infer<typeof stationAvailabilityQuerySchema>;
+
+/** Shift a single booking by ± minutes. */
+export const shiftBookingSchema = z.object({
+  minutes: z.number().int().min(-1440).max(1440).refine((v) => v !== 0, {
+    message: 'minutes must be non-zero',
+  }),
+  reason: z.string().max(300).optional(),
+});
+export type ShiftBookingInput = z.infer<typeof shiftBookingSchema>;
+
+/** Shift all upcoming bookings on a station by ± minutes. */
+export const shiftUpcomingSchema = z.object({
+  stationId: z.string().uuid(),
+  minutes: z.number().int().min(-1440).max(1440).refine((v) => v !== 0, {
+    message: 'minutes must be non-zero',
+  }),
+  reason: z.string().max(300).optional(),
+});
+export type ShiftUpcomingInput = z.infer<typeof shiftUpcomingSchema>;
+
+/** Start a walk-in session immediately on a station (Policy A: auto-shift conflicts). */
+export const startWalkInSchema = z.object({
+  stationId: z.string().uuid(),
+  durationMinutes: z.number().int().min(5).max(240),
+  playerId: z.string().uuid().optional(),
+  presetName: z.string().optional(),
+  amountCents: z.number().int().nonnegative().optional(),
+  paymentMethod: z.enum(['mpesa', 'cash', 'split']).optional(),
+  idempotencyKey: z.string().uuid().optional(),
+});
+export type StartWalkInInput = z.infer<typeof startWalkInSchema>;
+
 export const recordPaymentSchema = z.object({
   sessionId: z.string().uuid(),
   method: paymentMethodSchema,

@@ -15,11 +15,28 @@ export class OffersService {
     });
   }
 
-  async createPreset(input: { name: string; durationMinutes: number; price: number; description?: string }) {
+  async createPreset(input: {
+    name: string;
+    durationMinutes: number;
+    bufferMinutes?: number;
+    price: number;
+    description?: string;
+  }) {
     return prisma.pricingPreset.upsert({
       where: { tenantId_name: { tenantId: PILOT_TENANT_ID, name: input.name } },
-      update: { durationMinutes: input.durationMinutes, price: input.price, description: input.description, active: true },
-      create: { tenantId: PILOT_TENANT_ID, ...input, active: true },
+      update: {
+        durationMinutes: input.durationMinutes,
+        ...(input.bufferMinutes !== undefined ? { bufferMinutes: input.bufferMinutes } : {}),
+        price: input.price,
+        description: input.description,
+        active: true,
+      },
+      create: {
+        tenantId: PILOT_TENANT_ID,
+        ...input,
+        bufferMinutes: input.bufferMinutes ?? 2,
+        active: true,
+      },
     });
   }
 
@@ -28,6 +45,7 @@ export class OffersService {
     input: {
       name?: string;
       durationMinutes?: number;
+      bufferMinutes?: number;
       price?: number;
       description?: string | null;
     },
@@ -51,6 +69,7 @@ export class OffersService {
       data: {
         name: input.name ?? preset.name,
         durationMinutes: input.durationMinutes ?? preset.durationMinutes,
+        bufferMinutes: input.bufferMinutes ?? preset.bufferMinutes,
         price: input.price ?? preset.price,
         description: input.description === undefined ? preset.description : input.description,
       },

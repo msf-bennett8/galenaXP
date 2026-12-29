@@ -10,6 +10,7 @@ import { CreatePresetBody, PresetResponse, SetPopularBody, UpdatePresetBody } fr
 const createSchema = z.object({
   name: z.string().min(1).max(50),
   durationMinutes: z.number().int().positive(),
+  bufferMinutes: z.number().int().min(0).max(60).optional(),
   price: z.number().int().nonnegative(),
   description: z.string().max(200).optional(),
 });
@@ -17,6 +18,7 @@ const createSchema = z.object({
 const updateSchema = z.object({
   name: z.string().min(1).max(50).optional(),
   durationMinutes: z.number().int().positive().optional(),
+  bufferMinutes: z.number().int().min(0).max(60).optional(),
   price: z.number().int().nonnegative().optional(),
   description: z.string().max(200).nullable().optional(),
 });

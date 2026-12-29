@@ -3,6 +3,10 @@ export const PILOT_TENANT_ID = 'galena-xp-pilot';
 export const BOOKING_HMAC_HEADER = 'x-booking-signature';
 export const IDEMPOTENCY_HEADER = 'idempotency-key';
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+/** Default buffer (minutes) after a session before the next can start. */
+export const DEFAULT_SLOT_BUFFER_MINUTES = 2;
+/** Calendar/slot snapping step (minutes). */
+export const SLOT_STEP_MINUTES = 5;
 
 /** Player statuses — mirrors Prisma enum PlayerStatus. */
 export const PLAYER_STATUSES = ['ACTIVE', 'SUSPENDED', 'BANNED', 'DEACTIVATED'] as const;

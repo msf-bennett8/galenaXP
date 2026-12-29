@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   PlusCircle,
@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Info,
   QrCode,
+  Search,
 } from 'lucide-react';
 import { TenantLayout, TenantNavbar, Footer, Button, Input } from '@galena-xp/ui';
 import { OnlineIndicator } from '@/components/OnlineIndicator';
@@ -76,6 +77,8 @@ export default function OrganizeMatchPage() {
   const [query, setQuery] = useState('');
   const [players, setPlayers] = useState<PlayerRow[]>([]);
   const [opponent, setOpponent] = useState<PlayerRow | null>(null);
+  const [listOpen, setListOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [stationId, setStationId] = useState(() => {
     // Seed from ?station= synchronously at mount (avoids a set-state-in-effect
     // and a flash of the default station before the effect runs). SSR-safe:
@@ -91,6 +94,10 @@ export default function OrganizeMatchPage() {
   const [booking, setBooking] = useState<BookingRow | null>(null);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [challengeSent, setChallengeSent] = useState(false);
+  const [availabilityBlocks, setAvailabilityBlocks] = useState<
+    Array<{ id: string; kind: string; start: string; end: string; status: string }>
+  >([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
 
   // Prefill the opponent from ?opponent= (set by /tag-player). The station is
   // seeded synchronously from ?station= via the stationId initializer above;
@@ -115,17 +122,55 @@ export default function OrganizeMatchPage() {
     })();
   }, [user]);
 
+  // Availability for the selected station on the chosen day (or today).
   useEffect(() => {
+    if (!user) return;
     let cancelled = false;
-    const t = setTimeout(async () => {
-      if (!user || query.trim().length < 1) {
-        setPlayers([]);
-        return;
+    setAvailabilityLoading(true);
+    (async () => {
+      try {
+        const day = when ? new Date(when) : new Date();
+        const from = new Date(day);
+        from.setHours(0, 0, 0, 0);
+        const to = new Date(from);
+        to.setDate(to.getDate() + 1);
+        const client = createApiClient();
+        const res = await client.GET('/api/v1/bookings/availability', {
+          params: {
+            query: {
+              from: from.toISOString(),
+              to: to.toISOString(),
+              stationId,
+            },
+          },
+        });
+        if (!cancelled && res.data) {
+          const list = Array.isArray(res.data) ? res.data : [];
+          const station = (list as Array<{ stationId: string; blocks: Array<{ id: string; kind: string; start: string; end: string; status: string }> }>).find(
+            (s) => s.stationId === stationId,
+          );
+          setAvailabilityBlocks(station?.blocks ?? []);
+        }
+      } catch {
+        /* non-fatal — booking still attempts server validation */
+      } finally {
+        if (!cancelled) setAvailabilityLoading(false);
       }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, stationId, when]);
+
+  useEffect(() => {
+    if (!user || !listOpen) return;
+    let cancelled = false;
+    setSearching(true);
+    const t = setTimeout(async () => {
       try {
         const client = createApiClient();
         const res = await client.GET('/api/v1/players/search', {
-          params: { query: { q: query } },
+          params: { query: { q: query.trim() } },
         });
         if (!cancelled && res.data) {
           const rows = (res.data as PlayerRow[]).filter((p) => p.id !== user.id);
@@ -133,13 +178,15 @@ export default function OrganizeMatchPage() {
         }
       } catch {
         /* ignore */
+      } finally {
+        if (!cancelled) setSearching(false);
       }
     }, 200);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [query, user]);
+  }, [query, user, listOpen]);
 
   const submit = useCallback(async () => {
     if (!user || !when) {
@@ -155,7 +202,18 @@ export default function OrganizeMatchPage() {
     try {
       const client = createApiClient();
       const start = new Date(when);
-      const end = new Date(start.getTime() + 60 * 60 * 1000);
+      // 15m match + 2m buffer (slot block = 17m).
+      const end = new Date(start.getTime() + (15 + 2) * 60 * 1000);
+
+      const clash = availabilityBlocks.some((b) => {
+        const bStart = new Date(b.start).getTime();
+        const bEnd = new Date(b.end).getTime();
+        return b.kind !== 'buffer' && bStart < end.getTime() && bEnd > start.getTime();
+      });
+      if (clash) {
+        setError('That slot is already taken on this station. Pick another time.');
+        return;
+      }
       const res = await client.POST('/api/v1/bookings', {
         body: {
           playerId: user.id,
@@ -205,6 +263,25 @@ export default function OrganizeMatchPage() {
       setBusy(false);
     }
   }, [user, when, opponent, stationId, sendChallenge]);
+
+  const freeSlots = useMemo(() => {
+    const day = when ? new Date(when) : new Date();
+    const dayStart = new Date(day);
+    dayStart.setHours(8, 0, 0, 0);
+    const dayEnd = new Date(dayStart);
+    dayEnd.setHours(23, 0, 0, 0);
+    const out: string[] = [];
+    for (let t = dayStart.getTime(); t + 17 * 60 * 1000 <= dayEnd.getTime(); t += 15 * 60 * 1000) {
+      const s = t;
+      const e = t + 17 * 60 * 1000;
+      const taken = availabilityBlocks.some((b) => {
+        if (b.kind === 'buffer') return false;
+        return new Date(b.start).getTime() < e && new Date(b.end).getTime() > s;
+      });
+      if (!taken) out.push(new Date(s).toISOString());
+    }
+    return out.slice(0, 12);
+  }, [when, availabilityBlocks]);
 
   const related = otherPlayerActionPages('organize-match')
     .filter((p) => p.roles.includes('player'))
@@ -322,33 +399,43 @@ export default function OrganizeMatchPage() {
               <label htmlFor="om-query" className="mb-1 block text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Search for an opponent
               </label>
-              <Input
-                id="om-query"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="username…"
-                autoComplete="off"
-              />
-              {players.length > 0 && (
-                <ul className="mt-2 space-y-1">
-                  {players.slice(0, 8).map((p) => (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        onClick={() => setOpponent(p)}
-                        className={[
-                          'flex min-h-[44px] w-full items-center justify-between rounded-md border border-border px-3 text-fluid-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          opponent?.id === p.id
-                            ? 'bg-primary/10 text-primary'
-                            : 'text-foreground hover:bg-secondary',
-                        ].join(' ')}
-                      >
-                        <span>{p.username}</span>
-                        {opponent?.id === p.id && <CheckCircle2 className="h-4 w-4" aria-hidden />}
-                      </button>
-                    </li>
+              <div className="relative">
+                <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input
+                  id="om-query"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onFocus={() => setListOpen(true)}
+                  onBlur={() => setTimeout(() => setListOpen(false), 150)}
+                  placeholder="Search by username…"
+                  className="ps-9"
+                  autoComplete="off"
+                />
+              </div>
+              {listOpen && (
+                <div className="mt-2 max-h-64 overflow-y-auto rounded-md border border-border bg-background">
+                  {searching && <div className="p-3 text-fluid-xs text-muted-foreground">Searching…</div>}
+                  {!searching && players.length === 0 && (
+                    <div className="p-3 text-fluid-xs italic text-muted-foreground">No players found.</div>
+                  )}
+                  {players.slice(0, 12).map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => { setOpponent(p); setListOpen(false); }}
+                      className={[
+                        'flex min-h-[44px] w-full items-center justify-between border-b border-border/40 px-3 text-start text-fluid-sm transition-colors last:border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        opponent?.id === p.id
+                          ? 'bg-primary/10 text-primary'
+                          : 'text-foreground hover:bg-secondary',
+                      ].join(' ')}
+                    >
+                      <span>{p.username}</span>
+                      {opponent?.id === p.id && <CheckCircle2 className="h-4 w-4" aria-hidden />}
+                    </button>
                   ))}
-                </ul>
+                </div>
               )}
               {opponent && (
                 <p className="mt-2 text-fluid-xs text-muted-foreground">
@@ -384,6 +471,27 @@ export default function OrganizeMatchPage() {
                   value={when}
                   onChange={(e) => setWhen(e.target.value)}
                 />
+                <div className="mt-2">
+                  {availabilityLoading ? (
+                    <span className="text-fluid-xs text-muted-foreground">Checking availability…</span>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {freeSlots.map((iso) => (
+                        <button
+                          key={iso}
+                          type="button"
+                          onClick={() => setWhen(iso.slice(0, 16))}
+                          className="min-h-[32px] rounded-md border border-border px-2 text-fluid-xs text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </button>
+                      ))}
+                      {freeSlots.length === 0 && (
+                        <span className="text-fluid-xs italic text-muted-foreground">No free 17-min slots left today.</span>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>

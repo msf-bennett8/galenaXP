@@ -990,6 +990,63 @@
         ]
       }
     },
+    "/api/v1/bookings/availability": {
+      "get": {
+        "operationId": "BookingsController_availability",
+        "parameters": [
+          {
+            "name": "stationId",
+            "required": false,
+            "in": "query",
+            "description": "Station UUID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "ISO date-time",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "ISO date-time",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvailabilityResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bookings"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/bookings/{id}": {
       "get": {
         "operationId": "BookingsController_get",
@@ -1010,6 +1067,80 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BookingDetailResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bookings"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bookings/shift-upcoming": {
+      "post": {
+        "operationId": "BookingsController_shiftUpcoming",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftUpcomingBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "bookings"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bookings/{id}/shift": {
+      "post": {
+        "operationId": "BookingsController_shift",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftBookingBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
                 }
               }
             }
@@ -1278,6 +1409,35 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "sessions"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/sessions/start-walkin": {
+      "post": {
+        "operationId": "SessionsController_startWalkIn",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartWalkInBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
           }
         },
         "tags": [
@@ -6298,6 +6458,76 @@
           "scope"
         ]
       },
+      "AvailabilityBlockResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "session",
+              "buffer",
+              "booking"
+            ]
+          },
+          "stationId": {
+            "type": "string"
+          },
+          "bookingId": {
+            "type": "string",
+            "nullable": true
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "playerId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "stationId",
+          "bookingId",
+          "start",
+          "end",
+          "status",
+          "playerId"
+        ]
+      },
+      "AvailabilityResponse": {
+        "type": "object",
+        "properties": {
+          "stationId": {
+            "type": "string"
+          },
+          "stationName": {
+            "type": "string"
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityBlockResponse"
+            }
+          }
+        },
+        "required": [
+          "stationId",
+          "stationName",
+          "blocks"
+        ]
+      },
       "BookingAuditResponse": {
         "type": "object",
         "properties": {
@@ -6408,6 +6638,41 @@
           "createdAt",
           "updatedAt",
           "auditLogs"
+        ]
+      },
+      "ShiftUpcomingBody": {
+        "type": "object",
+        "properties": {
+          "stationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minutes": {
+            "type": "number",
+            "example": 15
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stationId",
+          "minutes"
+        ]
+      },
+      "ShiftBookingBody": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "number",
+            "example": 15
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "minutes"
         ]
       },
       "VerifyBookingBody": {
@@ -6574,6 +6839,45 @@
           "idempotencyKey",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "StartWalkInBody": {
+        "type": "object",
+        "properties": {
+          "stationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "durationMinutes": {
+            "type": "number",
+            "example": 15
+          },
+          "playerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "presetName": {
+            "type": "string"
+          },
+          "amountCents": {
+            "type": "number"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "mpesa",
+              "cash",
+              "split"
+            ]
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "stationId",
+          "durationMinutes"
         ]
       },
       "EndSessionBody": {
@@ -7989,6 +8293,9 @@
           "durationMinutes": {
             "type": "number"
           },
+          "bufferMinutes": {
+            "type": "number"
+          },
           "price": {
             "type": "number"
           },
@@ -8016,6 +8323,7 @@
           "tenantId",
           "name",
           "durationMinutes",
+          "bufferMinutes",
           "price",
           "description",
           "active",
@@ -8033,7 +8341,12 @@
           },
           "durationMinutes": {
             "type": "number",
-            "example": 12
+            "example": 15
+          },
+          "bufferMinutes": {
+            "type": "number",
+            "example": 2,
+            "description": "Buffer minutes between sessions"
           },
           "price": {
             "type": "number",
@@ -8060,7 +8373,11 @@
           },
           "durationMinutes": {
             "type": "number",
-            "example": 12
+            "example": 15
+          },
+          "bufferMinutes": {
+            "type": "number",
+            "example": 2
           },
           "price": {
             "type": "number",

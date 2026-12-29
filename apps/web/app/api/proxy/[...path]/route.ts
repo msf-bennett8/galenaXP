@@ -109,6 +109,10 @@ async function handler(
   const responseHeaders: Record<string, string> = {};
   if (upstreamContentType) responseHeaders['Content-Type'] = upstreamContentType;
 
+  if (upstream.status >= 500) {
+    console.error(`[proxy] ${request.method} /${upstreamPath} -> ${upstream.status}:`, responseData);
+  }
+
   return new NextResponse(responseData, {
     status: upstream.status,
     headers: responseHeaders,
