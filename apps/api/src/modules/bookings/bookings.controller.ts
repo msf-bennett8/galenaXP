@@ -23,8 +23,10 @@ import {
   shiftUpcomingSchema,
   bookingSpecialActionSchema,
   bookingSpecialActionBodySchema,
+  bookingSpecialReplySchema,
 } from '@galena-xp/shared';
 import { BookingsService } from './bookings.service';
+import { PlayerResolverService } from '../iam/player-resolver.service';
 import { AdminJwtGuard } from '../iam/admin-jwt.guard';
 import { RolesGuard, RequireRoles } from '../iam/roles.guard';
 import {
@@ -47,21 +49,35 @@ import {
 @Controller('bookings')
 @UseGuards(AdminJwtGuard, RolesGuard)
 export class BookingsController {
-  constructor(private readonly bookings: BookingsService) {}
+  constructor(
+    private readonly bookings: BookingsService,
+    private readonly playerResolver: PlayerResolverService,
+  ) {}
 
   @Post()
   @RequireRoles('player', 'admin', 'superadmin')
   @ApiBody({ type: CreateBookingBody })
   @ApiResponse({ status: 201, type: BookingResponse })
-  create(@Body() body: unknown, @CurrentUser() user: AuthUser): Promise<BookingResponse> {
+  async create(@Body() body: unknown, @CurrentUser() user: AuthUser): Promise<BookingResponse> {
     const input = createBookingSchema.parse(body);
-    if (user.role === 'player' && input.playerId !== user.userId) {
-      throw new ForbiddenException('Players may only book for themselves');
+
+    // Resolve the Player row for the caller. For players, their userId is
+    // already a Player.id; for staff, this lazy-creates a managed Player on
+    // first booking so every role can book (and be booked).
+    const selfPlayerId = await this.playerResolver.resolvePlayerForActor(user);
+
+    let playerId: string;
+    if (user.role === 'player') {
+      // Players may only book for themselves — ignore any supplied id.
+      playerId = selfPlayerId;
+    } else {
+      // Staff: book for the supplied playerId, or for themselves if omitted.
+      playerId = input.playerId ?? selfPlayerId;
     }
-    // Players may raise a special booking for themselves (reviewed by staff);
-    // staff may raise one on behalf of any player.
+
     return this.bookings.create({
-      playerId: input.playerId,
+      playerId,
+      player2Id: input.player2Id,
       stationId: input.stationId,
       scheduledStart: input.scheduledStart,
       scheduledEnd: input.scheduledEnd,
@@ -190,6 +206,22 @@ export class BookingsController {
       parsedBody.action,
       user,
       parsedBody.reason,
+    ) as unknown as Promise<BookingResponse>;
+  }
+
+  @Post(':id/special-respond')
+  @RequireRoles('attendant', 'admin', 'superadmin')
+  @ApiResponse({ status: 201, type: BookingResponse })
+  respondSpecial(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @CurrentUser() user: AuthUser,
+  ): Promise<BookingResponse> {
+    const parsed = bookingSpecialReplySchema.parse(body ?? {});
+    return this.bookings.respondSpecialBooking(
+      id,
+      parsed.response,
+      user,
     ) as unknown as Promise<BookingResponse>;
   }
 }

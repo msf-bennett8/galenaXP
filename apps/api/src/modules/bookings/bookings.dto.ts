@@ -2,10 +2,13 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateBookingBody {
   @ApiProperty({ format: 'uuid' }) playerId!: string;
+  @ApiProperty({ required: false, format: 'uuid' }) player2Id?: string;
   @ApiProperty({ format: 'uuid' }) stationId!: string;
   @ApiProperty({ format: 'date-time' }) scheduledStart!: string;
   @ApiProperty({ format: 'date-time' }) scheduledEnd!: string;
   @ApiProperty({ required: false, format: 'uuid' }) idempotencyKey?: string;
+  @ApiProperty({ required: false, enum: ['standard', 'special'] }) kind?: 'standard' | 'special';
+  @ApiProperty({ required: false }) specialNote?: string;
 }
 
 export class VerifyBookingBody {
@@ -39,15 +42,24 @@ export class BookingResponse {
   @ApiProperty() id!: string;
   @ApiProperty() tenantId!: string;
   @ApiProperty() playerId!: string;
+  @ApiProperty({ nullable: true, type: String }) player2Id?: string | null;
   @ApiProperty() stationId!: string;
   @ApiProperty({ format: 'date-time' }) scheduledStart!: string;
   @ApiProperty({ format: 'date-time' }) scheduledEnd!: string;
   @ApiProperty() status!: string;
+  @ApiProperty({ required: false }) kind?: string;
+  @ApiProperty({ required: false, nullable: true, type: String }) specialNote?: string | null;
+  @ApiProperty({ required: false }) specialStatus?: string;
+  @ApiProperty({ required: false, nullable: true, type: String }) specialResponse?: string | null;
   @ApiProperty() uuidV7!: string;
   @ApiProperty() hmacSignature!: string;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) checkedInAt!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+
+export class RespondSpecialBody {
+  @ApiProperty({ example: 'Approved — please arrive 10 minutes early.' }) response!: string;
 }
 
 export class BookingAuditResponse {

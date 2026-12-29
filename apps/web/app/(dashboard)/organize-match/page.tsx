@@ -40,6 +40,7 @@ interface BookingRow {
   scheduledEnd: string;
   stationId: string;
   status: string;
+  specialResponse?: string | null;
 }
 
 const STATIONS = [
@@ -197,6 +198,8 @@ export default function OrganizeMatchPage() {
     scheduledEnd: string;
     special: boolean;
     specialNote?: string;
+    player2Id?: string;
+    player1Id?: string;
   }) => {
     const startIso = override?.scheduledStart ?? when;
     if (!user || !startIso) {
@@ -230,11 +233,12 @@ export default function OrganizeMatchPage() {
       const noteForBooking = override?.specialNote;
       const res = await client.POST('/api/v1/bookings', {
         body: {
-          playerId: user.id,
+          playerId: override?.player1Id || user.id,
           stationId,
           scheduledStart: start.toISOString(),
           scheduledEnd: end.toISOString(),
           idempotencyKey: crypto.randomUUID(),
+          ...(override?.player2Id ? { player2Id: override.player2Id } : {}),
           ...(special ? { kind: 'special' as const, specialNote: noteForBooking } : {}),
         },
       });
@@ -585,6 +589,12 @@ export default function OrganizeMatchPage() {
                   <div className="sm:col-span-2">
                     <dt className="text-fluid-xs uppercase tracking-wider text-muted-foreground">Special booking</dt>
                     <dd className="mt-1 text-foreground">{specialNote}</dd>
+                  </div>
+                )}
+                {booking.specialResponse && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-fluid-xs uppercase tracking-wider text-muted-foreground">Operator response</dt>
+                    <dd className="mt-1 text-foreground">{booking.specialResponse}</dd>
                   </div>
                 )}
               </dl>

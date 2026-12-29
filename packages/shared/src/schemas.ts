@@ -41,6 +41,8 @@ export const createBookingSchema = z
     /** Standard bookings are play slots; special bookings carry a reviewable note. */
     kind: bookingKindSchema.default('standard'),
     specialNote: z.string().trim().min(1).max(1000).optional(),
+    /** Optional second player (organizer-created match). Must differ from playerId. */
+    player2Id: z.string().uuid().optional(),
   })
   .superRefine((v, ctx) => {
     if (v.kind === 'special' && (!v.specialNote || v.specialNote.length === 0)) {
@@ -55,6 +57,13 @@ export const createBookingSchema = z
         code: z.ZodIssueCode.custom,
         message: 'specialNote is only allowed when kind is "special"',
         path: ['specialNote'],
+      });
+    }
+    if (v.player2Id && v.player2Id === v.playerId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'player2Id must differ from playerId',
+        path: ['player2Id'],
       });
     }
   });
@@ -577,6 +586,11 @@ export const bookingSpecialActionBodySchema = z.object({
   reason: z.string().max(300).optional(),
 });
 export type BookingSpecialActionBody = z.infer<typeof bookingSpecialActionBodySchema>;
+
+export const bookingSpecialReplySchema = z.object({
+  response: z.string().trim().min(1).max(1000),
+});
+export type BookingSpecialReply = z.infer<typeof bookingSpecialReplySchema>;
 
 // ─── Checklists ─────────────────────────────────────────────────────────────
 

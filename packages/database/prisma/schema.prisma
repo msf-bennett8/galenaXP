@@ -159,6 +159,7 @@ model Player {
 
   tenant             Tenant              @relation(fields: [tenantId], references: [id])
   bookings           Booking[]
+  bookingsAsP2       Booking[]           @relation("BookingPlayer2")
   sessions           Session[]
   matchesAsP1        Match[]             @relation("Player1")
   matchesAsP2        Match[]             @relation("Player2")
@@ -219,25 +220,28 @@ model Equipment {
 }
 
 model Booking {
-  id             String    @id @default(uuid())
-  tenantId       String    @default("galena-xp-pilot")
-  playerId       String
-  stationId      String
-  scheduledStart DateTime
-  scheduledEnd   DateTime
-  status         String    @default("confirmed")
-  kind           String    @default("standard")
-  specialNote    String?
-  specialStatus  String    @default("none")
-  uuidV7         String    @unique
-  hmacSignature  String
-  idempotencyKey String?   @unique
-  checkedInAt    DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id              String    @id @default(uuid())
+  tenantId        String    @default("galena-xp-pilot")
+  playerId        String
+  player2Id       String?
+  stationId       String
+  scheduledStart  DateTime
+  scheduledEnd    DateTime
+  status          String    @default("confirmed")
+  kind            String    @default("standard")
+  specialNote     String?
+  specialStatus   String    @default("none")
+  specialResponse String?
+  uuidV7          String    @unique
+  hmacSignature   String
+  idempotencyKey  String?   @unique
+  checkedInAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id])
   player  Player  @relation(fields: [playerId], references: [id])
+  player2 Player? @relation("BookingPlayer2", fields: [player2Id], references: [id])
   station Station @relation(fields: [stationId], references: [id])
   session Session?
   auditLogs BookingAuditLog[]
@@ -245,6 +249,7 @@ model Booking {
   @@index([tenantId, scheduledStart])
   @@index([tenantId, status])
   @@index([tenantId, playerId])
+  @@index([tenantId, player2Id])
   @@index([tenantId, kind, specialStatus])
   @@map("bookings")
 }

@@ -29,6 +29,8 @@ export interface BookingCalendarModalProps {
     scheduledEnd: string;
     special: boolean;
     specialNote?: string;
+    player2Id?: string;
+    player1Id?: string;
   }) => Promise<void>;
   submitting: boolean;
 }
@@ -97,6 +99,13 @@ export function BookingCalendarModal({
   const [specialNote, setSpecialNote] = useState('');
   const [isStaff, setIsStaff] = useState(false);
   const [shiftBusy, setShiftBusy] = useState<string | null>(null);
+  // Custom From → To (optional; overrides the default 17-minute slot).
+  const [customStart, setCustomStart] = useState('');
+  const [customEnd, setCustomEnd] = useState('');
+  // Staff-only "book for two players" selectors.
+  const [p1Id, setP1Id] = useState('');
+  const [p2Id, setP2Id] = useState('');
+  const [allPlayers, setAllPlayers] = useState<Array<{ id: string; username: string }>>([]);
 
   const stationName = stations.find((s) => s.id === stationId)?.name ?? 'Station';
 
@@ -110,7 +119,17 @@ export function BookingCalendarModal({
         const { data } = await client.POST('/api/v1/iam/me');
         if (cancelled || !data) return;
         const role = (data as { role?: string }).role;
-        setIsStaff(role === 'attendant' || role === 'admin' || role === 'superadmin');
+        const staff = role === 'attendant' || role === 'admin' || role === 'superadmin';
+        setIsStaff(staff);
+        if (staff) {
+          const res = await client.GET('/api/v1/players', {
+            params: { query: { take: 100, skip: 0 } as never },
+          });
+          if (!cancelled && res.data) {
+            const items = (res.data as unknown as { items?: Array<{ id: string; username: string }> }).items ?? [];
+            setAllPlayers(items);
+          }
+        }
       } catch {
         /* ignore */
       }
@@ -201,7 +220,27 @@ export function BookingCalendarModal({
   }, [start, end, blocks, lounge, now]);
 
   const loungeMeta = lounge ? LOUNGE_COPY[lounge.state] : null;
-  const bookingDisabled = submitting || !selectedSlot || lounge?.state === 'CLOSED' || (special && specialNote.trim().length === 0);
+  // Custom range takes precedence when set; otherwise the selected slot + 17m.
+  const customActive = customStart.length > 0 && customEnd.length > 0;
+  const customValid = (() => {
+    if (!customActive) return true;
+    const s = new Date(customStart).getTime();
+    const e = new Date(customEnd).getTime();
+    if (!Number.isFinite(s) || !Number.isFinite(e)) return false;
+    if (e <= s) return false;
+    if (s < Date.now()) return false;
+    if (e - s > 240 * 60 * 1000) return false;
+    const clash = blocks.some((b) => {
+      if (b.kind === 'buffer') return false;
+      return new Date(b.start).getTime() < e && new Date(b.end).getTime() > s;
+    });
+    return !clash;
+  })();
+  const bookingDisabled =
+    submitting ||
+    lounge?.state === 'CLOSED' ||
+    (special && specialNote.trim().length === 0) ||
+    (customActive ? !customValid : !selectedSlot);
 
   async function shiftBooking(bookingId: string, minutes: number) {
     setShiftBusy(`${bookingId}:${minutes}`);
@@ -220,12 +259,18 @@ export function BookingCalendarModal({
   }
 
   async function confirm() {
-    if (!selectedSlot || bookingDisabled) return;
+    if (bookingDisabled) return;
+    const start = customActive ? new Date(customStart) : selectedSlot;
+    const end = customActive
+      ? new Date(customEnd)
+      : new Date((selectedSlot as Date).getTime() + BOOKING_MINUTES * 60 * 1000);
+    if (!start) return;
     await onConfirm({
-      scheduledStart: selectedSlot.toISOString(),
-      scheduledEnd: new Date(selectedSlot.getTime() + BOOKING_MINUTES * 60 * 1000).toISOString(),
+      scheduledStart: start.toISOString(),
+      scheduledEnd: end.toISOString(),
       special,
       specialNote: special ? specialNote.trim() : undefined,
+      ...(isStaff && p2Id ? { player2Id: p2Id, player1Id: p1Id || undefined } : {}),
     });
   }
 
@@ -416,6 +461,91 @@ export function BookingCalendarModal({
             </div>
           )}
 
+          {/* Custom From → To */}
+          <div className="mt-4 rounded-xl border border-border/60 bg-background/50 p-4">
+            <h3 className="mb-2 text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Custom time (From → To)
+            </h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="bcm-from" className="mb-1 block text-fluid-xs text-muted-foreground">From</label>
+                <input
+                  id="bcm-from"
+                  type="datetime-local"
+                  value={customStart}
+                  onChange={(e) => { setCustomStart(e.target.value); setSelectedSlot(null); }}
+                  className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-fluid-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </div>
+              <div>
+                <label htmlFor="bcm-to" className="mb-1 block text-fluid-xs text-muted-foreground">To</label>
+                <input
+                  id="bcm-to"
+                  type="datetime-local"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-fluid-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </div>
+            </div>
+            {customActive && !customValid && (
+              <p className="mt-2 text-fluid-xs text-destructive">
+                Custom range is invalid — must be in the future, end after start, ≤ 4 hours, and not overlap a booking.
+              </p>
+            )}
+            {customActive && (
+              <button
+                type="button"
+                onClick={() => { setCustomStart(''); setCustomEnd(''); }}
+                className="mt-2 text-fluid-xs text-primary underline"
+              >
+                Clear custom range
+              </button>
+            )}
+          </div>
+
+          {/* Staff: book for two players */}
+          {isStaff && (
+            <div className="mt-4 rounded-xl border border-border/60 bg-background/50 p-4">
+              <h3 className="mb-2 text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Book for two players (staff)
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="bcm-p1" className="mb-1 block text-fluid-xs text-muted-foreground">Player 1</label>
+                  <select
+                    id="bcm-p1"
+                    value={p1Id}
+                    onChange={(e) => setP1Id(e.target.value)}
+                    className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-fluid-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <option value="">— self (or pick) —</option>
+                    {allPlayers.map((p) => (
+                      <option key={p.id} value={p.id}>{p.username}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="bcm-p2" className="mb-1 block text-fluid-xs text-muted-foreground">Player 2 (opponent)</label>
+                  <select
+                    id="bcm-p2"
+                    value={p2Id}
+                    onChange={(e) => setP2Id(e.target.value)}
+                    className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-fluid-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <option value="">— none —</option>
+                    {allPlayers.filter((p) => p.id !== p1Id).map((p) => (
+                      <option key={p.id} value={p.id}>{p.username}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              {p1Id && p2Id && p1Id === p2Id && (
+                <p className="mt-2 text-fluid-xs text-destructive">Player 1 and Player 2 must be different.</p>
+              )}
+            </div>
+          )}
+
           {/* Booked blocks + operator shift controls */}
           {bookedBlocks.length > 0 && (
             <div className="mt-4">
@@ -495,7 +625,12 @@ export function BookingCalendarModal({
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 px-4 py-3 sm:px-5">
           <div className="min-w-0 text-fluid-xs text-muted-foreground">
-            {selectedSlot ? (
+            {customActive && customValid ? (
+              <span className="inline-flex items-center gap-1.5 text-foreground">
+                <Clock className="h-3.5 w-3.5 text-primary" aria-hidden />
+                {new Date(customStart).toLocaleString()} → {new Date(customEnd).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            ) : selectedSlot ? (
               <span className="inline-flex items-center gap-1.5 text-foreground">
                 <Clock className="h-3.5 w-3.5 text-primary" aria-hidden />
                 {selectedSlot.toLocaleString()} · {BOOKING_MINUTES}m
@@ -503,7 +638,7 @@ export function BookingCalendarModal({
             ) : (
               <span className="inline-flex items-center gap-1.5">
                 <Info className="h-3.5 w-3.5" aria-hidden />
-                Pick a free future slot
+                Pick a free future slot or set a custom range
               </span>
             )}
           </div>

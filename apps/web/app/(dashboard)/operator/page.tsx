@@ -197,9 +197,11 @@ export default function OperatorPage() {
     scheduledStart: string;
     scheduledEnd: string;
     specialNote: string | null;
+    specialResponse: string | null;
     specialStatus: string;
     status: string;
   }>>([]);
+  const [specialReply, setSpecialReply] = useState<Record<string, string>>({});
 
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState(false);
@@ -307,6 +309,7 @@ export default function OperatorPage() {
             scheduledStart: string;
             scheduledEnd: string;
             specialNote: string | null;
+            specialResponse: string | null;
             specialStatus: string;
             status: string;
           }>;
@@ -419,6 +422,22 @@ export default function OperatorPage() {
       await load();
     } catch {
       setError('Special booking action failed.');
+    }
+  }
+
+  async function respondSpecial(bookingId: string) {
+    const response = (specialReply[bookingId] ?? '').trim();
+    if (!response) return;
+    setError(null);
+    try {
+      await apiFetch(`/api/bookings/${bookingId}/special-respond`, {
+        method: 'POST',
+        body: { response },
+      });
+      setSpecialReply((prev) => ({ ...prev, [bookingId]: '' }));
+      await load();
+    } catch {
+      setError('Failed to send the special-booking response.');
     }
   }
 
@@ -787,6 +806,34 @@ export default function OperatorPage() {
                       </p>
                       {sb.specialNote && (
                         <p className="mt-2 text-fluid-sm leading-relaxed text-foreground">{sb.specialNote}</p>
+                      )}
+                      {sb.specialResponse && (
+                        <p className="mt-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-fluid-sm text-foreground">
+                          <span className="font-semibold text-primary">Response: </span>
+                          {sb.specialResponse}
+                        </p>
+                      )}
+                      {sb.specialStatus !== 'resolved' && sb.specialStatus !== 'declined' && (
+                        <div className="mt-3 flex flex-wrap items-end gap-2">
+                          <label htmlFor={`reply-${sb.id}`} className="sr-only">Reply to special booking</label>
+                          <textarea
+                            id={`reply-${sb.id}`}
+                            value={specialReply[sb.id] ?? ''}
+                            onChange={(e) => setSpecialReply((prev) => ({ ...prev, [sb.id]: e.target.value }))}
+                            rows={2}
+                            maxLength={1000}
+                            placeholder="Write a reply — this resolves the booking and is shown to the player."
+                            className="min-h-[64px] flex-1 rounded-md border border-input bg-background px-3 py-2 text-fluid-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          />
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => void respondSpecial(sb.id)}
+                            disabled={!(specialReply[sb.id] ?? '').trim()}
+                          >
+                            Send reply
+                          </Button>
+                        </div>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">

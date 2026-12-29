@@ -113,6 +113,7 @@ export class BookingsService {
 
   async create(input: {
     playerId: string;
+    player2Id?: string;
     stationId: string;
     scheduledStart: Date;
     scheduledEnd: Date;
@@ -183,6 +184,7 @@ export class BookingsService {
         data: {
           tenantId: PILOT_TENANT_ID,
           playerId: input.playerId,
+          player2Id: input.player2Id ?? null,
           stationId: input.stationId,
           scheduledStart: input.scheduledStart,
           scheduledEnd: input.scheduledEnd,
@@ -218,17 +220,9 @@ export class BookingsService {
 
       return created;
     } catch (err) {
-      // TEMP diagnostic: surface the real Prisma error in Render/Vercel logs.
-      // Remove after diagnosis.
-      // eslint-disable-next-line no-console
-      console.error('[BookingsService.create] Prisma error', {
-        code: (err as { code?: string }).code,
-        meta: (err as { meta?: unknown }).meta,
-        message: (err as Error).message,
-        stack: (err as Error).stack,
-      });
       const code = (err as { code?: string }).code;
-      // P2002 = unique violation (idempotencyKey); 23P01 = exclusion violation.
+      // P2002 = unique violation (idempotencyKey); 23P01 = exclusion violation;
+      // P2003 = FK (player/station does not exist).
       if (code === 'P2002') {
         const existing = await prisma.booking.findUnique({
           where: { idempotencyKey: input.idempotencyKey ?? undefined },
@@ -238,6 +232,11 @@ export class BookingsService {
       }
       if (code === '23P01') {
         throw new ConflictException('Station already booked for that window');
+      }
+      if (code === 'P2003') {
+        const meta = (err as { meta?: { constraint?: string; field_name?: string } }).meta;
+        const target = meta?.constraint ?? meta?.field_name ?? 'player or station';
+        throw new BadRequestException(`Referenced record does not exist (${target})`);
       }
       throw err;
     }
@@ -846,6 +845,66 @@ export class BookingsService {
       type: `booking.special_${action}`,
       tenantId: PILOT_TENANT_ID,
       payload: { bookingId, from: current, to: target, actorId: actor.userId },
+      occurredAt: new Date(),
+    });
+
+    const updated = await prisma.booking.findUnique({ where: { id: bookingId } });
+    if (!updated) throw new NotFoundException('Booking not found');
+    return updated;
+  }
+
+  /**
+   * Operator/admin reply to a special booking: stores `specialResponse` and
+   * moves the special status to `resolved`. Staff-only; audited; emits event.
+   */
+  async respondSpecialBooking(
+    bookingId: string,
+    response: string,
+    actor: BookingActor,
+  ) {
+    if (!isStaff(actor.role)) {
+      throw new ForbiddenException('Only staff can respond to special bookings');
+    }
+
+    const booking = await prisma.booking.findFirst({
+      where: { tenantId: PILOT_TENANT_ID, id: bookingId },
+    });
+    if (!booking) throw new NotFoundException('Booking not found');
+    if (booking.kind !== 'special') {
+      throw new BadRequestException('Booking is not a special booking');
+    }
+
+    const current = booking.specialStatus;
+    const allowed = BookingsService.SPECIAL_TRANSITIONS[current] ?? [];
+    if (!allowed.includes('resolved')) {
+      throw new ConflictException(`Cannot respond to a special booking in status ${current}`);
+    }
+
+    const result = await prisma.booking.updateMany({
+      where: { tenantId: PILOT_TENANT_ID, id: bookingId, specialStatus: current },
+      data: { specialStatus: 'resolved', specialResponse: response },
+    });
+    if (result.count === 0) {
+      throw new ConflictException('Special booking state changed concurrently — retry');
+    }
+
+    await prisma.bookingAuditLog.create({
+      data: {
+        tenantId: PILOT_TENANT_ID,
+        bookingId,
+        action: 'special_responded',
+        fromStatus: booking.status,
+        toStatus: booking.status,
+        actorId: actor.userId,
+        actorRole: actor.role,
+        reason: response.slice(0, 300),
+      },
+    });
+
+    await this.bus.publish({
+      type: 'booking.special_responded',
+      tenantId: PILOT_TENANT_ID,
+      payload: { bookingId, from: current, to: 'resolved', actorId: actor.userId },
       occurredAt: new Date(),
     });
 
