@@ -99,6 +99,8 @@ export function BookingCalendarModal({
   const [specialNote, setSpecialNote] = useState('');
   const [isStaff, setIsStaff] = useState(false);
   const [shiftBusy, setShiftBusy] = useState<string | null>(null);
+  // Calendar mode: slot grid (default) vs custom From → To.
+  const [mode, setMode] = useState<'slots' | 'custom'>('slots');
   // Custom From → To (optional; overrides the default 17-minute slot).
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
@@ -303,6 +305,27 @@ export function BookingCalendarModal({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => {
+                const next = mode === 'slots' ? 'custom' : 'slots';
+                setMode(next);
+                if (next === 'custom') setSelectedSlot(null);
+                else { setCustomStart(''); setCustomEnd(''); }
+              }}
+              aria-pressed={mode === 'custom'}
+              aria-label={mode === 'custom' ? 'Switch to slot calendar' : 'Switch to custom time'}
+              className={[
+                'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 text-fluid-xs font-medium transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                mode === 'custom'
+                  ? 'border-primary bg-primary/15 text-primary'
+                  : 'border-border text-muted-foreground hover:bg-secondary hover:text-foreground',
+              ].join(' ')}
+            >
+              <Clock className="h-4 w-4" aria-hidden />
+              Custom
+            </button>
+            <button
+              type="button"
               onClick={() => void load()}
               disabled={loading}
               aria-label="Refresh calendar"
@@ -409,59 +432,64 @@ export function BookingCalendarModal({
           </div>
 
           {/* Legend */}
-          <div className="mb-3 flex flex-wrap items-center gap-3 text-fluid-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm border border-primary bg-primary/20" /> Session</span>
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm border border-[hsl(var(--pos-station-maintenance))] bg-[hsl(var(--pos-station-maintenance))]/15" /> Buffer / pending</span>
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm border border-border bg-secondary" /> Booked</span>
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm border border-border bg-background" /> Free</span>
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm border border-border bg-muted opacity-50" /> Past</span>
-          </div>
-
-          {/* Slot grid */}
-          {loading ? (
-            <p className="py-8 text-center text-fluid-sm text-muted-foreground">Loading calendar…</p>
-          ) : slots.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-8 text-center text-fluid-sm italic text-muted-foreground">
-              No slots for this day.
-            </p>
-          ) : (
-            <div className="@container">
-              <div className="grid grid-cols-2 gap-2 @sm:grid-cols-3 @lg:grid-cols-4">
-                {slots.map((slot) => {
-                  const key = slot.start.toISOString();
-                  const isSelected = selectedSlot?.getTime() === slot.start.getTime();
-                  const disabled = slot.status !== 'free';
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      disabled={disabled}
-                      aria-pressed={isSelected}
-                      onClick={() => setSelectedSlot(slot.start)}
-                      className={[
-                        'flex min-h-[44px] items-center justify-center rounded-md border px-2 text-fluid-xs font-medium transition-colors',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        slot.status === 'past'
-                          ? 'cursor-not-allowed border-border bg-muted text-muted-foreground opacity-50 line-through'
-                          : slot.status === 'taken'
-                            ? 'cursor-not-allowed border-border bg-secondary text-muted-foreground'
-                            : slot.status === 'closed'
-                              ? 'cursor-not-allowed border-destructive/30 bg-destructive/5 text-destructive/70'
-                              : isSelected
-                                ? 'border-primary bg-primary/15 text-primary'
-                                : 'border-border bg-background text-foreground hover:border-primary/50 hover:bg-secondary',
-                      ].join(' ')}
-                    >
-                      <Clock className="me-1 h-3 w-3" aria-hidden />
-                      {fmtTime(slot.start)}
-                    </button>
-                  );
-                })}
-              </div>
+          {mode === 'slots' && (
+            <div className="mb-3 flex flex-wrap items-center gap-3 text-fluid-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm border border-primary bg-primary/20" /> Session</span>
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm border border-[hsl(var(--pos-station-maintenance))] bg-[hsl(var(--pos-station-maintenance))]/15" /> Buffer / pending</span>
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm border border-border bg-secondary" /> Booked</span>
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm border border-border bg-background" /> Free</span>
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-sm border border-border bg-muted opacity-50" /> Past</span>
             </div>
           )}
 
+          {/* Slot grid */}
+          {mode === 'slots' && (
+            loading ? (
+              <p className="py-8 text-center text-fluid-sm text-muted-foreground">Loading calendar…</p>
+            ) : slots.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-8 text-center text-fluid-sm italic text-muted-foreground">
+                No slots for this day.
+              </p>
+            ) : (
+              <div className="@container">
+                <div className="grid grid-cols-2 gap-2 @sm:grid-cols-3 @lg:grid-cols-4">
+                  {slots.map((slot) => {
+                    const key = slot.start.toISOString();
+                    const isSelected = selectedSlot?.getTime() === slot.start.getTime();
+                    const disabled = slot.status !== 'free';
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        disabled={disabled}
+                        aria-pressed={isSelected}
+                        onClick={() => setSelectedSlot(slot.start)}
+                        className={[
+                          'flex min-h-[44px] items-center justify-center rounded-md border px-2 text-fluid-xs font-medium transition-colors',
+                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          slot.status === 'past'
+                            ? 'cursor-not-allowed border-border bg-muted text-muted-foreground opacity-50 line-through'
+                            : slot.status === 'taken'
+                              ? 'cursor-not-allowed border-border bg-secondary text-muted-foreground'
+                              : slot.status === 'closed'
+                                ? 'cursor-not-allowed border-destructive/30 bg-destructive/5 text-destructive/70'
+                                : isSelected
+                                  ? 'border-primary bg-primary/15 text-primary'
+                                  : 'border-border bg-background text-foreground hover:border-primary/50 hover:bg-secondary',
+                        ].join(' ')}
+                      >
+                        <Clock className="me-1 h-3 w-3" aria-hidden />
+                        {fmtTime(slot.start)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )
+          )}
+
           {/* Custom From → To */}
+          {mode === 'custom' && (
           <div className="mt-4 rounded-xl border border-border/60 bg-background/50 p-4">
             <h3 className="mb-2 text-fluid-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Custom time (From → To)
@@ -503,6 +531,7 @@ export function BookingCalendarModal({
               </button>
             )}
           </div>
+          )}
 
           {/* Staff: book for two players */}
           {isStaff && (
