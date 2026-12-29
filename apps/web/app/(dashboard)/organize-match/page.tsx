@@ -278,7 +278,11 @@ export default function OrganizeMatchPage() {
         if (b.kind === 'buffer') return false;
         return new Date(b.start).getTime() < e && new Date(b.end).getTime() > s;
       });
-      if (!taken) out.push(new Date(s).toISOString());
+      if (!taken) {
+        const d = new Date(s);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        out.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
+      }
     }
     return out.slice(0, 12);
   }, [when, availabilityBlocks]);
@@ -480,7 +484,7 @@ export default function OrganizeMatchPage() {
                         <button
                           key={iso}
                           type="button"
-                          onClick={() => setWhen(iso.slice(0, 16))}
+                          onClick={() => setWhen(iso)}
                           className="min-h-[32px] rounded-md border border-border px-2 text-fluid-xs text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
