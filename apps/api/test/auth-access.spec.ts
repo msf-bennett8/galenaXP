@@ -2,8 +2,9 @@ import { prisma } from '@galena-xp/database';
 import { IamController } from '../src/modules/iam/iam.controller';
 import { AdminJwtGuard } from '../src/modules/iam/admin-jwt.guard';
 import { IamService } from '../src/modules/iam/iam.service';
-import { BookingsController } from '../src/modules/bookings/bookings.controller';
 
+import { BookingsController } from '../src/modules/bookings/bookings.controller';
+import { PlayerResolverService } from '../src/modules/iam/player-resolver.service';
 jest.mock('@galena-xp/database', () => ({
   prisma: { staffUser: { findFirst: jest.fn() }, player: { findFirst: jest.fn() } },
 }));
@@ -52,19 +53,40 @@ describe('role switching', () => {
 });
 
 describe('booking ownership', () => {
-  it('stops a player booking for someone else', () => {
-    const create = jest.fn();
-    const controller = new BookingsController({ create } as never);
+  it('forces a player booking onto their own resolved playerId (never a foreign one)', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'bk-1' });
+    const resolver = {
+      resolvePlayerForActor: jest.fn().mockResolvedValue('self-player-id'),
+    } as unknown as PlayerResolverService;
+    const controller = new BookingsController({ create } as never, resolver);
     const body = {
       playerId: '11111111-1111-4111-8111-111111111111',
       stationId: '22222222-2222-4222-8222-222222222222',
       scheduledStart: '2027-01-01T10:00:00Z',
       scheduledEnd: '2027-01-01T11:00:00Z',
     };
-    expect(() => controller.create(body, { userId: 'someone-else', tenantId: 't1', role: 'player' })).toThrow(
-      /only book for themselves/,
-    );
-    expect(create).not.toHaveBeenCalled();
+    await controller.create(body, { userId: 'self-player-id', tenantId: 't1', role: 'player' });
+    expect(resolver.resolvePlayerForActor).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].playerId).toBe('self-player-id');
+    expect(create.mock.calls[0][0].playerId).not.toBe('11111111-1111-4111-8111-111111111111');
+  });
+
+  it('lets staff book for another player (uses supplied playerId)', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'bk-2' });
+    const resolver = {
+      resolvePlayerForActor: jest.fn().mockResolvedValue('staff-player-id'),
+    } as unknown as PlayerResolverService;
+    const controller = new BookingsController({ create } as never, resolver);
+    const body = {
+      playerId: '11111111-1111-4111-8111-111111111111',
+      stationId: '22222222-2222-4222-8222-222222222222',
+      scheduledStart: '2027-01-01T10:00:00Z',
+      scheduledEnd: '2027-01-01T11:00:00Z',
+    };
+    await controller.create(body, { userId: 'staff-1', tenantId: 't1', role: 'superadmin' });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].playerId).toBe('11111111-1111-4111-8111-111111111111');
   });
 });
 
