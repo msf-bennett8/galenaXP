@@ -218,6 +218,15 @@ export class BookingsService {
 
       return created;
     } catch (err) {
+      // TEMP diagnostic: surface the real Prisma error in Render/Vercel logs.
+      // Remove after diagnosis.
+      // eslint-disable-next-line no-console
+      console.error('[BookingsService.create] Prisma error', {
+        code: (err as { code?: string }).code,
+        meta: (err as { meta?: unknown }).meta,
+        message: (err as Error).message,
+        stack: (err as Error).stack,
+      });
       const code = (err as { code?: string }).code;
       // P2002 = unique violation (idempotencyKey); 23P01 = exclusion violation.
       if (code === 'P2002') {
