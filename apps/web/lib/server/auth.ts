@@ -1,6 +1,5 @@
 import 'server-only';
-import { cookies } from 'next/headers';
-import { auth } from '@clerk/nextjs/server';
+import { resolveBearer } from './bearer';
 
 const API_BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
 
@@ -13,16 +12,7 @@ export interface ServerIdentity {
 
 /** Resolve the Bearer token for the current server-side request (staff cookie or Clerk). */
 export async function getServerBearer(): Promise<string | null> {
-  const cookieStore = await cookies();
-  const staffToken = cookieStore.get('gxp_token')?.value;
-  if (staffToken) return staffToken;
-  try {
-    const { userId, getToken } = await auth();
-    if (!userId) return null;
-    return (await getToken()) ?? null;
-  } catch {
-    return null;
-  }
+  return resolveBearer();
 }
 
 /** Resolve the current identity via `/api/v1/iam/me`. Returns null if anonymous. */

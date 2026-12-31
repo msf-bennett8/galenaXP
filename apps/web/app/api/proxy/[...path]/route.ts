@@ -1,7 +1,6 @@
-import { cookies } from 'next/headers';
-import { auth } from '@clerk/nextjs/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { bffHeaders } from '@/lib/server/bff-headers';
+import { resolveBearer } from '@/lib/server/bearer';
 
 const API_BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
 const API_PREFIX = '/api/v1';
@@ -21,26 +20,6 @@ const PUBLIC_GET_PATHS = [
 function isPublicGet(method: string, path: string): boolean {
   if (method !== 'GET') return false;
   return PUBLIC_GET_PATHS.some((re) => re.test(path));
-}
-
-async function resolveBearer(): Promise<string | null> {
-  // 1. Prefer an active Clerk session (player, or staff who signed in via Clerk).
-  try {
-    const { userId, getToken } = await auth();
-    if (userId) {
-      const clerkJwt = await getToken();
-      if (clerkJwt) return clerkJwt;
-    }
-  } catch {
-    /* Clerk not configured / no session — fall through to staff cookie */
-  }
-
-  // 2. Fall back to the staff JWT cookie (gxp_token) when no Clerk session.
-  const cookieStore = await cookies();
-  const staffToken = cookieStore.get('gxp_token')?.value;
-  if (staffToken) return staffToken;
-
-  return null;
 }
 
 async function handler(
